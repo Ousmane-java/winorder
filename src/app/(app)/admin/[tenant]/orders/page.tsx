@@ -1,0 +1,209 @@
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { atLeast, requireOperational } from '@/lib/auth';
+import { loc } from '@/i18n/config';
+import { PAGE_SIZE, parseFilters, searchOrders, type OrderFilters } from '@/lib/data/orders-admin';
+import { formatClock } from '@/lib/service';
+import { cn, formatPrice } from '@/lib/utils';
+import { buttonClasses } from '@/components/ui/button';
+import { Badge } from '@/components/ui/field';
+import { OrderCancel } from '@/components/admin/order-cancel';
+import { EmptyState, PageHeader, PageSkeleton, th } from '@/components/admin/ui';
+
+/** Page privée (session) : elle n'a pas à être « instantanée ». */
+export const instant = false;
+
+export const metadata: Metadata = { title: 'Commandes' };
+
+const STATUS: Record<string, { label: string; tone: 'neutral' | 'ok' | 'warn' | 'danger' | 'accent' }> = {
+  awaiting_payment: { label: 'À encaisser', tone: 'warn' },
+  preparing: { label: 'En préparation', tone: 'accent' },
+  ready: { label: 'Prête', tone: 'ok' },
+  completed: { label: 'Remise', tone: 'ok' },
+  cancelled: { label: 'Annulée', tone: 'danger' },
+  expired: { label: 'Expirée', tone: 'neutral' },
+};
+
+const selectCls =
+  'h-11 appearance-none rounded-[10px] border border-line bg-surface px-3.5 pr-9 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15';
+
+export default function OrdersPage(props: PageProps<'/admin/[tenant]/orders'>) {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Orders params={props.params} searchParams={props.searchParams} />
+    </Suspense>
+  );
+}
+
+function qs(f: OrderFilters, patch: Partial<OrderFilters>) {
+  const next = { ...f, ...patch };
+  const p = new URLSearchParams();
+  if (next.range !== '7d') p.set('range', next.range);
+  if (next.status !== 'all') p.set('status', next.status);
+  if (next.pay !== 'all') p.set('pay', next.pay);
+  if (next.q) p.set('q', next.q);
+  if (next.page > 1) p.set('page', String(next.page));
+  const s = p.toString();
+  return s ? '?' + s : '';
+}
+
+async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/orders'>, 'params' | 'searchParams'>) {
+  const { tenant: slug } = await params;
+  const access = await requireOperational(slug, 'manager');
+  const f = parseFilters(await searchParams);
+  const { rows, total } = await searchOrders(access.tenant, f);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const base = '/admin/' + slug + '/orders';
+  const tz = access.tenant.timezone;
+  const canRefund = atLeast(access.role, 'manager');
+
+  return (
+    <>
+      <PageHeader
+        title="Commandes"
+        description="L’historique de toutes les commandes, avec leur détail."
+        actions={
+          <a href={base + '/export' + qs(f, { page: 1 })} className={buttonClasses('secondary', 'md')}>
+            <Download className="size-4" aria-hidden />
+            Exporter en CSV
+          </a>
+        }
+      />
+
+      <form method="get" className="mb-5 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
+        <input
+          name="q"
+          defaultValue={f.q}
+          placeholder="Prénom ou n° de commande"
+          aria-label="Rechercher"
+          className="h-11 min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
+        />
+        <select name="range" defaultValue={f.range} aria-label="Période" className={selectCls}>
+          <option value="today">Aujourd’hui</option>
+          <option value="7d">7 derniers jours</option>
+          <option value="30d">30 derniers jours</option>
+          <option value="all">Tout</option>
+        </select>
+        <select name="status" defaultValue={f.status} aria-label="Statut" className={selectCls}>
+          <option value="all">Tous les statuts</option>
+          <option value="active">En cours</option>
+          <option value="completed">Remises</option>
+          <option value="cancelled">Annulées</option>
+          <option value="expired">Expirées</option>
+        </select>
+        <select name="pay" defaultValue={f.pay} aria-label="Paiement" className={selectCls}>
+          <option value="all">Tous les paiements</option>
+          <option value="counter">Au comptoir</option>
+          <option value="online">En ligne</option>
+        </select>
+        <button type="submit" className={buttonClasses('primary', 'md')}>
+          Filtrer
+        </button>
+        <Link href={base} className={buttonClasses('ghost', 'md')}>
+          Réinitialiser
+        </Link>
+      </form>
+
+      {rows.length === 0 ? (
+        <EmptyState title="Aucune commande" text="Aucune commande ne correspond à ces filtres." />
+      ) : (
+        <div className="overflow-hidden rounded-card border border-line bg-surface">
+          <div className="hidden grid-cols-[4.5rem_9rem_1fr_7.5rem_8.5rem_6rem] gap-3 border-b border-line px-5 py-3 md:grid">
+            {['N°', 'Date', 'Client', 'Paiement', 'Statut', 'Total'].map((h, i) => (
+              <span key={h} className={cn(th, 'border-0 p-0', i === 5 && 'text-right')}>
+                {h}
+              </span>
+            ))}
+          </div>
+          <ul className="divide-y divide-line">
+            {rows.map((o) => {
+              const st = STATUS[o.status] ?? { label: o.status, tone: 'neutral' as const };
+              const open = ['awaiting_payment', 'preparing', 'ready'].includes(o.status);
+              return (
+                <li key={o.id}>
+                  <details className="group">
+                    <summary className="grid cursor-pointer list-none grid-cols-2 items-center gap-x-3 gap-y-1 px-5 py-3.5 transition hover:bg-bg md:grid-cols-[4.5rem_9rem_1fr_7.5rem_8.5rem_6rem] [&::-webkit-details-marker]:hidden">
+                      <span className="font-extrabold tabular-nums">#{o.number}</span>
+                      <span className="text-sm text-muted md:text-[15px]">
+                        {new Date(o.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', timeZone: tz })} ·{' '}
+                        {formatClock(new Date(o.createdAt), tz, 'fr')}
+                      </span>
+                      <span className="col-span-2 min-w-0 truncate font-semibold md:col-span-1">
+                        {o.customerName}
+                        <span className="ml-2 text-sm font-normal text-muted">{o.diningMode === 'dine_in' ? 'sur place' : 'à emporter'}</span>
+                      </span>
+                      <span className="text-sm">{o.paymentMethod === 'online' ? 'En ligne' : 'Comptoir'}</span>
+                      <span>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                      </span>
+                      <span className="col-start-2 row-start-1 text-right font-extrabold tabular-nums md:col-start-auto md:row-start-auto">
+                        {formatPrice(o.totalCents)}
+                      </span>
+                    </summary>
+                    <div className="space-y-4 border-t border-line bg-bg px-5 py-4">
+                      <ul className="space-y-2">
+                        {o.items.map((item, i) => (
+                          <li key={i} className="flex justify-between gap-4 text-[15px]">
+                            <div>
+                              <p className="font-bold">
+                                {item.quantity}× {loc(item.name, 'fr')}
+                                {item.isMenu && <span className="ml-2 text-xs font-extrabold uppercase text-accent">Menu</span>}
+                              </p>
+                              {item.selections.length > 0 && (
+                                <p className="text-sm text-muted">
+                                  {item.selections
+                                    .map((g) => g.options.map((x) => (x.qty > 1 ? x.qty + '× ' : '') + loc(x.name, 'fr')).join(', '))
+                                    .join(' · ')}
+                                </p>
+                              )}
+                              {item.removed.length > 0 && (
+                                <p className="text-sm font-semibold text-danger">{item.removed.map((r) => 'Sans ' + loc(r, 'fr')).join(' · ')}</p>
+                              )}
+                              {item.note && <p className="text-sm italic text-muted">« {item.note} »</p>}
+                            </div>
+                            <span className="shrink-0 font-semibold tabular-nums">{formatPrice(item.lineTotalCents)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {o.note && <p className="rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-semibold text-warn">« {o.note} »</p>}
+                      {open && canRefund && <OrderCancel slug={slug} orderId={o.id} paid={o.paymentStatus === 'paid'} online={o.paymentMethod === 'online'} />}
+                      {o.status === 'cancelled' && o.paymentStatus === 'refunded' && (
+                        <p className="text-sm font-semibold text-muted">Annulée après paiement : à rembourser au client.</p>
+                      )}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {pages > 1 && (
+        <nav className="mt-5 flex items-center justify-between" aria-label="Pagination">
+          <Link
+            aria-disabled={f.page <= 1}
+            href={base + qs(f, { page: Math.max(1, f.page - 1) })}
+            className={cn(buttonClasses('secondary', 'sm'), f.page <= 1 && 'pointer-events-none opacity-40')}
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+            Précédent
+          </Link>
+          <span className="text-sm font-semibold text-muted">
+            Page {f.page} sur {pages} · {total} commande{total > 1 ? 's' : ''}
+          </span>
+          <Link
+            aria-disabled={f.page >= pages}
+            href={base + qs(f, { page: Math.min(pages, f.page + 1) })}
+            className={cn(buttonClasses('secondary', 'sm'), f.page >= pages && 'pointer-events-none opacity-40')}
+          >
+            Suivant
+            <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        </nav>
+      )}
+    </>
+  );
+}

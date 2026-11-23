@@ -1,0 +1,133 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { CheckCircle2, CircleAlert, ExternalLink, RefreshCw, TestTube2 } from 'lucide-react';
+import { createStripeOnboarding, refreshStripeStatus, saveStripeAccount } from '@/app/actions/admin/payments';
+import type { PaymentsMode } from '@/lib/payments/config';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/ui/field';
+import { Card } from './ui';
+import { useToast } from './toast';
+
+type Props = {
+  slug: string;
+  mode: PaymentsMode;
+  isOperator: boolean;
+  stripe: { accountId: string; chargesEnabled: boolean; feeBps: number };
+};
+
+export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [accountId, setAccountId] = useState(stripe.accountId);
+  const [fee, setFee] = useState(String(stripe.feeBps / 100));
+
+  if (mode === 'demo') {
+    return (
+      <Card title="Paiements" description="Carte, Apple Pay et Google Pay.">
+        <p className="flex items-start gap-2.5 rounded-[10px] bg-warn-soft px-3.5 py-3 text-sm text-warn">
+          <TestTube2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            Ce serveur est en <strong>mode démonstration</strong> : le paiement en ligne utilise une fausse carte (4242 4242 4242 4242), aucun
+            vrai débit. Pour encaisser pour de vrai, ajoute les clés Stripe (voir <code>.env.example</code>).
+          </span>
+        </p>
+      </Card>
+    );
+  }
+
+  if (mode === 'off') {
+    return (
+      <Card title="Paiements" description="Carte, Apple Pay et Google Pay.">
+        <p className="flex items-start gap-2.5 rounded-[10px] bg-bg px-3.5 py-3 text-sm text-muted">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Le paiement en ligne n’est pas configuré sur ce serveur : les clients paient au comptoir. L’opérateur doit renseigner les clés
+          Stripe (<code>STRIPE_SECRET_KEY</code>, <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>).
+        </p>
+      </Card>
+    );
+  }
+
+  const run = (fn: () => Promise<void>) => start(fn);
+
+  return (
+    <Card title="Paiements" description="Carte, Apple Pay et Google Pay, versés directement sur le compte bancaire du snack.">
+      <div className="space-y-5">
+        <p
+          className={`flex items-start gap-2.5 rounded-[10px] px-3.5 py-3 text-sm font-semibold ${stripe.chargesEnabled ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'}`}
+        >
+          {stripe.chargesEnabled ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />}
+          {stripe.chargesEnabled
+            ? 'Le compte Stripe est prêt : ce snack peut encaisser en ligne.'
+            : stripe.accountId
+              ? 'Le compte Stripe existe mais n’est pas encore prêt à encaisser (informations ou pièce d’identité manquantes).'
+              : 'Aucun compte Stripe n’est associé à ce snack pour le moment.'}
+        </p>
+
+        {isOperator ? (
+          <>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="primary"
+                loading={pending}
+                onClick={() =>
+                  run(async () => {
+                    const res = await createStripeOnboarding(slug);
+                    if (!res.ok) return toast(res.error, 'error');
+                    window.location.href = res.url;
+                  })
+                }
+              >
+                <ExternalLink className="size-4" aria-hidden />
+                {stripe.accountId ? 'Reprendre la configuration Stripe' : 'Créer le compte Stripe du snack'}
+              </Button>
+              <Button
+                variant="secondary"
+                loading={pending}
+                disabled={!stripe.accountId}
+                onClick={() =>
+                  run(async () => {
+                    const res = await refreshStripeStatus(slug);
+                    if (!res.ok) return toast(res.error, 'error');
+                    toast(res.chargesEnabled ? 'Compte prêt à encaisser' : 'Pas encore prêt : Stripe attend des informations');
+                    router.refresh();
+                  })
+                }
+              >
+                <RefreshCw className="size-4" aria-hidden />
+                Actualiser l’état
+              </Button>
+            </div>
+            <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+              <Field label="Identifiant du compte Stripe" hint="acct_… (créé automatiquement par le bouton ci-dessus)">
+                <Input value={accountId} onChange={(e) => setAccountId(e.target.value.trim())} placeholder="acct_…" />
+              </Field>
+              <Field label="Commission de la plateforme (%)" hint="Prélevée sur chaque paiement en ligne">
+                <Input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} className="w-28" />
+              </Field>
+            </div>
+            <Button
+              variant="secondary"
+              loading={pending}
+              onClick={() =>
+                run(async () => {
+                  const percent = Number(fee.replace(',', '.'));
+                  if (!Number.isFinite(percent)) return toast('Commission invalide.', 'error');
+                  const res = await saveStripeAccount(slug, { accountId, feePercent: percent });
+                  toast(res.ok ? 'Enregistré — actualise l’état du compte' : res.error, res.ok ? 'ok' : 'error');
+                  if (res.ok) router.refresh();
+                })
+              }
+            >
+              Enregistrer ces deux champs
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted">La configuration du compte Stripe est gérée par l’opérateur. Contacte-le si le paiement en ligne doit être activé.</p>
+        )}
+      </div>
+    </Card>
+  );
+}

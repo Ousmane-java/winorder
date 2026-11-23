@@ -1,26 +1,283 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Tous les écrans utilisent les mêmes variables --c-* (couleurs) et --f-* (polices).
+ * Le site d'un snack les définit depuis son thème ; l'admin et l'écran de service
+ * utilisent une palette neutre fixe (voir src/lib/admin-theme.ts).
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-accent: var(--c-accent);
+  --color-accent-fg: var(--c-accent-text);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-ok: #2f7a4f;
+  --color-ok-soft: #e7f3ec;
+  --color-warn: #b45309;
+  --color-warn-soft: #fef3e2;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --font-body: var(--f-body);
+  --font-heading: var(--f-heading);
+  --radius-card: var(--radius);
+  --radius-btn: var(--btn-radius);
+
+  /* site marketing Winorder by Wincom */
+  --color-mk-bg: var(--m-bg);
+  --color-mk-card: var(--m-card);
+  --color-mk-ink: var(--m-ink);
+  --color-mk-muted: var(--m-muted);
+  --color-mk-line: var(--m-line);
+  --color-mk-bronze: var(--m-bronze);
+  --color-mk-signal: var(--m-signal);
+  --font-mk-serif: var(--font-instrument), "Times New Roman", serif;
+  --font-mk-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@utility heading {
+  font-family: var(--f-heading);
+  font-weight: var(--heading-weight);
+  text-transform: var(--heading-transform);
+  letter-spacing: var(--heading-tracking);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 8.5rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+[role="button"],
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+/* ---- animations ---- */
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-accent) 45%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.anim-sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-fade { animation: fade-in 0.2s ease-out; }
+.anim-pop { animation: pop 0.3s ease-out; }
+.anim-pulse { animation: pulse-ring 1.4s ease-out infinite; }
+
+/* ---- mouvement : un ressort commun à tout le site ---- */
+:root {
+  --ease-spring: linear(0, 0.34 8%, 0.82 18%, 1.06 28%, 1.1 36%, 1.03 48%, 0.99 60%, 1 80%, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes token-in {
+  0% { transform: scale(0.15) translateY(-46px) rotate(-60deg); opacity: 0; }
+  100% { transform: scale(1) translateY(0) rotate(0); opacity: 1; }
+}
+@keyframes token-out {
+  to { transform: scale(0.2) translateY(-20px); opacity: 0; }
+}
+@keyframes step-in-next {
+  from { transform: translateX(34px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes step-in-prev {
+  from { transform: translateX(-34px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes plate-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(0.6deg); }
+}
+@keyframes plate-seal {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.9) rotate(-2deg); }
+  70% { transform: scale(1.08) rotate(1deg); }
+  100% { transform: scale(1); }
+}
+@keyframes steam {
+  0% { transform: translateY(6px) scaleX(1); opacity: 0; }
+  30% { opacity: 0.7; }
+  100% { transform: translateY(-26px) scaleX(1.6); opacity: 0; }
+}
+@keyframes ring-wave {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes rise-in {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes sparkle {
+  0%, 100% { transform: scale(0) rotate(0); opacity: 0; }
+  50% { transform: scale(1) rotate(90deg); opacity: 1; }
+}
+.anim-token-in { animation: token-in 0.55s var(--ease-spring) both; }
+.anim-token-out { animation: token-out 0.22s ease-in both; }
+.anim-step-next { animation: step-in-next 0.38s var(--ease-out) both; }
+.anim-step-prev { animation: step-in-prev 0.38s var(--ease-out) both; }
+.anim-check { animation: check-pop 0.4s var(--ease-spring) both; }
+.anim-bob { animation: plate-bob 4.5s ease-in-out infinite; }
+.anim-seal { animation: plate-seal 0.6s var(--ease-out) both; }
+.anim-steam { animation: steam 2.4s ease-out infinite; }
+.anim-wave { animation: ring-wave 1.8s ease-out infinite; }
+.anim-rise { animation: rise-in 0.5s var(--ease-out) both; }
+.anim-sparkle { animation: sparkle 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .anim-sheet, .anim-fade, .anim-pop, .anim-pulse, .anim-token-in, .anim-token-out, .anim-step-next, .anim-step-prev,
+  .anim-check, .anim-bob, .anim-seal, .anim-steam, .anim-wave, .anim-rise, .anim-sparkle { animation: none !important; }
+}
+
+/* masque la barre de défilement des onglets de catégories */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* évite que le fond défile derrière une fenêtre ouverte */
+body.scroll-locked { overflow: hidden; }
+
+/* flèche des listes déroulantes (les <select> sont sans apparence native) */
+select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  background-size: 16px;
+}
+
+/* =====================================================================
+   Site marketing Winorder by Wincom : crème / noir / bronze, comme Wincom,
+   avec un accent « signal » (la commande qui arrive) propre à Winorder.
+   ===================================================================== */
+.mk {
+  --m-bg: #f2efe9;
+  --m-card: #fbf9f5;
+  --m-ink: #171512;
+  --m-muted: #6b665e;
+  --m-line: rgba(23, 21, 18, 0.12);
+  --m-bronze: #a8895a;
+  --m-signal: #e4572e;
+  background: var(--m-bg);
+  color: var(--m-ink);
+  font-family: var(--font-mk-sans);
+}
+:root[data-theme="dark"] .mk {
+  --m-bg: #121110;
+  --m-card: #1b1a18;
+  --m-ink: #f2efe9;
+  --m-muted: #a29c92;
+  --m-line: rgba(242, 239, 233, 0.14);
+}
+/* sections toujours sombres, quel que soit le thème */
+.mk .mk-dark {
+  --m-bg: #0e0d0c;
+  --m-card: #181716;
+  --m-ink: #f2efe9;
+  --m-muted: #a29c92;
+  --m-line: rgba(242, 239, 233, 0.14);
+  background: var(--m-bg);
+  color: var(--m-ink);
+}
+.mk-serif { font-family: var(--font-mk-serif); font-weight: 400; letter-spacing: -0.01em; }
+.mk-serif em { font-style: italic; color: var(--m-bronze); }
+
+/* fines lignes verticales, comme sur wincomconsulting.com */
+.mk-lines {
+  background-image: linear-gradient(to right, var(--m-line) 1px, transparent 1px);
+  background-size: calc(100% / 6) 100%;
+}
+
+/* apparition au défilement */
+.mk-reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out); transition-delay: var(--d, 0ms); }
+.mk-reveal.in { opacity: 1; transform: none; }
+
+/* entrée de la zone visible dès l'ouverture : en CSS pur (ne dépend d'aucun script) */
+@keyframes mk-in { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.mk-in { animation: mk-in 0.9s var(--ease-out) both; animation-delay: var(--d, 0ms); }
+
+@keyframes mk-marquee { to { transform: translateX(-50%); } }
+@keyframes mk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes mk-chip {
+  0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+  6%, 28% { opacity: 1; transform: none; }
+  34%, 100% { opacity: 0; transform: translateY(-10px) scale(0.98); }
+}
+@keyframes mk-pop {
+  0%, 8% { opacity: 0; transform: scale(0.2) translateY(-30px); }
+  16%, 86% { opacity: 1; transform: none; }
+  96%, 100% { opacity: 0; transform: scale(0.6); }
+}
+@keyframes mk-drop {
+  0%, 6% { opacity: 0; transform: translateY(-24px); }
+  14%, 70% { opacity: 1; transform: none; }
+  80%, 100% { opacity: 0; transform: translateX(46%); }
+}
+@keyframes mk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mk-toggle {
+  0%, 40% { background: #2f7a4f; }
+  50%, 90% { background: rgba(120, 120, 120, 0.5); }
+  100% { background: #2f7a4f; }
+}
+@keyframes mk-knob { 0%, 40% { transform: translateX(14px); } 50%, 90% { transform: translateX(0); } 100% { transform: translateX(14px); } }
+@keyframes mk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes mk-scroll-hint { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+.mk-marquee { animation: mk-marquee 38s linear infinite; }
+.mk-marquee:hover { animation-play-state: paused; }
+.mk-float { animation: mk-float 7s ease-in-out infinite; }
+
+.mk-spot { position: relative; }
+.mk-spot::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--m-bronze) 22%, transparent), transparent 70%);
+}
+.mk-spot:hover::before { opacity: 1; }
+
+.mk input[type="range"] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: var(--m-line); outline-offset: 6px; }
+.mk input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--m-ink); border: 4px solid var(--m-bg); box-shadow: 0 0 0 1px var(--m-ink); cursor: grab; }
+.mk input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--m-ink); border: 4px solid var(--m-bg); cursor: grab; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-reveal { opacity: 1; transform: none; transition: none; }
+  .mk-in { animation: none; }
+  .mk-marquee, .mk-float { animation: none; }
+  .mk [style*="mk-"] { animation: none !important; }
 }

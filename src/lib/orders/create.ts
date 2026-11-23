@@ -1,0 +1,232 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { priceLine, buildSnapshot } from '@/lib/catalog/pricing';
+import type { LineConfig } from '@/lib/catalog/types';
+import { fetchCatalog } from '@/lib/data/catalog';
+import { toPublicTenant } from '@/lib/data/tenant';
+import { paymentsMode } from '@/lib/payments/config';
+import { activeClosure, businessDate, estimateReady, openStatus, todayIn } from '@/lib/service';
+import { getPlatformSettings } from '@/lib/data/platform';
+import { findPromo } from '@/lib/data/promo';
+import { computeDiscount, judgePromo } from '@/lib/promo';
+import { createSupabaseAdminClient } from '@/lib/supabase/server';
+
+/** Paiements en ligne abandonnés tolérés par appareil (30 min). */
+export const MAX_UNPAID_ONLINE_PER_DEVICE = 5;
+/** Commandes non réglées tolérées par réseau/Wi-Fi (30 min) : ne vise que les envois automatiques. */
+export const MAX_UNPAID_PER_NETWORK = 40;
+
+const lineSchema = z.object({
+  productId: z.string().uuid(),
+  isMenu: z.boolean(),
+  quantity: z.number().int().min(1).max(50),
+  selections: z.record(
+    z.string().uuid(),
+    z.array(z.object({ optionId: z.string().uuid(), qty: z.number().int().min(1).max(20) })).max(40),
+  ),
+  removed: z.array(z.string().max(60)).max(30),
+  note: z.string().max(200),
+});
+
+export const orderSchema = z.object({
+  slug: z.string().min(2).max(60),
+  locale: z.enum(['fr', 'en']),
+  /** Référence unique générée par le navigateur : un double envoi ne crée jamais deux commandes. */
+  clientRef: z.string().uuid(),
+  /** Identifiant aléatoire propre au navigateur du client (facultatif) : distingue deux appareils qui partagent le même Wi-Fi. */
+  deviceId: z.string().uuid().optional(),
+  customerName: z.string().trim().min(1).max(60),
+  customerPhone: z.string().trim().max(30).optional(),
+  diningMode: z.enum(['takeaway', 'dine_in']),
+  paymentMethod: z.enum(['counter', 'online']),
+  note: z.string().trim().max(300).optional(),
+  /** code promo saisi par le client (facultatif) : le serveur le revérifie et recalcule la remise */
+  promoCode: z.string().trim().max(40).optional(),
+  lines: z.array(lineSchema).min(1).max(40),
+});
+
+export type PlaceOrderResult =
+  | { ok: true; token: string; online: boolean }
+  | {
+      ok: false;
+      error: 'invalid' | 'closed' | 'paused' | 'rate_limited' | 'min_order' | 'mode' | 'payment' | 'promo' | 'not_found' | 'generic';
+      /** Positions des lignes du panier qui ne sont plus valables (produit retiré, option épuisée…). */
+      badLines?: number[];
+    };
+
+/**
+ * Prise de commande publique. Le navigateur envoie des CHOIX (produit, options, quantités) ;
+ * le serveur recharge la carte, revérifie toutes les règles, RECALCULE le prix, puis crée la commande.
+ */
+export async function createOrder(input: unknown, client: { ip: string; userAgent: string }): Promise<PlaceOrderResult> {
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const order = parsed.data;
+
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data: row } = await admin.from('tenants').select('*').eq('slug', order.slug).maybeSingle();
+    if (!row || row.status !== 'live') return { ok: false, error: 'not_found' };
+    const tenant = toPublicTenant(row);
+
+    // la même commande renvoyée deux fois : on retrouve celle déjà créée, sans rien refaire
+    const { data: existing } = await admin
+      .from('orders')
+      .select('public_token, payment_method')
+      .eq('tenant_id', row.id)
+      .eq('client_ref', order.clientRef)
+      .maybeSingle();
+    if (existing) return { ok: true, token: existing.public_token, online: existing.payment_method === 'online' };
+
+    // interrupteur général de la plateforme (console de l'opérateur)
+    if ((await getPlatformSettings()).orderingPaused) return { ok: false, error: 'paused' };
+    if (!tenant.settings.orderingEnabled) return { ok: false, error: 'paused' };
+    const now = new Date();
+    if (activeClosure(tenant.closures, tenant.timezone, now)) return { ok: false, error: 'closed' };
+    const status = openStatus(tenant.openingHours, tenant.timezone, now);
+    if (!status.isOpen) return { ok: false, error: 'closed' };
+
+    if (order.diningMode === 'takeaway' && !tenant.settings.acceptTakeaway) return { ok: false, error: 'mode' };
+    if (order.diningMode === 'dine_in' && !tenant.settings.acceptDineIn) return { ok: false, error: 'mode' };
+
+    const mode = paymentsMode();
+    let provider: 'stripe' | 'demo' | null = null;
+    if (order.paymentMethod === 'counter') {
+      if (!tenant.settings.payCounterEnabled) return { ok: false, error: 'payment' };
+    } else {
+      if (!row.pay_online_enabled || mode === 'off') return { ok: false, error: 'payment' };
+      // la fausse carte ne sert qu'aux snacks de démonstration : jamais sur un vrai commerce
+      if (mode === 'demo' && !row.is_demo) return { ok: false, error: 'payment' };
+      if (mode === 'stripe') {
+        const { data: pay } = await admin.from('tenant_payments').select('charges_enabled, stripe_account_id').eq('tenant_id', row.id).maybeSingle();
+        if (!pay?.charges_enabled || !pay.stripe_account_id) return { ok: false, error: 'payment' };
+      }
+      provider = mode;
+    }
+
+    // Anti-abus, pensé pour qu'un client qui commande depuis le Wi-Fi du snack ne soit jamais gêné :
+    //  - l'APPAREIL = adresse + navigateur + identifiant propre à ce navigateur (donc deux téléphones sur le même Wi-Fi sont deux appareils) ;
+    //  - le RÉSEAU = l'adresse seule, avec un plafond très large qui ne vise que les envois automatiques.
+    const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 32);
+    const ipHash = hash(`${row.id}:${client.ip}:${client.userAgent}${order.deviceId ? `:${order.deviceId}` : ''}`);
+    const netHash = hash(`${row.id}:net:${client.ip}`);
+    // appareil bloqué par l'opérateur (fausses commandes, abus)
+    const { data: blocked } = await admin.from('blocked_clients').select('ip_hash').eq('ip_hash', ipHash).maybeSingle();
+    if (blocked) return { ok: false, error: 'rate_limited' };
+    const since = new Date(now.getTime() - 30 * 60_000).toISOString();
+    // un même appareil ne laisse pas plus de 5 paiements en ligne entamés et abandonnés ; les commandes au comptoir ne comptent pas
+    if (order.paymentMethod === 'online') {
+      const { count: unpaidOnline } = await admin
+        .from('orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', row.id)
+        .eq('ip_hash', ipHash)
+        .eq('payment_method', 'online')
+        .eq('status', 'awaiting_payment')
+        .gte('created_at', since);
+      if ((unpaidOnline ?? 0) >= MAX_UNPAID_ONLINE_PER_DEVICE) return { ok: false, error: 'rate_limited' };
+    }
+    // plafond par réseau, toutes méthodes : très au-dessus de ce qu'un vrai snack peut produire depuis un seul Wi-Fi
+    const { count: unpaidOnNetwork } = await admin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', row.id)
+      .eq('net_hash', netHash)
+      .eq('status', 'awaiting_payment')
+      .gte('created_at', since);
+    if ((unpaidOnNetwork ?? 0) >= MAX_UNPAID_PER_NETWORK) return { ok: false, error: 'rate_limited' };
+
+    // le serveur recharge la carte et recalcule chaque ligne
+    const catalog = await fetchCatalog(admin, row.id);
+    const snapshots = [];
+    const badLines: number[] = [];
+    let subtotal = 0;
+    for (const [index, line] of order.lines.entries()) {
+      const cfg: LineConfig = line;
+      const priced = priceLine(catalog, cfg);
+      if (priced.errors.length > 0) {
+        badLines.push(index);
+        continue;
+      }
+      const snap = buildSnapshot(catalog, cfg);
+      subtotal += snap.line_total_cents;
+      snapshots.push(snap);
+    }
+    if (badLines.length > 0) return { ok: false, error: 'invalid', badLines };
+    if (subtotal < tenant.settings.minOrderCents) return { ok: false, error: 'min_order' };
+    // code promo : revérifié ici, remise recalculée par le serveur (jamais celle du navigateur)
+    let discount = 0;
+    let promoId: string | null = null;
+    let promoCode: string | null = null;
+    if (order.promoCode) {
+      const promo = await findPromo(admin, row.id, order.promoCode);
+      if (!promo || !judgePromo(promo, subtotal, todayIn(tenant.timezone)).ok) return { ok: false, error: 'promo' };
+      discount = computeDiscount(promo, subtotal);
+      if (discount <= 0) return { ok: false, error: 'promo' };
+      promoId = promo.id;
+      promoCode = promo.code;
+    }
+    const total = subtotal - discount;
+    // Stripe refuse les paiements sous 0,50 €
+    if (order.paymentMethod === 'online' && total < 50) return { ok: false, error: 'min_order' };
+
+    const { count: queueCount } = await admin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', row.id)
+      .eq('status', 'preparing');
+    const { readyAt } = estimateReady({
+      now,
+      prepMinutes: tenant.settings.prepMinutes,
+      extraMinutesPerOrder: tenant.settings.extraMinutesPerOrder,
+      rushExtraMinutes: tenant.settings.rushExtraMinutes,
+      queueCount: queueCount ?? 0,
+    });
+
+    const { data, error } = await admin.rpc('create_order', {
+      p_tenant: row.id,
+      p_business_date: businessDate(now, tenant.timezone),
+      p_order: {
+        customer_name: order.customerName,
+        customer_phone: (order.customerPhone ?? '').replace(/[^\d+\s().-]/g, ''),
+        dining_mode: order.diningMode,
+        payment_method: order.paymentMethod,
+        payment_provider: provider ?? '',
+        subtotal_cents: subtotal,
+        total_cents: total,
+        discount_cents: discount,
+        promo_code: promoCode ?? '',
+        promo_code_id: promoId ?? '',
+        locale: order.locale,
+        note: order.note ?? '',
+        estimated_ready_at: readyAt.toISOString(),
+        ip_hash: ipHash,
+        net_hash: netHash,
+        client_ref: order.clientRef,
+      },
+      p_items: snapshots.map((s) => ({
+        product_id: s.product_id,
+        product_name: s.product_name,
+        is_menu: s.is_menu,
+        quantity: s.quantity,
+        unit_price_cents: s.unit_price_cents,
+        line_total_cents: s.line_total_cents,
+        note: s.note,
+        selections: s.selections,
+        removed: s.removed,
+      })),
+    });
+    const created = data?.[0];
+    // dernier passage d'un code pris par quelqu'un d'autre entre-temps : le client est prévenu, rien n'est créé
+    if (error?.message?.includes('promo_unavailable')) return { ok: false, error: 'promo' };
+    if (error || !created) {
+      console.error('create_order failed', error?.message);
+      return { ok: false, error: 'generic' };
+    }
+    return { ok: true, token: created.token, online: order.paymentMethod === 'online' };
+  } catch (e) {
+    console.error('createOrder error', e);
+    return { ok: false, error: 'generic' };
+  }
+}

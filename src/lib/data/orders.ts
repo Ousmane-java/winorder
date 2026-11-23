@@ -1,0 +1,130 @@
+import 'server-only';
+import type { Json } from '@/lib/supabase/database.types';
+import { createSupabaseAdminClient } from '@/lib/supabase/server';
+import type { Localized } from '@/i18n/config';
+import { resolveVisual, type Visual } from '@/lib/visuals';
+import { ONLINE_PAYMENT_WINDOW_MINUTES } from '@/lib/payments/config';
+import { expireOnlineOrder } from '@/lib/payments/orders';
+import { asLocalized } from './catalog';
+
+export type PublicOrderItem = {
+  name: Localized;
+  isMenu: boolean;
+  quantity: number;
+  lineTotalCents: number;
+  note: string | null;
+  selections: { group: Localized; options: { name: Localized; qty: number }[] }[];
+  removed: Localized[];
+  imageUrl: string | null;
+  visual: Visual;
+};
+
+export type PublicOrder = {
+  number: number;
+  customerName: string;
+  status: string;
+  diningMode: 'takeaway' | 'dine_in';
+  paymentMethod: 'counter' | 'online';
+  paymentStatus: 'unpaid' | 'paid' | 'refunded';
+  /** Pour une commande en ligne non réglée : heure limite de paiement. */
+  payBy: string | null;
+  /** Le snack accepte le paiement au comptoir : le client peut y renoncer à payer en ligne. */
+  canPayAtCounter: boolean;
+  totalCents: number;
+  promoCode: string | null;
+  discountCents: number;
+  estimatedReadyAt: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  tenant: { slug: string; name: string; phone: string | null; timezone: string };
+  items: PublicOrderItem[];
+};
+
+export function parseItem(row: {
+  product_name: Json;
+  is_menu: boolean;
+  quantity: number;
+  line_total_cents: number;
+  note: string | null;
+  selections: Json;
+  removed: Json;
+}, art?: { imageUrl: string | null; visual: Visual }): PublicOrderItem {
+  const selections = Array.isArray(row.selections) ? row.selections : [];
+  const removed = Array.isArray(row.removed) ? row.removed : [];
+  return {
+    name: asLocalized(row.product_name),
+    isMenu: row.is_menu,
+    quantity: row.quantity,
+    lineTotalCents: row.line_total_cents,
+    note: row.note,
+    selections: selections.map((s) => {
+      const sel = (s ?? {}) as Record<string, unknown>;
+      const options = Array.isArray(sel.options) ? sel.options : [];
+      return {
+        group: asLocalized(sel.group),
+        options: options.map((o) => {
+          const opt = (o ?? {}) as Record<string, unknown>;
+          return { name: asLocalized(opt.name), qty: typeof opt.qty === 'number' ? opt.qty : 1 };
+        }),
+      };
+    }),
+    removed: removed.map((r) => asLocalized(r)),
+    imageUrl: art?.imageUrl ?? null,
+    visual: art?.visual ?? resolveVisual({ name: asLocalized(row.product_name), of: 'product' }),
+  };
+}
+
+/** Commande vue par le CLIENT : retrouvée uniquement grâce à son jeton secret (jamais par son numéro). */
+export async function getOrderByToken(token: string): Promise<PublicOrder | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+  const admin = createSupabaseAdminClient();
+  const { data: order } = await admin
+    .from('orders')
+    .select('*, tenants!inner(slug, name, phone, timezone, pay_counter_enabled), order_items(*)')
+    .eq('public_token', token)
+    .maybeSingle();
+  if (!order) return null;
+  const tenant = order.tenants as unknown as { slug: string; name: string; phone: string | null; timezone: string };
+  // image et illustration des produits commandés (les noms sont figés dans la commande, pas les images)
+  const productIds = [...new Set(order.order_items.map((i) => i.product_id).filter((id): id is string => Boolean(id)))];
+  const artById = new Map<string, { imageUrl: string | null; visual: Visual }>();
+  if (productIds.length > 0) {
+    const { data: products } = await admin.from('products').select('id, name, image_url, visual, categories(name)').in('id', productIds);
+    for (const p of products ?? []) {
+      const cat = p.categories as unknown as { name: Json } | null;
+      artById.set(p.id, {
+        imageUrl: p.image_url,
+        visual: resolveVisual({ name: asLocalized(p.name), of: 'product', parent: cat ? asLocalized(cat.name) : undefined, explicit: p.visual }),
+      });
+    }
+  }
+  const online = order.payment_method === 'online';
+  const payBy = new Date(new Date(order.created_at).getTime() + ONLINE_PAYMENT_WINDOW_MINUTES * 60_000);
+  let status = order.status;
+  // commande à payer en ligne laissée de côté : elle expire ici aussi, sans attendre le balayage
+  if (online && status === 'awaiting_payment' && order.payment_status === 'unpaid' && Date.now() > payBy.getTime()) {
+    await expireOnlineOrder(order);
+    status = 'expired';
+  }
+  return {
+    number: order.number,
+    customerName: order.customer_name,
+    status,
+    diningMode: order.dining_mode as 'takeaway' | 'dine_in',
+    paymentMethod: order.payment_method as 'counter' | 'online',
+    paymentStatus: order.payment_status as 'unpaid' | 'paid' | 'refunded',
+    canPayAtCounter: Boolean((order.tenants as unknown as { pay_counter_enabled: boolean }).pay_counter_enabled),
+    payBy: online && status === 'awaiting_payment' && order.payment_status === 'unpaid' ? payBy.toISOString() : null,
+    totalCents: order.total_cents,
+    promoCode: order.promo_code,
+    discountCents: order.discount_cents,
+    estimatedReadyAt: order.estimated_ready_at,
+    createdAt: order.created_at,
+    paidAt: order.paid_at,
+    tenant,
+    items: order.order_items.map((row) => {
+      const art = row.product_id ? artById.get(row.product_id) : undefined;
+      return parseItem(row, art);
+    }),
+  };
+}
