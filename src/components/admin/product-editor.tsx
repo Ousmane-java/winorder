@@ -3,8 +3,8 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { deleteProduct, saveProduct, saveProductGroups } from '@/app/actions/admin/catalog';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { applyGroupToCategory, deleteProduct, saveProduct, saveProductGroups, setProductImage } from '@/app/actions/admin/catalog';
 import type { AdminCategory, AdminGroup, AdminLink, AdminProductRow } from '@/lib/data/admin-catalog';
 import { getDict } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
@@ -13,13 +13,13 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/field';
 import { Card } from './ui';
 import { ImageUpload } from './image-upload';
+import { ChoiceRule } from './choice-rule';
 import { useToast } from './toast';
 
 const ALLERGENS = Object.keys(getDict('fr').allergens);
 
 type Props = {
   slug: string;
-  role: 'operator' | 'manager';
   categories: AdminCategory[];
   groups: AdminGroup[];
   product: AdminProductRow | null;
@@ -27,7 +27,7 @@ type Props = {
   defaultCategoryId?: string;
 };
 
-export function ProductEditor({ slug, role, categories, groups, product, links: initialLinks, defaultCategoryId }: Props) {
+export function ProductEditor({ slug, categories, groups, product, links: initialLinks, defaultCategoryId }: Props) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -77,10 +77,8 @@ export function ProductEditor({ slug, role, categories, groups, product, links: 
         ingredients: ingredients.filter((i) => i.fr.trim()).map((i) => ({ key: i.key, fr: i.fr.trim(), en: i.en?.trim() || undefined })),
       });
       if (!res.ok) return setError(res.error);
-      if (role === 'operator') {
-        const linked = await saveProductGroups(slug, res.id, links);
-        if (!linked.ok) return setError(linked.error);
-      }
+      const linked = await saveProductGroups(slug, res.id, links);
+      if (!linked.ok) return setError(linked.error);
       toast(isNew ? 'Produit créé' : 'Produit enregistré');
       if (isNew) router.replace(`/admin/${slug}/catalog/products/${res.id}`);
       else router.refresh();
@@ -187,73 +185,49 @@ export function ProductEditor({ slug, role, categories, groups, product, links: 
 
           <Card
             title="Choix proposés au client"
-            description={role === 'operator' ? 'Groupes d’options (viandes, sauces…). La règle du groupe s’applique, sauf si tu la personnalises pour ce produit.' : 'Les règles de choix sont réglées par Winorder. Tu peux modifier les options elles-mêmes dans « Groupes d’options ».'}
+            description="Les étapes de la commande : viandes, sauces, boisson… Pour chaque choix, tu décides s’il est obligatoire et combien le client peut en prendre."
           >
-            {links.length === 0 && <p className="text-sm text-muted">Aucun groupe d’options : le produit s’ajoute directement au panier.</p>}
+            {links.length === 0 && <p className="text-sm text-muted">Aucun choix : le produit s’ajoute directement au panier.</p>}
             <ul className="space-y-3">
               {links.map((link, i) => {
                 const group = groupById.get(link.groupId);
                 if (!group) return null;
-                const custom = link.min !== null || link.max !== null || link.free !== null;
-                const eff = { min: link.min ?? group.min, max: link.max ?? group.max, free: link.free ?? group.freeCount };
                 return (
-                  <li key={link.groupId} className="rounded-card border border-line bg-bg p-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold">{loc(group.name, 'fr')}</p>
-                        <p className="text-sm text-muted">
-                          {eff.min === eff.max ? `Exactement ${eff.max}` : `De ${eff.min} à ${eff.max}`}
-                          {eff.free > 0 && ` · ${eff.free} offert${eff.free > 1 ? 's' : ''}`}
-                          {' · '}
-                          {custom ? <span className="font-bold text-warn">règle personnalisée</span> : 'règle du groupe'}
-                        </p>
-                      </div>
-                      {role === 'operator' ? (
-                        <>
-                          <label className="flex items-center gap-2 text-sm font-semibold">
-                            <Switch label="Seulement en menu" checked={link.menuOnly} onChange={(c) => updateLink(link.groupId, { menuOnly: c })} />
-                            Menu seulement
-                          </label>
-                          <div className="flex items-center">
-                            <button type="button" aria-label="Monter" disabled={i === 0} onClick={() => moveLink(i, -1)} className="grid size-9 place-items-center rounded-full text-muted hover:bg-ink/[0.06] disabled:opacity-30"><ArrowUp className="size-4" aria-hidden /></button>
-                            <button type="button" aria-label="Descendre" disabled={i === links.length - 1} onClick={() => moveLink(i, 1)} className="grid size-9 place-items-center rounded-full text-muted hover:bg-ink/[0.06] disabled:opacity-30"><ArrowDown className="size-4" aria-hidden /></button>
-                            <button type="button" aria-label="Retirer le groupe" onClick={() => setLinks((l) => l.filter((x) => x.groupId !== link.groupId))} className="grid size-9 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger"><Trash2 className="size-4" aria-hidden /></button>
-                          </div>
-                        </>
-                      ) : (
-                        link.menuOnly && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-accent">Menu seulement</span>
-                      )}
-                    </div>
-                    {role === 'operator' && (
-                      <div className="mt-3 border-t border-line pt-3">
-                        {custom ? (
-                          <div className="flex flex-wrap items-end gap-3">
-                            <NumberField label="Minimum" value={eff.min} onChange={(v) => updateLink(link.groupId, { min: v })} min={0} />
-                            <NumberField label="Maximum" value={eff.max} onChange={(v) => updateLink(link.groupId, { max: v })} min={1} />
-                            <NumberField label="Offerts" value={eff.free} onChange={(v) => updateLink(link.groupId, { free: v })} min={0} />
-                            <button type="button" onClick={() => updateLink(link.groupId, { min: null, max: null, free: null })} className="rounded-full px-3.5 py-2 text-sm font-bold text-accent hover:bg-accent-soft">
-                              Revenir à la règle du groupe
-                            </button>
-                          </div>
-                        ) : (
-                          <button type="button" onClick={() => updateLink(link.groupId, { min: group.min, max: group.max, free: group.freeCount })} className="rounded-full border border-line px-3.5 py-1.5 text-sm font-bold transition hover:border-ink/30">
-                            Personnaliser la règle pour ce produit
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
+                  <ChoiceRule
+                    key={link.groupId}
+                    link={link}
+                    group={group}
+                    first={i === 0}
+                    last={i === links.length - 1}
+                    categoryName={categories.find((c) => c.id === categoryId)?.name.fr ?? null}
+                    pricesHref={`/admin/${slug}/catalog/groups`}
+                    onChange={(change) => updateLink(link.groupId, change)}
+                    onMove={(dir) => moveLink(i, dir)}
+                    onRemove={() => setLinks((l) => l.filter((x) => x.groupId !== link.groupId))}
+                    onApplyToCategory={
+                      isNew
+                        ? null
+                        : async () => {
+                            const saved = await saveProductGroups(slug, product.id, links);
+                            if (!saved.ok) return toast(saved.error, 'error');
+                            const res = await applyGroupToCategory(slug, product.id, link);
+                            if (!res.ok) return toast(res.error, 'error');
+                            toast(res.count > 0 ? `Règle appliquée à ${res.count} autre${res.count > 1 ? 's' : ''} produit${res.count > 1 ? 's' : ''} de la catégorie` : 'Aucun autre produit dans cette catégorie');
+                            router.refresh();
+                          }
+                    }
+                  />
                 );
               })}
             </ul>
-            {role === 'operator' && unlinked.length > 0 && (
+            {unlinked.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-muted">Ajouter un groupe :</span>
+                <span className="text-sm font-semibold text-muted">Ajouter un choix :</span>
                 {unlinked.map((g) => (
                   <button
                     key={g.id}
                     type="button"
-                    onClick={() => setLinks((l) => [...l, { groupId: g.id, menuOnly: false, min: null, max: null, free: null }])}
+                    onClick={() => setLinks((l) => [...l, { groupId: g.id, menuOnly: false, min: null, max: null, free: null, repeat: null }])}
                     className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-bold transition hover:border-accent hover:text-accent"
                   >
                     <Plus className="size-3.5" aria-hidden />
@@ -267,7 +241,21 @@ export function ProductEditor({ slug, role, categories, groups, product, links: 
 
         <div className="space-y-6">
           <Card title="Photo">
-            <ImageUpload slug={slug} value={imageUrl} onChange={setImageUrl} label="Photo du produit" hint="La photo fait vendre" />
+            <ImageUpload
+              slug={slug}
+              value={imageUrl}
+              onChange={async (url) => {
+                setImageUrl(url);
+                // produit déjà créé : la photo est appliquée sur le site tout de suite, sans attendre « Enregistrer »
+                if (!product) return;
+                const res = await setProductImage(slug, product.id, url);
+                if (!res.ok) return toast(res.error, 'error');
+                toast(url ? 'Photo appliquée sur le site' : 'Photo retirée du site');
+                router.refresh();
+              }}
+              label="Photo du produit"
+              hint="La photo fait vendre"
+            />
           </Card>
           <Card title="Visibilité">
             <div className="space-y-4">
@@ -327,14 +315,5 @@ export function ProductEditor({ slug, role, categories, groups, product, links: 
         </div>
       </div>
     </div>
-  );
-}
-
-function NumberField({ label, value, onChange, min }: { label: string; value: number; onChange: (v: number) => void; min: number }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-muted">{label}</span>
-      <Input type="number" inputMode="numeric" min={min} max={20} value={value} onChange={(e) => onChange(Math.min(20, Math.max(min, Math.floor(Number(e.target.value) || 0))))} className="h-10 w-24" />
-    </label>
   );
 }

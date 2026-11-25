@@ -23,9 +23,20 @@ export function ItemImage({
   /** `contain` : illustration entière avec marges ; `bleed` : illustration plus grande qui déborde (grandes vignettes) */
   art?: 'contain' | 'bleed';
 }) {
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  // On retient QUELLE adresse a chargé ou échoué : si le snack change la photo, on repart de zéro sans effet de bord.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = src != null && failedSrc === src;
+  const loaded = src != null && loadedSrc === src;
   const showPhoto = Boolean(src) && !failed;
+
+  // La page est d'abord fabriquée côté serveur : la photo peut finir de charger AVANT que React soit prêt, et l'événement
+  // « chargée » est alors perdu (la photo resterait invisible, remplacée par l'illustration). On vérifie donc l'image dès qu'elle apparaît.
+  const check = (el: HTMLImageElement | null) => {
+    if (!el || !el.complete || !src) return;
+    if (el.naturalWidth > 0) setLoadedSrc(src);
+    else setFailedSrc(src);
+  };
 
   return (
     <div
@@ -37,12 +48,13 @@ export function ItemImage({
       {showPhoto ? (
         // eslint-disable-next-line @next/next/no-img-element -- photo envoyée par le snack, servie par son stockage
         <img
+          ref={check}
           src={src!}
           alt={alt}
           loading="lazy"
           decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
+          onLoad={() => setLoadedSrc(src!)}
+          onError={() => setFailedSrc(src!)}
           className={cn('absolute inset-0 size-full object-cover transition-opacity duration-500', loaded ? 'opacity-100' : 'opacity-0')}
         />
       ) : null}

@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
 import { fetchCatalog } from '../src/lib/data/catalog';
-import { defaultSelections, priceLine } from '../src/lib/catalog/pricing';
-import type { LineConfig } from '../src/lib/catalog/types';
+import { activeLinks, defaultSelections, priceLine, selectedCount } from '../src/lib/catalog/pricing';
+import type { Catalog, CatalogProduct, LineConfig } from '../src/lib/catalog/types';
 import { createOrder } from '../src/lib/orders/create';
 import { isSafeHttpsUrl, parseDeliveryLinks } from '../src/lib/data/delivery';
 import { toPublicTenant } from '../src/lib/data/tenant';
@@ -16,6 +16,8 @@ import { activeClosure, formatYmd, parseClosures, todayIn } from '../src/lib/ser
 import { computeDiscount, isValidCode, judgePromo, normalizeCode } from '../src/lib/promo';
 import { passwordSchema } from '../src/lib/password';
 import { loadBoardState } from '../src/lib/data/board';
+import { upsellCandidates } from '../src/lib/catalog/upsell';
+import { createPersistedStore } from '../src/lib/persisted-store';
 import { expireStaleOnlineOrders, payDemo, settle, switchToCounter } from '../src/lib/payments/orders';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -29,6 +31,21 @@ const ok = (name: string) => {
   console.log(`  ✓ ${name}`);
   passed++;
 };
+
+/** Sélection valide minimale : pour chaque choix obligatoire (viandes, sauces…), les premières options disponibles. */
+function validSelections(catalog: Catalog, product: CatalogProduct, isMenu: boolean): LineConfig['selections'] {
+  const sel = defaultSelections(catalog, product, isMenu);
+  for (const link of activeLinks(product, isMenu)) {
+    const group = catalog.groups[link.groupId]!;
+    const picked = [...(sel[link.groupId] ?? [])];
+    for (const o of group.options.filter((x) => x.isAvailable)) {
+      if (selectedCount(picked) >= link.rules.min) break;
+      if (!picked.some((p) => p.optionId === o.id)) picked.push({ optionId: o.id, qty: 1 });
+    }
+    if (picked.length > 0) sel[link.groupId] = picked;
+  }
+  return sel;
+}
 
 async function pricing() {
   console.log('Règles de prix et de choix');
@@ -50,6 +67,13 @@ async function pricing() {
   ok('un tacos 2 viandes sans viande est refusé');
 
   cfg.selections[groupId('Viandes')] = [{ optionId: optionId('Viandes', 'Kebab'), qty: 1 }, { optionId: optionId('Viandes', 'Steak'), qty: 1 }];
+  const twoSauces = [{ optionId: optionId('Sauces', 'Blanche'), qty: 1 }, { optionId: optionId('Sauces', 'Harissa'), qty: 1 }];
+  assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'min' && e.groupId === groupId('Sauces')));
+  ok('un tacos sans sauce est refusé : les sauces sont obligatoires');
+  cfg.selections[groupId('Sauces')] = [twoSauces[0]!];
+  assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'min' && e.groupId === groupId('Sauces')));
+  ok('un tacos avec 1 sauce au lieu de 2 est refusé : le nombre exact est imposé');
+  cfg.selections[groupId('Sauces')] = twoSauces;
   const priced = priceLine(catalog, cfg);
   assert.equal(priced.errors.length, 0);
   assert.equal(priced.unitCents, 800);
@@ -59,9 +83,17 @@ async function pricing() {
   assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'max'));
   ok('3 viandes sur un tacos 2 viandes : refusé');
 
+  // la même viande deux fois (tacos 2 viandes = 2 × kebab) : acceptée
+  cfg = base();
+  cfg.selections[groupId('Viandes')] = [{ optionId: optionId('Viandes', 'Kebab'), qty: 2 }];
+  cfg.selections[groupId('Sauces')] = twoSauces;
+  assert.equal(priceLine(catalog, cfg).errors.length, 0);
+  ok('tacos 2 viandes : 2 fois la même viande acceptée');
+
   // supplément extras
   cfg = base();
   cfg.selections[groupId('Viandes')] = [{ optionId: optionId('Viandes', 'Kebab'), qty: 1 }, { optionId: optionId('Viandes', 'Steak'), qty: 1 }];
+  cfg.selections[groupId('Sauces')] = twoSauces;
   cfg.selections[groupId('Extras')] = [{ optionId: optionId('Extras', 'Gruyère'), qty: 1 }];
   assert.equal(priceLine(catalog, cfg).unitCents, 850);
   ok('extra gruyère : +0,50 €');
@@ -69,10 +101,14 @@ async function pricing() {
   // menu : exige frites + boisson
   cfg = { ...base(), isMenu: true, selections: defaultSelections(catalog, tacos, true) };
   cfg.selections[groupId('Viandes')] = [{ optionId: optionId('Viandes', 'Kebab'), qty: 1 }, { optionId: optionId('Viandes', 'Steak'), qty: 1 }];
+  cfg.selections[groupId('Sauces')] = twoSauces;
   assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'min' && e.groupId === groupId('Boisson')));
   ok('menu sans boisson : refusé');
   cfg.selections[groupId('Boisson')] = [{ optionId: optionId('Boisson', 'Eau 50cl'), qty: 1 }];
   cfg.selections[groupId('Frites')] = [{ optionId: optionId('Frites', 'Frites cheddar'), qty: 1 }];
+  assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'min' && e.groupId === groupId('Sauce des frites')));
+  ok('menu sans sauce pour les frites : refusé');
+  cfg.selections[groupId('Sauce des frites')] = [{ optionId: optionId('Sauce des frites', 'Ketchup'), qty: 1 }];
   assert.equal(priceLine(catalog, cfg).errors.length, 0);
   assert.equal(priceLine(catalog, cfg).unitCents, 800 + 350 + 100);
   ok('menu complet : 8,00 + 3,50 (menu) + 1,00 (frites cheddar)');
@@ -83,12 +119,64 @@ async function pricing() {
   assert.ok(priceLine(catalog, cfg).errors.some((e) => e.code === 'unknown_option'));
   ok('option inventée : refusée');
 
-  // règle personnalisée : merguez = 1 sauce max
+  // sauces : n incluses, jusqu'à n + 2 (les suivantes au prix de la sauce), la même sauce peut être reprise
   const merguez = byName('Merguez');
-  const mcfg: LineConfig = { productId: merguez.id, isMenu: false, quantity: 1, selections: defaultSelections(catalog, merguez, false), removed: [], note: '' };
-  mcfg.selections[groupId('Sauces')] = [{ optionId: optionId('Sauces', 'Blanche'), qty: 1 }, { optionId: optionId('Sauces', 'Harissa'), qty: 1 }];
-  assert.ok(priceLine(catalog, mcfg).errors.some((e) => e.code === 'max'));
-  ok('règle personnalisée : le sandwich merguez n’accepte qu’une sauce');
+  const sauceCfg = (product: typeof merguez, picks: [string, number][]): LineConfig => ({
+    productId: product.id, isMenu: false, quantity: 1, selections: { ...defaultSelections(catalog, product, false), [groupId('Sauces')]: picks.map(([n, qty]) => ({ optionId: optionId('Sauces', n), qty })) }, removed: [], note: '',
+  });
+  assert.equal(priceLine(catalog, sauceCfg(merguez, [['Blanche', 1]])).unitCents, 600);
+  assert.equal(priceLine(catalog, sauceCfg(merguez, [['Blanche', 1], ['Harissa', 1]])).unitCents, 650);
+  assert.equal(priceLine(catalog, sauceCfg(merguez, [['Blanche', 1], ['Harissa', 1], ['Curry', 1]])).unitCents, 700);
+  assert.ok(priceLine(catalog, sauceCfg(merguez, [['Blanche', 1], ['Harissa', 1], ['Curry', 1], ['Ketchup', 1]])).errors.some((e) => e.code === 'max'));
+  ok('merguez : 1 sauce incluse, chaque sauce en plus +0,50 €, 4 sauces refusées (maximum 3)');
+  assert.equal(priceLine(catalog, sauceCfg(merguez, [['Blanche', 2]])).errors.length, 0);
+  assert.equal(priceLine(catalog, sauceCfg(merguez, [['Blanche', 2]])).unitCents, 650);
+  ok('la même sauce deux fois : acceptée, la deuxième est facturée comme une sauce en plus');
+  assert.equal(priceLine(catalog, sauceCfg(tacos, [['Blanche', 2]])).errors.some((e) => e.code === 'repeat'), false);
+  ok('tacos : deux fois la même sauce = les 2 sauces incluses, sans supplément');
+
+  // frites seules : la sauce est obligatoire aussi
+  const fries = byName('Frites');
+  const friesCfg: LineConfig = { productId: fries.id, isMenu: false, quantity: 1, selections: {}, removed: [], note: '' };
+  assert.ok(priceLine(catalog, friesCfg).errors.some((e) => e.code === 'min' && e.groupId === groupId('Sauce des frites')));
+  friesCfg.selections[groupId('Sauce des frites')] = [{ optionId: optionId('Sauce des frites', 'Blanche'), qty: 1 }];
+  assert.equal(priceLine(catalog, friesCfg).errors.length, 0);
+  assert.equal(priceLine(catalog, friesCfg).unitCents, 300);
+  friesCfg.selections[groupId('Sauce des frites')] = [{ optionId: optionId('Sauce des frites', 'Blanche'), qty: 1 }, { optionId: optionId('Sauce des frites', 'Curry'), qty: 1 }];
+  assert.equal(priceLine(catalog, friesCfg).unitCents, 350);
+  ok('frites seules : une sauce obligatoire');
+
+  // le nombre de sauces dépend du type de produit (réglé produit par produit)
+  const burgerOf = (name: string, sauces: string[]): LineConfig => ({
+    productId: byName(name).id, isMenu: false, quantity: 1, selections: { ...defaultSelections(catalog, byName(name), false), [groupId('Sauces')]: sauces.map((n) => ({ optionId: optionId('Sauces', n), qty: 1 })) }, removed: [], note: '',
+  });
+  assert.equal(priceLine(catalog, burgerOf('Hamburger', ['Blanche'])).errors.length, 0);
+  assert.ok(priceLine(catalog, burgerOf('Hamburger', [])).errors.some((e) => e.code === 'min'));
+  assert.equal(priceLine(catalog, burgerOf('Hamburger', ['Blanche', 'Harissa'])).errors.length, 0);
+  assert.ok(priceLine(catalog, burgerOf('Hamburger', ['Blanche', 'Harissa', 'Curry', 'Ketchup'])).errors.some((e) => e.code === 'max'));
+  assert.equal(priceLine(catalog, burgerOf('Triple Burger', ['Blanche', 'Harissa'])).errors.length, 0);
+  assert.ok(priceLine(catalog, burgerOf('Triple Burger', ['Blanche'])).errors.some((e) => e.code === 'min'));
+  ok('burger : 1 sauce obligatoire ; triple burger : 2 sauces obligatoires ; au-delà du maximum : refusé');
+
+  // suggestions avant paiement : toujours ce qui manque, seul ou en menu
+  const cats = (product: string, isMenu: boolean, inCart: string[] = []) =>
+    upsellCandidates(catalog, byName(product), isMenu, inCart).map((g) => g.category.name.fr);
+  assert.deepEqual(cats('Tacos 2 viandes', false), ['Desserts', 'Frites', 'Boissons', 'Suppléments']);
+  ok('un tacos seul : desserts d’abord, puis frites, boissons et suppléments');
+  assert.deepEqual(cats('Tacos 2 viandes', true), ['Desserts', 'Suppléments']);
+  ok('un tacos en menu : on propose desserts et suppléments (frites et boisson sont déjà dans le menu)');
+  assert.deepEqual(cats('Eau 50cl', false), ['Desserts', 'Frites']);
+  ok('une boisson seule : frites et desserts, mais pas de suppléments');
+  const dessertCat = catalog.categories.find((c) => c.name.fr === 'Desserts')!.id;
+  assert.deepEqual(cats('Tacos 2 viandes', true, [dessertCat]), ['Suppléments']);
+  ok('ce qui est déjà dans le panier n’est pas reproposé');
+  for (const main of ['Tacos 2 viandes', 'Hamburger', 'Kebab', 'Galette Kebab', 'Salade Tenders']) {
+    for (const menu of [false, true]) assert.ok(cats(main, menu).includes('Suppléments'), `${main} (${menu ? 'menu' : 'seul'}) : suppléments proposés`);
+  }
+  ok('suppléments proposés après n’importe quel plat (tacos, burger, sandwich, galette, salade), seul ou en menu');
+  const friesSuggested = upsellCandidates(catalog, byName('Tacos 2 viandes'), false, []).find((g) => g.category.name.fr === 'Frites')!;
+  assert.ok(friesSuggested.products.some((p) => p.name.fr === 'Frites'));
+  ok('les frites (sauce obligatoire) restent proposées');
 
   // quantité
   cfg = base();
@@ -222,7 +310,7 @@ async function payments() {
     const group = (name: string) => Object.values(catalog.groups).find((g) => g.name.fr === name)!;
     const opt = (g: string, o: string) => group(g).options.find((x) => x.name.fr === o)!.id;
     const line = (): LineConfig => {
-      const cfg: LineConfig = { productId: tacos.id, isMenu: false, quantity: 1, selections: defaultSelections(catalog, tacos, false), removed: [], note: '' };
+      const cfg: LineConfig = { productId: tacos.id, isMenu: false, quantity: 1, selections: validSelections(catalog, tacos, false), removed: [], note: '' };
       cfg.selections[group('Viandes').id] = [{ optionId: opt('Viandes', 'Kebab'), qty: 1 }, { optionId: opt('Viandes', 'Steak'), qty: 1 }];
       return cfg;
     };
@@ -397,7 +485,7 @@ async function closures() {
   try {
     const catalog = await fetchCatalog(admin, t.id);
     const product = catalog.products.find((p) => p.name.fr === 'Tacos 2 viandes')!;
-    const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: defaultSelections(catalog, product, false), removed: [], note: '' };
+    const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: validSelections(catalog, product, false), removed: [], note: '' };
     const res = await createOrder({ slug: 'demo', locale: 'fr', clientRef: crypto.randomUUID(), customerName: 'Test', diningMode: 'takeaway', paymentMethod: 'counter', lines: [cfg] }, { ip: '203.0.113.9', userAgent: 'check' });
     assert.ok(!res.ok && res.error === 'closed');
     ok('une fermeture exceptionnelle bloque les commandes côté serveur');
@@ -438,7 +526,7 @@ async function promos() {
     const group = (name: string) => Object.values(catalog.groups).find((g) => g.name.fr === name)!;
     const opt = (g: string, o: string) => group(g).options.find((x) => x.name.fr === o)!.id;
     const line = (): LineConfig => {
-      const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: defaultSelections(catalog, product, false), removed: [], note: '' };
+      const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: validSelections(catalog, product, false), removed: [], note: '' };
       cfg.selections[group('Viandes').id] = [{ optionId: opt('Viandes', 'Kebab'), qty: 1 }, { optionId: opt('Viandes', 'Steak'), qty: 1 }];
       return cfg;
     };
@@ -536,7 +624,7 @@ async function abuseGuard() {
     const group = (name: string) => Object.values(catalog.groups).find((g) => g.name.fr === name)!;
     const opt = (g: string, o: string) => group(g).options.find((x) => x.name.fr === o)!.id;
     const line = (): LineConfig => {
-      const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: defaultSelections(catalog, product, false), removed: [], note: '' };
+      const cfg: LineConfig = { productId: product.id, isMenu: false, quantity: 1, selections: validSelections(catalog, product, false), removed: [], note: '' };
       cfg.selections[group('Viandes').id] = [{ optionId: opt('Viandes', 'Kebab'), qty: 1 }, { optionId: opt('Viandes', 'Steak'), qty: 1 }];
       return cfg;
     };
@@ -584,7 +672,83 @@ async function abuseGuard() {
   }
 }
 
+
+/** Panier partagé : une seule copie pour toutes les pages ouvertes (bug « panier vide » après une commande). */
+function cartSharing() {
+  console.log('Panier partagé entre les pages');
+  const disk = new Map<string, string>();
+  const storage = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v) };
+  const make = () =>
+    createPersistedStore<string[]>({
+      key: (slug) => `cart:${slug}`,
+      empty: [],
+      parse: (raw) => (raw ? (JSON.parse(raw) as string[]) : []),
+      serialize: (v) => JSON.stringify(v),
+      storage: () => storage,
+    });
+  const store = make();
+
+  // deux « pages » (accueil et caisse) lisent la même copie
+  const seen: string[][] = [];
+  const stop = store.subscribe(() => seen.push(store.get('demo')));
+  store.update('demo', (p) => [...p, 'frites']);
+  assert.deepEqual(store.get('demo'), ['frites']);
+  assert.equal(seen.length, 1);
+  ok('un ajout est vu tout de suite par toutes les pages abonnées');
+
+  // commande terminée : on vide ; une page « cachée » qui se réaffiche ne peut pas remettre l'ancien contenu
+  store.update('demo', () => []);
+  store.update('demo', (p) => [...p, 'cheddar']);
+  assert.deepEqual(store.get('demo'), ['cheddar']);
+  assert.deepEqual(JSON.parse(disk.get('cart:demo')!), ['cheddar']);
+  ok('après une commande, le nouveau panier n’est jamais écrasé par un ancien');
+
+  // un changement sans effet n'écrit rien et ne réveille personne
+  const before = seen.length;
+  store.update('demo', (p) => p);
+  assert.equal(seen.length, before);
+  ok('un changement sans effet n’écrit rien');
+
+  // les snacks ne se mélangent pas
+  assert.deepEqual(store.get('autre'), []);
+  ok('chaque snack a son propre panier');
+  stop();
+
+  // rechargement de la page : on relit ce qui est enregistré ; contenu abîmé = panier vide, jamais d'erreur
+  assert.deepEqual(make().get('demo'), ['cheddar']);
+  disk.set('cart:demo', '{pas du json');
+  assert.throws(() => JSON.parse(disk.get('cart:demo')!));
+  const safe = createPersistedStore<string[]>({
+    key: (slug) => `cart:${slug}`,
+    empty: [],
+    parse: (raw) => {
+      try {
+        return raw ? (JSON.parse(raw) as string[]) : [];
+      } catch {
+        return [];
+      }
+    },
+    serialize: (v) => JSON.stringify(v),
+    storage: () => storage,
+  });
+  assert.deepEqual(safe.get('demo'), []);
+  ok('le panier survit au rechargement ; un stockage abîmé donne un panier vide');
+
+  // stockage bloqué (navigation privée) : le panier reste utilisable en mémoire
+  const blocked = createPersistedStore<string[]>({
+    key: (slug) => `cart:${slug}`,
+    empty: [],
+    parse: () => [],
+    serialize: (v) => JSON.stringify(v),
+    storage: () => ({ getItem: () => { throw new Error('bloqué'); }, setItem: () => { throw new Error('bloqué'); } }),
+  });
+  blocked.update('demo', (p) => [...p, 'tacos']);
+  assert.deepEqual(blocked.get('demo'), ['tacos']);
+  ok('stockage bloqué : le panier reste en mémoire');
+}
+
 async function main() {
+  cartSharing();
   await pricing();
   await security();
   await passwords();

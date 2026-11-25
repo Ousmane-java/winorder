@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, Banknote, Bike, Clock, CreditCard, ShoppingBag, Tag, Utensils, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Banknote, Bike, CheckCircle2, Clock, CreditCard, Loader2, ShoppingBag, Tag, Utensils, X } from 'lucide-react';
 import { placeOrder, type PlaceOrderResult } from '@/app/actions/orders';
 import { checkPromoCode } from '@/app/actions/promo';
 import { getDeviceId } from '@/lib/device';
@@ -26,7 +26,7 @@ type Pay = 'counter' | 'online';
 const NAME_KEY = 'winorder:customer-name';
 
 export function CheckoutForm() {
-  const { dict, locale, tenant, lines, subtotalCents, hydrated, href, clearCart, removeLine, catalog, mode: chosenMode, setMode: rememberMode, service } = useSite();
+  const { dict, locale, tenant, lines, subtotalCents, hydrated, href, clearCart, removeLine, openProduct, invalidCount, catalog, mode: chosenMode, setMode: rememberMode, service } = useSite();
   const router = useRouter();
 
   const [name, setName] = useState('');
@@ -37,6 +37,8 @@ export function CheckoutForm() {
   const [pay, setPay] = useState<Pay>(tenant.payOnlineEnabled ? 'online' : 'counter');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // la commande est partie : le panier est vidé, mais on affiche « envoyée » (jamais « panier vide ») le temps d'arriver sur le suivi
+  const [placed, setPlaced] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [badLines, setBadLines] = useState<Set<number>>(new Set());
@@ -47,6 +49,18 @@ export function CheckoutForm() {
   const [promoBusy, setPromoBusy] = useState(false);
   // une référence par tentative : un double clic ou une coupure réseau ne crée jamais deux commandes
   const clientRef = useRef<string | null>(null);
+
+  // Next.js garde cette page en mémoire quand on la quitte (retour à la carte après une commande, par exemple).
+  // On la remet à zéro à ce moment-là : sinon la commande suivante repartirait avec l'ancien état « envoi en cours ».
+  useLayoutEffect(
+    () => () => {
+      setSubmitting(false);
+      setPlaced(false);
+      setError(null);
+      setBadLines(new Set());
+    },
+    [],
+  );
 
   useEffect(() => {
     // le mode choisi sur la page d'accueil est lu après le montage (stockage local) : on l'applique dès qu'il est connu
@@ -65,6 +79,21 @@ export function CheckoutForm() {
 
   if (!hydrated) {
     return <div className="mx-auto max-w-5xl animate-pulse px-4 py-12"><div className="h-64 rounded-card bg-ink/[0.07]" /></div>;
+  }
+
+  if (placed) {
+    return (
+      <div className="mx-auto grid max-w-md place-items-center gap-4 px-4 py-24 text-center" role="status" aria-live="polite">
+        <span className="grid size-16 place-items-center rounded-full bg-ok-soft text-ok">
+          <CheckCircle2 className="size-8" aria-hidden />
+        </span>
+        <h1 className="heading text-3xl">{dict.checkout.placedTitle}</h1>
+        <p className="flex items-center gap-2 text-muted">
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+          {dict.checkout.placedHint}
+        </p>
+      </div>
+    );
   }
 
   if (lines.length === 0) {
@@ -163,6 +192,13 @@ export function CheckoutForm() {
       } catch {
         /* ignoré */
       }
+      // cette commande est terminée : la suivante aura sa propre référence (sinon le serveur renverrait l'ancienne commande)
+      clientRef.current = null;
+      setPromo(null);
+      setPromoInput('');
+      setPromoMsg(null);
+      setNote('');
+      setPlaced(true);
       clearCart();
       router.push(href(`/order/${result.token}`));
       return;
@@ -281,7 +317,7 @@ export function CheckoutForm() {
             <ul className="divide-y divide-line">
               {lines.map((line, index) => {
                 const summary = summarizeLine(catalog, line.config, locale);
-                const bad = badLines.has(index);
+                const bad = badLines.has(index) || line.invalid;
                 return (
                   <li key={line.id} className={cn('flex justify-between gap-3 py-3 text-[15px]', bad && '-mx-2 rounded-[10px] bg-danger-soft px-2')}>
                     <ProductThumb product={line.product} className="size-14 shrink-0" />
@@ -295,9 +331,16 @@ export function CheckoutForm() {
                       )}
                       <div className="mt-1.5"><OptionStack options={lineOptions(catalog, line.config)} size="size-6" locale={locale} max={8} /></div>
                       {bad && (
-                        <button type="button" onClick={() => removeLine(line.id)} className="mt-1 text-sm font-bold text-danger underline underline-offset-4">
-                          {dict.cart.remove}
-                        </button>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                          {line.invalid && (
+                            <button type="button" onClick={() => openProduct(line.product.id, line.id)} className="text-sm font-bold text-accent underline underline-offset-4">
+                              {dict.cart.edit}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => removeLine(line.id)} className="text-sm font-bold text-danger underline underline-offset-4">
+                            {dict.cart.remove}
+                          </button>
+                        </div>
                       )}
                     </div>
                     <p className="shrink-0 font-semibold tabular-nums">{formatPrice(line.priced.lineCents, locale)}</p>
@@ -366,17 +409,17 @@ export function CheckoutForm() {
             )}
           </section>
 
-          {(blockedMessage || belowMin || error) && (
+          {(blockedMessage || belowMin || error || invalidCount > 0) && (
             <p role="alert" className="flex items-start gap-2 rounded-card border border-danger/30 bg-danger-soft p-3.5 text-sm font-semibold text-danger">
               <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {error ?? blockedMessage ?? fmt(dict.checkout.minOrder, { price: formatPrice(tenant.minOrderCents, locale) })}
+              {error ?? blockedMessage ?? (invalidCount > 0 ? dict.cart.fixHint : fmt(dict.checkout.minOrder, { price: formatPrice(tenant.minOrderCents, locale) }))}
             </p>
           )}
 
           {wantsDelivery ? (
             <p className="rounded-card border border-line bg-surface p-4 text-sm leading-snug text-muted">{dict.checkout.deliveryNote}</p>
           ) : (
-            <Button type="submit" size="lg" full loading={submitting} disabled={!!blockedMessage || belowMin || !service}>
+            <Button type="submit" size="lg" full loading={submitting} disabled={!!blockedMessage || belowMin || !service || invalidCount > 0}>
               {submitting
                 ? dict.checkout.sending
                 : pay === 'online'

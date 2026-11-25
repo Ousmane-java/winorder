@@ -22,5 +22,5 @@ async function Categories({ params }: Pick<PageProps<'/admin/[tenant]/catalog/ca
   const { tenant: slug } = await params;
   const access = await requireAccess(slug, 'manager');
   const catalog = await loadAdminCatalog(access.tenant.id);
-  return <CategoriesEditor slug={slug} role={access.role === 'operator' ? 'operator' : 'manager'} categories={catalog.categories} />;
+  return <CategoriesEditor slug={slug} categories={catalog.categories} />;
 }

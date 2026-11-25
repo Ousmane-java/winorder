@@ -16,7 +16,7 @@ import { useSite } from './site-context';
 
 export function CartDrawer() {
   const {
-    cartOpen, closeCart, lines, count, subtotalCents, locale, dict, catalog, tenant,
+    cartOpen, closeCart, lines, count, invalidCount, subtotalCents, locale, dict, catalog, tenant,
     setQuantity, removeLine, openProduct, href, notice, dismissNotice, mode, openChooser, orderingBlocked,
   } = useSite();
 
@@ -67,6 +67,11 @@ export function CartDrawer() {
                         <p className="shrink-0 text-[16px] font-bold tabular-nums">{formatPrice(line.priced.lineCents, locale)}</p>
                       </div>
                       {line.config.isMenu && <Badge tone="accent" className="mt-1.5">{dict.cart.menu}</Badge>}
+                      {line.invalid && (
+                        <p className="mt-1.5 rounded-[8px] bg-danger-soft px-2.5 py-1.5 text-sm font-semibold text-danger">
+                          {dict.cart.fix} · {dict.cart.fixHint}
+                        </p>
+                      )}
                       <div className="mt-2">
                         <OptionStack options={lineOptions(catalog, line.config)} locale={locale} />
                       </div>
@@ -139,7 +144,10 @@ export function CartDrawer() {
           {orderingBlocked && (
             <p className="rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-medium text-warn">{dict.blocked.whyNot}</p>
           )}
-          {belowMin || orderingBlocked ? (
+          {invalidCount > 0 && (
+            <p className="rounded-[10px] bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{dict.cart.fixHint}</p>
+          )}
+          {belowMin || orderingBlocked || invalidCount > 0 ? (
             <span className={cn(buttonClasses('primary', 'lg', true), 'pointer-events-none opacity-45')} aria-disabled>
               {dict.cart.checkout}
             </span>

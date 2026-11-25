@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
@@ -18,6 +19,7 @@ import { useServiceInfo } from './use-service-info';
 import type { Dict } from '@/i18n/dictionaries';
 import { defaultSelections, findProduct, priceLine } from '@/lib/catalog/pricing';
 import type { Catalog, CatalogProduct, LineConfig, PricedLine } from '@/lib/catalog/types';
+import { cartStore, modeStore, proposedStore, type CartLine, type OrderMode } from '@/lib/cart-store';
 
 export type ClientTenant = {
   slug: string;
@@ -38,12 +40,13 @@ export type ClientTenant = {
   cartMessage: Localized | null;
 };
 
-export type OrderMode = 'dine_in' | 'takeaway';
+export type { CartLine, OrderMode };
 
-export type CartLine = { id: string; config: LineConfig };
-export type PricedCartLine = CartLine & { priced: PricedLine; product: CatalogProduct };
+export type PricedCartLine = CartLine & { priced: PricedLine; product: CatalogProduct; /** ne respecte plus les règles de la carte (changées depuis l'ajout) : à corriger avant de commander */ invalid: boolean };
 
-type ProductView = { productId: string; lineId?: string } | null;
+export type UpsellOrigin = { productId: string; isMenu: boolean };
+
+type ProductView = { productId: string; lineId?: string; /** ouvert depuis les suggestions : à l'ajout, on revient aux suggestions restantes du produit d'origine */ fromUpsell?: UpsellOrigin } | null;
 
 type SiteContextValue = {
   locale: Locale;
@@ -52,6 +55,8 @@ type SiteContextValue = {
   catalog: Catalog;
   lines: PricedCartLine[];
   count: number;
+  /** nombre d'articles du panier qui ne respectent plus les règles de la carte */
+  invalidCount: number;
   subtotalCents: number;
   hydrated: boolean;
   notice: 'removed' | null;
@@ -65,7 +70,7 @@ type SiteContextValue = {
   clearCart: () => void;
   dismissNotice: () => void;
   productView: ProductView;
-  openProduct: (productId: string, lineId?: string) => void;
+  openProduct: (productId: string, lineId?: string, fromUpsell?: UpsellOrigin) => void;
   closeProduct: () => void;
   cartOpen: boolean;
   openCart: () => void;
@@ -98,8 +103,8 @@ export function useSite(): SiteContextValue {
   return ctx;
 }
 
-const storageKey = (slug: string) => `winorder:cart:${slug}:v1`;
-const modeKey = (slug: string) => `winorder:mode:${slug}`;
+const NO_LINES: CartLine[] = [];
+const subscribeNothing = () => () => {};
 
 function configKey(c: LineConfig): string {
   const sel = Object.keys(c.selections)
@@ -121,14 +126,24 @@ export function SiteProvider({
   catalog: Catalog;
   children: ReactNode;
 }) {
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-  const [notice, setNotice] = useState<'removed' | null>(null);
+  // Le panier et le mode vivent dans un magasin unique (voir persisted-store.ts) : toutes les pages ouvertes
+  // (accueil, caisse, suivi…) lisent et modifient la même copie, jamais une copie périmée gardée en mémoire.
+  const slug = tenant.slug;
+  const cart = useSyncExternalStore(
+    cartStore.subscribe,
+    () => cartStore.get(slug),
+    () => NO_LINES,
+  );
+  const savedMode = useSyncExternalStore(
+    modeStore.subscribe,
+    () => modeStore.get(slug),
+    () => null,
+  );
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const [bump, setBump] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [productView, setProductView] = useState<ProductView>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [mode, setModeState] = useState<OrderMode | null>(null);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const pendingRef = useRef<(() => void) | null>(null);
@@ -137,49 +152,52 @@ export function SiteProvider({
   const router = useRouter();
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Chargement du panier enregistré sur cet appareil (et nettoyage de ce qui n'existe plus à la carte)
-  useEffect(() => {
-    let loaded: CartLine[] = [];
-    try {
-      const raw = window.localStorage.getItem(storageKey(tenant.slug));
-      if (raw) loaded = JSON.parse(raw) as CartLine[];
-    } catch {
-      loaded = [];
-    }
-    const valid = loaded.filter(
-      (l) => l && l.config && priceLine(catalog, l.config).errors.length === 0,
-    );
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du stockage local au montage
-    setCart(valid);
-    try {
-      const saved = window.localStorage.getItem(modeKey(tenant.slug));
-      if ((saved === 'dine_in' && tenant.acceptDineIn) || (saved === 'takeaway' && tenant.acceptTakeaway)) setModeState(saved);
-    } catch {
-      /* ignoré */
-    }
-    if (valid.length < loaded.length) setNotice('removed');
-    setHydrated(true);
-  }, [catalog, tenant.slug, tenant.acceptDineIn, tenant.acceptTakeaway]);
+  const mode: OrderMode | null =
+    (savedMode === 'dine_in' && tenant.acceptDineIn) || (savedMode === 'takeaway' && tenant.acceptTakeaway) ? savedMode : null;
 
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(storageKey(tenant.slug), JSON.stringify(cart));
-    } catch {
-      // stockage indisponible (navigation privée) : le panier reste en mémoire
+  // Lignes du panier que CETTE page sait afficher. Une ligne qu'elle ne reconnaît pas n'est JAMAIS
+  // supprimée automatiquement : la page peut simplement avoir une ancienne copie de la carte (Next garde les pages précédentes
+  // en mémoire). Elle est ignorée tant que la carte n'est pas rechargée, et le client choisit de la retirer (bouton « OK »).
+  const { lines, hiddenIds } = useMemo(() => {
+    const ok: PricedCartLine[] = [];
+    const hidden: string[] = [];
+    for (const l of cart) {
+      const product = l.config ? findProduct(catalog, l.config.productId) : undefined;
+      const priced = product ? priceLine(catalog, l.config) : null;
+      // un produit connu reste TOUJOURS dans le panier, même si une règle a changé depuis (il est alors marqué « à corriger ») ;
+      // seul un produit que cette page ne connaît pas du tout est mis de côté
+      if (product && priced) ok.push({ ...l, product, priced, invalid: priced.errors.length > 0 });
+      else hidden.push(l.id);
     }
-  }, [cart, hydrated, tenant.slug]);
+    return { lines: ok, hiddenIds: hidden };
+  }, [cart, catalog]);
+  const notice: 'removed' | null = hydrated && hiddenIds.length > 0 ? 'removed' : null;
 
-  const lines = useMemo<PricedCartLine[]>(
-    () =>
-      cart.flatMap((l) => {
-        const product = findProduct(catalog, l.config.productId);
-        return product ? [{ ...l, product, priced: priceLine(catalog, l.config) }] : [];
-      }),
-    [cart, catalog],
-  );
+  // Panier vide (commande passée, ou tout retiré) : la prochaine commande repart de zéro, les suggestions seront reproposées une fois
+  useEffect(() => {
+    if (hydrated && cart.length === 0) proposedStore.update(slug, (prev) => (prev.length === 0 ? prev : []));
+  }, [hydrated, cart.length, slug]);
+
+  // Carte probablement périmée (le panier contient des articles que cette page ne connaît pas) : on la recharge une fois.
+  const refreshedAt = useRef(0);
+  useEffect(() => {
+    if (!hydrated || lines.length > 0 || cart.length === 0) return;
+    if (Date.now() - refreshedAt.current < 15_000) return;
+    refreshedAt.current = Date.now();
+    router.refresh();
+  }, [hydrated, lines.length, cart.length, router]);
+
+  // Page réaffichée après un moment en arrière-plan : sa copie de la carte (prix, ruptures) peut avoir vieilli, on la recharge.
+  const hiddenSince = useRef(0);
+  useEffect(() => {
+    if (hiddenSince.current && Date.now() - hiddenSince.current > 20_000) router.refresh();
+    return () => {
+      hiddenSince.current = Date.now();
+    };
+  }, [router]);
 
   const count = lines.reduce((n, l) => n + l.config.quantity, 0);
+  const invalidCount = lines.filter((l) => l.invalid).length;
   const subtotalCents = lines.reduce((n, l) => n + l.priced.lineCents, 0);
 
   const showToast = useCallback((message: string) => {
@@ -188,41 +206,51 @@ export function SiteProvider({
     toastTimer.current = setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const addLine = useCallback((config: LineConfig): string => {
-    const key = configKey(config);
-    let resultId = '';
-    setCart((prev) => {
-      const existing = prev.find((l) => configKey(l.config) === key);
-      if (existing) {
-        resultId = existing.id;
-        return prev.map((l) =>
-          l.id === existing.id
-            ? { ...l, config: { ...l.config, quantity: Math.min(50, l.config.quantity + config.quantity) } }
-            : l,
-        );
-      }
-      resultId = crypto.randomUUID();
-      return [...prev, { id: resultId, config }];
-    });
-    setBump((b) => b + 1);
-    return resultId;
-  }, []);
+  const addLine = useCallback(
+    (config: LineConfig): string => {
+      const key = configKey(config);
+      let resultId = '';
+      cartStore.update(slug, (prev) => {
+        const existing = prev.find((l) => configKey(l.config) === key);
+        if (existing) {
+          resultId = existing.id;
+          return prev.map((l) =>
+            l.id === existing.id ? { ...l, config: { ...l.config, quantity: Math.min(50, l.config.quantity + config.quantity) } } : l,
+          );
+        }
+        resultId = crypto.randomUUID();
+        return [...prev, { id: resultId, config }];
+      });
+      setBump((b) => b + 1);
+      return resultId;
+    },
+    [slug],
+  );
 
-  const updateLine = useCallback((id: string, config: LineConfig) => {
-    setCart((prev) => prev.map((l) => (l.id === id ? { ...l, config } : l)));
-  }, []);
+  const updateLine = useCallback(
+    (id: string, config: LineConfig) => {
+      cartStore.update(slug, (prev) => prev.map((l) => (l.id === id ? { ...l, config } : l)));
+    },
+    [slug],
+  );
 
-  const removeLine = useCallback((id: string) => {
-    setCart((prev) => prev.filter((l) => l.id !== id));
-  }, []);
+  const removeLine = useCallback(
+    (id: string) => {
+      cartStore.update(slug, (prev) => prev.filter((l) => l.id !== id));
+    },
+    [slug],
+  );
 
-  const setQuantity = useCallback((id: string, quantity: number) => {
-    setCart((prev) =>
-      quantity < 1
-        ? prev.filter((l) => l.id !== id)
-        : prev.map((l) => (l.id === id ? { ...l, config: { ...l.config, quantity: Math.min(50, quantity) } } : l)),
-    );
-  }, []);
+  const setQuantity = useCallback(
+    (id: string, quantity: number) => {
+      cartStore.update(slug, (prev) =>
+        quantity < 1
+          ? prev.filter((l) => l.id !== id)
+          : prev.map((l) => (l.id === id ? { ...l, config: { ...l.config, quantity: Math.min(50, quantity) } } : l)),
+      );
+    },
+    [slug],
+  );
 
   const quickAddRaw = useCallback(
     (product: CatalogProduct) => {
@@ -241,14 +269,9 @@ export function SiteProvider({
 
   const setMode = useCallback(
     (next: OrderMode) => {
-      setModeState(next);
-      try {
-        window.localStorage.setItem(modeKey(tenant.slug), next);
-      } catch {
-        /* ignoré */
-      }
+      modeStore.update(slug, () => next);
     },
-    [tenant.slug],
+    [slug],
   );
 
   const goToMenu = useCallback(() => {
@@ -321,6 +344,7 @@ export function SiteProvider({
       catalog,
       lines,
       count,
+      invalidCount,
       subtotalCents,
       hydrated,
       notice,
@@ -331,13 +355,13 @@ export function SiteProvider({
       removeLine,
       setQuantity,
       quickAdd: (product) => runGated(() => quickAddRaw(product)),
-      clearCart: () => setCart([]),
-      dismissNotice: () => setNotice(null),
+      clearCart: () => cartStore.update(slug, (prev) => (prev.length === 0 ? prev : NO_LINES)),
+      dismissNotice: () => cartStore.update(slug, (prev) => (hiddenIds.length === 0 ? prev : prev.filter((l) => !hiddenIds.includes(l.id)))),
       productView,
-      openProduct: (productId, lineId) => {
+      openProduct: (productId, lineId, fromUpsell) => {
         const open = () => {
           setCartOpen(false);
-          setProductView({ productId, lineId });
+          setProductView({ productId, lineId, fromUpsell });
         };
         // modifier une ligne déjà au panier ne repasse pas par le choix du mode
         if (lineId) open();
@@ -370,7 +394,7 @@ export function SiteProvider({
       goToMenu,
       href: (path = '') => `/${locale}/${tenant.slug}${path}`,
     }),
-    [locale, dict, tenant, catalog, lines, count, subtotalCents, hydrated, notice, bump, toast, addLine, updateLine, removeLine, setQuantity, quickAddRaw, runGated, productView, cartOpen, mode, setMode, chooserOpen, chooseMode, service, orderingBlocked, blockedOpen, startOrder, goToMenu],
+    [locale, dict, tenant, slug, catalog, lines, count, invalidCount, subtotalCents, hydrated, notice, hiddenIds, bump, toast, addLine, updateLine, removeLine, setQuantity, quickAddRaw, runGated, productView, cartOpen, mode, setMode, chooserOpen, chooseMode, service, orderingBlocked, blockedOpen, startOrder, goToMenu],
   );
 
   return <SiteContext value={value}>{children}</SiteContext>;

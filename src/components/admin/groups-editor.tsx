@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
-import { deleteGroup, saveGroup, setOptionAvailable, type GroupInput } from '@/app/actions/admin/catalog';
+import { deleteGroup, saveGroup, setOptionAvailable, setOptionImage, type GroupInput } from '@/app/actions/admin/catalog';
 import type { AdminGroup } from '@/lib/data/admin-catalog';
 import { loc } from '@/i18n/config';
 import { centsToInput, cn, parseEuroToCents } from '@/lib/utils';
@@ -15,40 +15,35 @@ import { ThumbUpload } from './image-upload';
 import { Card } from './ui';
 import { useToast } from './toast';
 
-type Role = 'operator' | 'manager';
 type DraftOption = { id?: string; fr: string; en: string; price: string; isDefault: boolean; isAvailable: boolean; imageUrl: string | null };
 
-export function GroupsEditor({ slug, role, groups }: { slug: string; role: Role; groups: AdminGroup[] }) {
-  const isOperator = role === 'operator';
+export function GroupsEditor({ slug, groups }: { slug: string; groups: AdminGroup[] }) {
   const [creating, setCreating] = useState(false);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[15px] text-muted">
           Un groupe regroupe des choix réutilisables (viandes, sauces…). Tu le règles une fois, puis tu le relies à plusieurs produits.
-          {!isOperator && ' Tu peux ajouter, renommer, retarifer ou mettre en rupture les options ; les règles de choix sont gérées par Winorder.'}
+          La règle ci-dessous est celle par défaut : tu peux la changer pour un produit précis (ex. 2 sauces pour un tacos, 1 pour un burger) dans la fiche du produit.
         </p>
-        {isOperator && (
-          <Button onClick={() => setCreating(true)} disabled={creating}>
-            <Plus className="size-4" aria-hidden />
-            Nouveau groupe
-          </Button>
-        )}
+        <Button onClick={() => setCreating(true)} disabled={creating}>
+          <Plus className="size-4" aria-hidden />
+          Nouveau groupe
+        </Button>
       </div>
-      {creating && <GroupCard key="new" slug={slug} role={role} group={null} defaultOpen onDone={() => setCreating(false)} />}
+      {creating && <GroupCard key="new" slug={slug} group={null} defaultOpen onDone={() => setCreating(false)} />}
       {groups.map((g) => (
-        <GroupCard key={`${g.id}:${JSON.stringify(g.options)}:${g.min}:${g.max}:${g.freeCount}:${g.allowRepeat}:${g.name.fr}`} slug={slug} role={role} group={g} />
+        <GroupCard key={`${g.id}:${JSON.stringify(g.options)}:${g.min}:${g.max}:${g.freeCount}:${g.allowRepeat}:${g.name.fr}`} slug={slug} group={g} />
       ))}
       {groups.length === 0 && !creating && <Card><p className="text-sm text-muted">Aucun groupe d’options pour l’instant.</p></Card>}
     </div>
   );
 }
 
-function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: string; role: Role; group: AdminGroup | null; defaultOpen?: boolean; onDone?: () => void }) {
+function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string; group: AdminGroup | null; defaultOpen?: boolean; onDone?: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
-  const isOperator = role === 'operator';
   const [open, setOpen] = useState(defaultOpen);
   const [fr, setFr] = useState(group?.name.fr ?? '');
   const [en, setEn] = useState(group?.name.en ?? '');
@@ -76,7 +71,7 @@ function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: s
       const res = await saveGroup(slug, {
         id: group?.id,
         name: { fr: fr.trim(), en: en.trim() || undefined },
-        rules: isOperator ? { min, max, freeCount: free, allowRepeat: repeat } : undefined,
+        rules: { min, max, freeCount: free, allowRepeat: repeat },
         options: parsed,
       });
       if (!res.ok) return toast(res.error, 'error');
@@ -104,7 +99,11 @@ function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: s
     if (!res.ok) {
       setOpt(i, { isAvailable: !value });
       toast(res.error, 'error');
-    } else toast(value ? `${o.fr} : de nouveau disponible` : `${o.fr} : en rupture`);
+    } else {
+      const also = res.synced > 0 ? ` (et ${res.synced} même élément ailleurs sur la carte)` : '';
+      toast(value ? `${o.fr} : de nouveau disponible${also}` : `${o.fr} : en rupture${also}`);
+      if (res.synced > 0) router.refresh();
+    }
   };
 
   const summary = group
@@ -135,18 +134,18 @@ function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: s
           </div>
 
           <div className="rounded-card border border-line bg-bg p-4">
-            <p className="mb-3 text-sm font-bold">Règle de choix {!isOperator && <span className="font-normal text-muted">(réglée par Winorder)</span>}</p>
+            <p className="mb-3 text-sm font-bold">Règle de choix par défaut</p>
             <div className="flex flex-wrap items-end gap-4">
-              <Num label="Minimum" value={min} onChange={setMin} min={0} disabled={!isOperator} />
-              <Num label="Maximum" value={max} onChange={setMax} min={1} disabled={!isOperator} />
-              <Num label="Offerts" value={free} onChange={setFree} min={0} disabled={!isOperator} />
+              <Num label="Minimum" value={min} onChange={setMin} min={0} />
+              <Num label="Maximum" value={max} onChange={setMax} min={1} />
+              <Num label="Offerts" value={free} onChange={setFree} min={0} />
               <label className="flex items-center gap-2.5 pb-2 text-sm font-semibold">
-                <Switch label="Répétition possible" checked={repeat} onChange={setRepeat} disabled={!isOperator} />
+                <Switch label="Répétition possible" checked={repeat} onChange={setRepeat} />
                 Même option plusieurs fois
               </label>
             </div>
             <p className="mt-3 text-sm text-muted">
-              « Offerts » : nombre de choix gratuits ; au-delà, le prix de chaque option s’applique. Minimum 0 = facultatif.
+              « Offerts » : nombre de choix gratuits ; au-delà, le prix de chaque option s’applique. Minimum 0 = facultatif ; minimum 1 ou plus = le client doit choisir (ex. 2 sauces obligatoires).
             </p>
           </div>
 
@@ -161,14 +160,20 @@ function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: s
                   <ThumbUpload
                     slug={slug}
                     value={o.imageUrl}
-                    onChange={(url) => setOpt(i, { imageUrl: url })}
+                    onChange={async (url) => {
+                      setOpt(i, { imageUrl: url });
+                      if (!o.id) return; // nouvelle option : la photo est enregistrée avec le groupe
+                      const res = await setOptionImage(slug, o.id, url);
+                      if (!res.ok) return toast(res.error, 'error');
+                      toast(url ? 'Photo appliquée sur le site' : 'Photo retirée du site');
+                    }}
                     visual={resolveVisual({ name: { fr: o.fr }, of: 'option', parent: { fr } })}
                     label={o.fr || 'nouvelle option'}
                   />
                   <Input aria-label="Nom français" value={o.fr} onChange={(e) => setOpt(i, { fr: e.target.value })} maxLength={80} />
                   <Input aria-label="Nom anglais" placeholder="English" value={o.en} onChange={(e) => setOpt(i, { en: e.target.value })} maxLength={80} />
                   <Input aria-label="Prix" inputMode="decimal" value={o.price} onChange={(e) => setOpt(i, { price: e.target.value })} className="text-right tabular-nums" />
-                  <div className="flex xl:justify-center"><Switch label="Coché par défaut" checked={o.isDefault} onChange={(c) => setOpt(i, { isDefault: c })} disabled={!isOperator} /></div>
+                  <div className="flex xl:justify-center"><Switch label="Coché par défaut" checked={o.isDefault} onChange={(c) => setOpt(i, { isDefault: c })} /></div>
                   <label className="flex items-center gap-2 text-sm font-semibold">
                     <Switch label={`Disponible : ${o.fr}`} checked={o.isAvailable} onChange={(c) => toggleAvailable(i, c)} />
                     <span className={o.isAvailable ? 'text-ok' : 'text-danger'}>{o.isAvailable ? 'Oui' : 'Rupture'}</span>
@@ -199,7 +204,7 @@ function GroupCard({ slug, role, group, defaultOpen = false, onDone }: { slug: s
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-            {group && isOperator ? (
+            {group ? (
               <Button variant="ghost" onClick={remove} disabled={pending} className="text-danger hover:bg-danger-soft">
                 <Trash2 className="size-4" aria-hidden />
                 Supprimer le groupe

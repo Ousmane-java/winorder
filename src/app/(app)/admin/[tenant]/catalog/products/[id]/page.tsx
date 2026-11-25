@@ -31,7 +31,6 @@ async function Editor({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
     <ProductEditor
       key={id}
       slug={slug}
-      role={access.role === 'operator' ? 'operator' : 'manager'}
       categories={catalog.categories}
       groups={catalog.groups}
       product={product}

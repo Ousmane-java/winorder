@@ -4,6 +4,7 @@ import type { Localized } from '@/i18n/config';
 import { resolveVisual } from '@/lib/visuals';
 import type {
   Catalog,
+  CatalogCategory,
   CatalogGroup,
   CatalogProduct,
   GroupRules,
@@ -121,7 +122,7 @@ export function buildCatalog(rows: CatalogRows): Catalog {
               min,
               max,
               freeCount: l.free_count ?? base.freeCount,
-              allowRepeat: base.allowRepeat,
+              allowRepeat: l.allow_repeat ?? base.allowRepeat,
             },
           };
         });
@@ -163,7 +164,7 @@ export function buildCatalog(rows: CatalogRows): Catalog {
         name: asLocalized(c.name),
         imageUrl: c.image_url,
         visual: resolveVisual({ name: asLocalized(c.name), of: 'category', explicit: c.visual }),
-        upsellMode: c.upsell_mode as 'none' | 'always' | 'alone_only',
+        upsellMode: c.upsell_mode as CatalogCategory['upsellMode'],
       })),
     products,
     groups,

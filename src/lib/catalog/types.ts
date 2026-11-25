@@ -55,12 +55,19 @@ export type CatalogProduct = {
   groups: ProductGroupLink[];
 };
 
+/**
+ * Quand proposer les produits de cette catégorie avant le paiement :
+ * none = jamais (ce sont les plats) · always = après tout produit · alone_only = si le produit est pris seul (frites, boisson)
+ * · with_main = après un plat, seul ou en menu (suppléments).
+ */
+export type UpsellMode = 'none' | 'always' | 'alone_only' | 'with_main';
+
 export type CatalogCategory = {
   id: string;
   name: Localized;
   imageUrl: string | null;
   visual: Visual;
-  upsellMode: 'none' | 'always' | 'alone_only';
+  upsellMode: UpsellMode;
 };
 
 export type Catalog = {

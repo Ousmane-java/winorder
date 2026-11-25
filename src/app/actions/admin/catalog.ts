@@ -23,12 +23,12 @@ const categorySchema = z.object({
   id: idSchema.optional(),
   name: localized,
   imageUrl: imageField,
-  upsellMode: z.enum(['none', 'always', 'alone_only']),
+  upsellMode: z.enum(['none', 'always', 'alone_only', 'with_main']),
   isActive: z.boolean(),
 });
 
 export async function saveCategory(slug: string, input: z.infer<typeof categorySchema>): Promise<ActionResult<{ id: string }>> {
-  const g = await guard(slug, 'operator');
+  const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = categorySchema.safeParse(input);
   if (!parsed.success) return fail('Le nom de la catégorie est obligatoire.');
@@ -71,7 +71,7 @@ export async function toggleCategory(slug: string, id: string, active: boolean):
 }
 
 export async function deleteCategory(slug: string, id: string): Promise<ActionResult> {
-  const g = await guard(slug, 'operator');
+  const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Catégorie invalide.');
   const admin = createSupabaseAdminClient();
@@ -102,7 +102,7 @@ async function swapOrder(table: Table, tenantId: string, id: string, dir: 'up' |
 }
 
 export async function moveCategory(slug: string, id: string, dir: 'up' | 'down'): Promise<ActionResult> {
-  const g = await guard(slug, 'operator');
+  const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Catégorie invalide.');
   await swapOrder('categories', g.access.tenant.id, id, dir);
@@ -179,15 +179,31 @@ export async function saveProduct(slug: string, input: ProductInput): Promise<Ac
   return { ok: true, id: data.id };
 }
 
-export async function setProductFlag(slug: string, id: string, field: 'is_available' | 'is_featured', value: boolean): Promise<ActionResult> {
+/**
+ * Une même chose existe souvent en deux endroits : « Coca » comme produit (vendu seul) ET comme choix de boisson d'un menu.
+ * Une rupture doit valoir partout : on aligne la disponibilité de tout ce qui porte exactement le même nom (français).
+ * Renvoie le nombre d'éléments alignés en plus de celui que le gérant a touché.
+ */
+async function syncAvailabilityByName(admin: ReturnType<typeof createSupabaseAdminClient>, tenantId: string, nameFr: string, available: boolean): Promise<number> {
+  const name = nameFr.trim();
+  if (!name) return 0;
+  const [p, o] = await Promise.all([
+    admin.from('products').update({ is_available: available }).eq('tenant_id', tenantId).eq('name->>fr', name).neq('is_available', available).select('id'),
+    admin.from('options').update({ is_available: available }).eq('tenant_id', tenantId).eq('name->>fr', name).neq('is_available', available).select('id'),
+  ]);
+  return (p.data?.length ?? 0) + (o.data?.length ?? 0);
+}
+
+export async function setProductFlag(slug: string, id: string, field: 'is_available' | 'is_featured', value: boolean): Promise<ActionResult<{ synced: number }>> {
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success || (field !== 'is_available' && field !== 'is_featured')) return fail('Requête invalide.');
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from('products').update(field === 'is_available' ? { is_available: value } : { is_featured: value }).eq('id', id).eq('tenant_id', g.access.tenant.id);
+  const { data: row, error } = await admin.from('products').update(field === 'is_available' ? { is_available: value } : { is_featured: value }).eq('id', id).eq('tenant_id', g.access.tenant.id).select('name').maybeSingle();
   if (error) return fail('Enregistrement impossible.');
+  const synced = field === 'is_available' && row ? await syncAvailabilityByName(admin, g.access.tenant.id, (row.name as { fr?: string }).fr ?? '', value) : 0;
   invalidateSite(slug);
-  return { ok: true };
+  return { ok: true, synced };
 }
 
 export async function setProductPrice(slug: string, id: string, priceCents: number): Promise<ActionResult> {
@@ -266,7 +282,7 @@ export async function duplicateProduct(slug: string, id: string): Promise<Action
   return { ok: true, id: copy.id };
 }
 
-/* ------------------------------------------------------------------ groupes d'options liés à un produit (règles : opérateur) */
+/* ------------------------------------------------------------------ groupes d'options liés à un produit (règles de choix : le gérant décide, y compris la répétition d'un même choix) */
 
 const linkSchema = z.object({
   groupId: idSchema,
@@ -274,10 +290,11 @@ const linkSchema = z.object({
   min: z.number().int().min(0).max(20).nullable(),
   max: z.number().int().min(1).max(20).nullable(),
   free: z.number().int().min(0).max(20).nullable(),
+  repeat: z.boolean().nullable(),
 });
 
 export async function saveProductGroups(slug: string, productId: string, links: z.infer<typeof linkSchema>[]): Promise<ActionResult> {
-  const g = await guard(slug, 'operator');
+  const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = z.array(linkSchema).max(12).safeParse(links);
   if (!idSchema.safeParse(productId).success || !parsed.success) return fail('Requête invalide.');
@@ -310,6 +327,7 @@ export async function saveProductGroups(slug: string, productId: string, links: 
         min_select: l.min,
         max_select: l.max,
         free_count: l.free,
+        allow_repeat: l.repeat,
       })),
     );
     if (error) return fail('Enregistrement impossible.');
@@ -346,9 +364,8 @@ const groupSchema = z.object({
 export type GroupInput = z.infer<typeof groupSchema>;
 
 /**
- * Enregistre un groupe et ses options d'un seul bloc.
- * Les RÈGLES (min, max, offerts, répétition) ne sont prises en compte que pour l'opérateur ;
- * le gérant peut en revanche ajouter, renommer, retarifer ou retirer des options (ex. une nouvelle sauce).
+ * Enregistre un groupe, ses règles de choix (min, max, offerts, répétition) et ses options d'un seul bloc.
+ * Le gérant règle tout lui-même : c'est sa carte (sauces obligatoires ou non, nombre de sauces, nouvelles options…).
  */
 export async function saveGroup(slug: string, input: GroupInput): Promise<ActionResult<{ id: string }>> {
   const g = await guard(slug, 'manager');
@@ -357,18 +374,17 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
   if (!parsed.success) return fail('Vérifie les noms et les prix.');
   const v = parsed.data;
   const tenantId = g.access.tenant.id;
-  const isOperator = g.access.role === 'operator';
   const admin = createSupabaseAdminClient();
   if (v.options.some((o) => !isOwnImage(o.imageUrl, tenantId))) return fail('Image non valide : envoie-la depuis l’admin.');
 
-  if (isOperator && v.rules && v.rules.min > v.rules.max) return fail('Le minimum ne peut pas dépasser le maximum.');
+  if (v.rules && v.rules.min > v.rules.max) return fail('Le minimum ne peut pas dépasser le maximum.');
 
   let groupId = v.id;
   if (groupId) {
     const { data: existing } = await admin.from('option_groups').select('id').eq('id', groupId).eq('tenant_id', tenantId).maybeSingle();
     if (!existing) return fail('Groupe introuvable.');
     const patch: Database['public']['Tables']['option_groups']['Update'] = { name: clean(v.name) };
-    if (isOperator && v.rules) {
+    if (v.rules) {
       patch.min_select = v.rules.min;
       patch.max_select = v.rules.max;
       patch.free_count = v.rules.freeCount;
@@ -377,7 +393,7 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
     const { error } = await admin.from('option_groups').update(patch).eq('id', groupId);
     if (error) return fail('Enregistrement impossible.');
   } else {
-    if (!isOperator || !v.rules) return fail('Seul l’opérateur peut créer un groupe d’options.');
+    if (!v.rules) return fail('Indique la règle de choix du groupe.');
     const { data: last } = await admin.from('option_groups').select('sort_order').eq('tenant_id', tenantId).order('sort_order', { ascending: false }).limit(1);
     const { data, error } = await admin
       .from('option_groups')
@@ -416,7 +432,7 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
 }
 
 export async function deleteGroup(slug: string, id: string): Promise<ActionResult> {
-  const g = await guard(slug, 'operator');
+  const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Groupe invalide.');
   const admin = createSupabaseAdminClient();
@@ -428,12 +444,84 @@ export async function deleteGroup(slug: string, id: string): Promise<ActionResul
 }
 
 /** Rupture express d'une option (« plus de merguez ») : un clic, effet immédiat sur le site. */
-export async function setOptionAvailable(slug: string, id: string, available: boolean): Promise<ActionResult> {
+export async function setOptionAvailable(slug: string, id: string, available: boolean): Promise<ActionResult<{ synced: number }>> {
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Option invalide.');
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from('options').update({ is_available: available }).eq('id', id).eq('tenant_id', g.access.tenant.id);
+  const { data: row, error } = await admin.from('options').update({ is_available: available }).eq('id', id).eq('tenant_id', g.access.tenant.id).select('name').maybeSingle();
+  if (error) return fail('Enregistrement impossible.');
+  const synced = row ? await syncAvailabilityByName(admin, g.access.tenant.id, (row.name as { fr?: string }).fr ?? '', available) : 0;
+  invalidateSite(slug);
+  return { ok: true, synced };
+}
+
+/**
+ * Applique la règle de choix d'un groupe (ex. « 2 sauces obligatoires ») à TOUS les produits de la même catégorie.
+ * Les produits qui n'avaient pas ce groupe le reçoivent ; les autres gardent leur ordre et leur réglage « menu seulement ».
+ */
+export async function applyGroupToCategory(slug: string, productId: string, link: z.infer<typeof linkSchema>): Promise<ActionResult<{ count: number }>> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  const parsed = linkSchema.safeParse(link);
+  if (!idSchema.safeParse(productId).success || !parsed.success) return fail('Requête invalide.');
+  const l = parsed.data;
+  const tenantId = g.access.tenant.id;
+  const admin = createSupabaseAdminClient();
+
+  const { data: product } = await admin.from('products').select('id, category_id').eq('id', productId).eq('tenant_id', tenantId).maybeSingle();
+  if (!product) return fail('Produit introuvable.');
+  const { data: group } = await admin.from('option_groups').select('id, min_select, max_select').eq('id', l.groupId).eq('tenant_id', tenantId).maybeSingle();
+  if (!group) return fail('Groupe d’options invalide.');
+  if ((l.min ?? group.min_select) > (l.max ?? group.max_select)) return fail('Le minimum ne peut pas dépasser le maximum.');
+
+  const { data: others } = await admin.from('products').select('id').eq('category_id', product.category_id).eq('tenant_id', tenantId).neq('id', productId);
+  const ids = (others ?? []).map((p) => p.id);
+  if (ids.length === 0) return { ok: true, count: 0 };
+
+  const { data: existing } = await admin.from('product_option_groups').select('product_id').eq('group_id', l.groupId).in('product_id', ids);
+  const has = new Set((existing ?? []).map((r) => r.product_id));
+  const rule = { min_select: l.min, max_select: l.max, free_count: l.free, allow_repeat: l.repeat };
+
+  if (has.size > 0) {
+    const { error } = await admin.from('product_option_groups').update(rule).eq('group_id', l.groupId).in('product_id', [...has]);
+    if (error) return fail('Enregistrement impossible.');
+  }
+  const missing = ids.filter((id) => !has.has(id));
+  if (missing.length > 0) {
+    const { data: orders } = await admin.from('product_option_groups').select('product_id, sort_order').in('product_id', missing);
+    const next = new Map<string, number>();
+    for (const r of orders ?? []) next.set(r.product_id, Math.max(next.get(r.product_id) ?? 0, r.sort_order + 1));
+    const { error } = await admin.from('product_option_groups').insert(
+      missing.map((id) => ({ product_id: id, group_id: l.groupId, tenant_id: tenantId, sort_order: next.get(id) ?? 0, menu_only: l.menuOnly, ...rule })),
+    );
+    if (error) return fail('Enregistrement impossible.');
+  }
+  await auditAccess(g.access, 'catalog.rule_applied_to_category', { product: productId, group: l.groupId, count: ids.length });
+  invalidateSite(slug);
+  return { ok: true, count: ids.length };
+}
+
+/** Une photo envoyée est appliquée tout de suite sur le site : pas besoin de penser à « Enregistrer ». */
+export async function setProductImage(slug: string, id: string, imageUrl: string | null): Promise<ActionResult> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  if (!idSchema.safeParse(id).success) return fail('Produit invalide.');
+  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoie-la depuis l’admin.');
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.from('products').update({ image_url: imageUrl }).eq('id', id).eq('tenant_id', g.access.tenant.id);
+  if (error) return fail('Enregistrement impossible.');
+  invalidateSite(slug);
+  return { ok: true };
+}
+
+export async function setOptionImage(slug: string, id: string, imageUrl: string | null): Promise<ActionResult> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  if (!idSchema.safeParse(id).success) return fail('Option invalide.');
+  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoie-la depuis l’admin.');
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.from('options').update({ image_url: imageUrl }).eq('id', id).eq('tenant_id', g.access.tenant.id);
   if (error) return fail('Enregistrement impossible.');
   invalidateSite(slug);
   return { ok: true };

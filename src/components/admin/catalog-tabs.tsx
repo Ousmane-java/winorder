@@ -13,6 +13,7 @@ export function CatalogTabs({ params }: { params: Promise<{ tenant: string }> })
     { href: base, label: 'Produits', match: (p: string) => p === base || p.startsWith(`${base}/products`) },
     { href: `${base}/categories`, label: 'Catégories', match: (p: string) => p.startsWith(`${base}/categories`) },
     { href: `${base}/groups`, label: 'Groupes d’options', match: (p: string) => p.startsWith(`${base}/groups`) },
+    { href: `${base}/rules`, label: 'Règles de choix', match: (p: string) => p.startsWith(`${base}/rules`) },
   ];
   return (
     <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-line" aria-label="Catalogue">

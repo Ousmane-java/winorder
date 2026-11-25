@@ -139,6 +139,12 @@ export function resolveVisual({ name, of, parent, explicit }: Ctx): Visual {
 
   // produit ou catégorie : le nom de la catégorie aide (« Burgers », « Boissons »…)
   const cat = of === 'category' ? n : p;
+  if (has(cat, 'supplement', 'extra') || has(n, 'supplement', 'en plus')) {
+    if (has(n, 'sauce')) return { kind: 'sauce', tone: pick(SAUCE_TONES, n, '#E39A5B') };
+    if (has(n, 'gruyere', 'raclette', 'emmental')) return { kind: 'cheese', variant: 'wedge', tone: '#F4D56A' };
+    if (has(n, 'blanc', 'chevre', 'cream')) return { kind: 'cheese', variant: 'dollop', tone: '#F7F3E8' };
+    return { kind: 'cheese', variant: 'slice', tone: '#F29A1F' };
+  }
   if (has(n, 'tacos') || has(cat, 'tacos')) return { kind: 'tacos', tone: '#E6B35E', n: tacosCount(n) };
   if (has(n, 'burger', 'hamburger') || has(cat, 'burger')) return { kind: 'burger', tone: '#D99A4E', n: burgerPatties(n) };
   if (has(n, 'galette', 'wrap', 'durum') || has(cat, 'galette', 'wrap')) return { kind: 'wrap', tone: '#E9C27A' };

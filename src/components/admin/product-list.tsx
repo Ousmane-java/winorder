@@ -46,7 +46,9 @@ export function ProductList({
       patch(p.id, { [key]: !value });
       toast(res.error, 'error');
     } else if (field === 'is_available') {
-      toast(value ? `${loc(p.name, 'fr')} : de nouveau disponible` : `${loc(p.name, 'fr')} : mis en rupture`);
+      const also = res.synced > 0 ? ` (et ${res.synced} même choix dans les menus ou la carte)` : '';
+      toast(value ? `${loc(p.name, 'fr')} : de nouveau disponible${also}` : `${loc(p.name, 'fr')} : mis en rupture${also}`);
+      if (res.synced > 0) router.refresh();
     }
   };
 

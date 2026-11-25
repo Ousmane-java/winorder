@@ -3,7 +3,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Localized } from '@/i18n/config';
 import { asLocalized, fetchCatalogRows, type CatalogRows } from './catalog';
 
-export type AdminCategory = { id: string; name: Localized; imageUrl: string | null; sortOrder: number; isActive: boolean; upsellMode: 'none' | 'always' | 'alone_only'; productCount: number };
+export type AdminCategory = { id: string; name: Localized; imageUrl: string | null; sortOrder: number; isActive: boolean; upsellMode: 'none' | 'always' | 'alone_only' | 'with_main'; productCount: number };
 export type AdminProductRow = {
   id: string;
   categoryId: string;
@@ -29,7 +29,7 @@ export type AdminGroup = {
   options: AdminOption[];
   usedBy: { id: string; name: Localized }[];
 };
-export type AdminLink = { groupId: string; menuOnly: boolean; min: number | null; max: number | null; free: number | null };
+export type AdminLink = { groupId: string; menuOnly: boolean; min: number | null; max: number | null; free: number | null; repeat: boolean | null };
 
 export type AdminCatalog = {
   categories: AdminCategory[];
@@ -38,10 +38,11 @@ export type AdminCatalog = {
   links: Record<string, AdminLink[]>;
 };
 
+/** Mise en forme pour l'admin : règles de choix (min, max, offerts, répétition) de chaque produit comprises. */
 function toAdminCatalog(rows: CatalogRows): AdminCatalog {
   const links: Record<string, AdminLink[]> = {};
   for (const l of rows.links) {
-    (links[l.product_id] ??= []).push({ groupId: l.group_id, menuOnly: l.menu_only, min: l.min_select, max: l.max_select, free: l.free_count });
+    (links[l.product_id] ??= []).push({ groupId: l.group_id, menuOnly: l.menu_only, min: l.min_select, max: l.max_select, free: l.free_count, repeat: l.allow_repeat });
   }
   const productCountByCategory = new Map<string, number>();
   for (const p of rows.products) productCountByCategory.set(p.category_id, (productCountByCategory.get(p.category_id) ?? 0) + 1);

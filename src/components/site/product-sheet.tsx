@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Minus, Plus } from 'lucide-react';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import { activeLinks, defaultSelections, priceLine, ruleKind, selectedCount } from '@/lib/catalog/pricing';
+import { upsellCandidates } from '@/lib/catalog/upsell';
 import type { CatalogOption, CatalogProduct, GroupSelection, LineConfig, LineSelections, ProductGroupLink } from '@/lib/catalog/types';
 import { flyClone, haptic, prefersReducedMotion } from '@/lib/motion';
 import { resolveVisual, type Visual } from '@/lib/visuals';
@@ -13,7 +14,8 @@ import { Sheet } from '@/components/ui/sheet';
 import { Stepper } from '@/components/ui/stepper';
 import { useTween } from './animated-number';
 import { ItemImage } from './item-image';
-import { useSite } from './site-context';
+import { proposedStore } from '@/lib/cart-store';
+import { useSite, type UpsellOrigin } from './site-context';
 
 type StepKey = 'formula' | 'finish' | `g:${string}`;
 type Token = { key: string; option: CatalogOption; qty: number };
@@ -25,15 +27,15 @@ export function ProductSheet() {
   if (!product) return null;
   return (
     <Sheet open onClose={closeProduct} label={product.name.fr} closeLabel={dict.product.close} variant="builder">
-      <Builder key={`${productView.productId}:${productView.lineId ?? 'new'}`} product={product} lineId={productView.lineId} />
+      <Builder key={`${productView.productId}:${productView.lineId ?? 'new'}`} product={product} lineId={productView.lineId} origin={productView.fromUpsell} />
     </Sheet>
   );
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string }) {
-  const { catalog, locale, dict, lines, addLine, updateLine, closeProduct, openCart } = useSite();
+function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?: string; origin?: UpsellOrigin }) {
+  const { catalog, locale, dict, tenant, lines, addLine, updateLine, closeProduct, openCart } = useSite();
   const editing = lineId ? lines.find((l) => l.id === lineId) : undefined;
 
   const [phase, setPhase] = useState<'build' | 'upsell'>('build');
@@ -46,7 +48,8 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState<'sealing' | 'flying' | null>(null);
-  const [addedConfig, setAddedConfig] = useState<LineConfig | null>(null);
+  // suggestions figées à l'ouverture de l'écran « petit plus » : une catégorie ajoutée reste visible (cochée) au lieu de disparaître
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof upsellCandidates>>([]);
 
   const plateRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -63,16 +66,17 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `links` est recalculé à chaque rendu depuis (product, isMenu)
     [hasFormula, product, isMenu],
   );
-  const current: StepKey = stepKey && steps.includes(stepKey) ? stepKey : steps[0]!;
-  const index = steps.indexOf(current);
-  const isLast = index === steps.length - 1;
-
   const linkFor = (key: StepKey): ProductGroupLink | undefined => (key.startsWith('g:') ? links.find((l) => `g:${l.groupId}` === key) : undefined);
   const missingCount = (key: StepKey) => {
     const link = linkFor(key);
     return link ? Math.max(0, link.rules.min - selectedCount(selections[link.groupId])) : 0;
   };
   const firstIncomplete = steps.findIndex((k) => missingCount(k) > 0);
+  // un article à corriger (règle changée depuis l'ajout) s'ouvre directement sur l'étape qui manque
+  const startKey: StepKey = editing && firstIncomplete > 0 ? steps[firstIncomplete]! : steps[0]!;
+  const current: StepKey = stepKey && steps.includes(stepKey) ? stepKey : startKey;
+  const index = steps.indexOf(current);
+  const isLast = index === steps.length - 1;
   const reachable = firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
 
   const tokens: Token[] = links.flatMap((link) =>
@@ -80,11 +84,6 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
       const option = catalog.groups[link.groupId]?.options.find((o) => o.id === s.optionId);
       return option ? [{ key: `${link.groupId}:${option.id}`, option, qty: s.qty }] : [];
     }),
-  );
-
-  const upsell = useMemo(
-    () => (addedConfig ? upsellCandidates(catalog, product, addedConfig.isMenu, lines.map((l) => l.product.categoryId)) : []),
-    [addedConfig, catalog, product, lines],
   );
 
   const clearAuto = () => {
@@ -216,8 +215,18 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
     setBusy('flying');
     if (plate && target) await flyClone(plate, target, { duration: 760, arc: 90 });
     addLine(config);
-    if (upsellCandidates(catalog, product, isMenu, lines.map((l) => l.product.categoryId)).length > 0) {
-      setAddedConfig(config);
+    // ce que le client n'a pas encore pris (dessert, suppléments, frites, boisson…), seul ou en menu.
+    // Un produit choisi DANS les suggestions (ex. « sauce en plus ») ramène aux suggestions restantes du produit d'origine.
+    const root = (origin && catalog.products.find((p) => p.id === origin.productId)) || product;
+    let candidates = upsellCandidates(catalog, root, origin ? origin.isMenu : isMenu, [...lines.map((l) => l.product.categoryId), product.categoryId]);
+    if (!origin) {
+      // une seule fois par commande : ce qui a déjà été proposé (dessert, suppléments…) ne revient pas au plat suivant
+      const already = new Set(proposedStore.get(tenant.slug));
+      candidates = candidates.filter((g) => !already.has(g.category.id));
+      if (candidates.length > 0) proposedStore.update(tenant.slug, (prev) => [...prev, ...candidates.map((g) => g.category.id)]);
+    }
+    if (candidates.length > 0) {
+      setSuggestions(candidates);
       setPhase('upsell');
       setBusy(null);
     } else {
@@ -229,13 +238,13 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
   const progress = steps.length > 1 ? index / (steps.length - 1) : 1;
   const sealing = busy !== null;
 
-  if (phase === 'upsell') return <UpsellStage groups={upsell} />;
+  if (phase === 'upsell') return <UpsellStage groups={suggestions} origin={origin ?? { productId: product.id, isMenu }} />;
 
   const link = linkFor(current);
   const miss = missingCount(current);
   const optionalEmpty = link && link.rules.min === 0 && selectedCount(selections[link.groupId]) === 0;
   const cta = isLast
-    ? `${editing ? dict.product.save : dict.product.addToCart} · ${formatPrice(priced.lineCents, locale)}`
+    ? ''
     : miss > 0
       ? fmt(dict.build.moreToPick, { n: miss })
       : optionalEmpty
@@ -243,7 +252,7 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
         : dict.build.next;
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-1">
+    <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-1">
       {/* ---------- scène : l'assiette se compose en direct ---------- */}
       <div
         className="relative flex flex-col items-center justify-center gap-2 overflow-hidden px-5 pb-3 pt-5 md:p-8"
@@ -346,7 +355,15 @@ function Builder({ product, lineId }: { product: CatalogProduct; lineId?: string
               showErrors && miss > 0 && 'ring-2 ring-danger',
             )}
           >
-            <span className="block truncate">{cta}</span>
+            {isLast ? (
+              // le prix reste toujours visible : c'est le libellé qui se raccourcit sur un petit écran
+              <span className="flex min-w-0 items-center justify-center gap-1.5">
+                <span className="truncate">{editing ? dict.product.save : dict.product.addToCart}</span>
+                <span className="shrink-0 tabular-nums">· {formatPrice(priced.lineCents, locale)}</span>
+              </span>
+            ) : (
+              <span className="block truncate">{cta}</span>
+            )}
           </button>
         </footer>
       </div>
@@ -550,6 +567,42 @@ function GroupStep({
 
   const available = group.options.filter((o) => o.isAvailable);
 
+  // ce que le client paie EN PLUS pour ce choix (au-delà des choix inclus), mis à jour à chaque tap
+  let extraCents = 0;
+  {
+    let slot = 0;
+    for (const s of selection) {
+      const option = group.options.find((o) => o.id === s.optionId);
+      for (let i = 0; i < s.qty; i++) {
+        if (option && slot >= rules.freeCount) extraCents += option.priceCents;
+        slot++;
+      }
+    }
+  }
+  /** Pour un choix déjà pris : combien sont inclus, combien sont facturés (et à quel prix). */
+  const statusOf = (optionId: string): string | null => {
+    if (!group.options.some((o) => o.priceCents > 0)) return null;
+    let slot = 0;
+    for (const s of selection) {
+      const option = group.options.find((o) => o.id === s.optionId);
+      let paid = 0;
+      let cents = 0;
+      for (let i = 0; i < s.qty; i++) {
+        if (option && slot >= rules.freeCount) {
+          paid++;
+          cents += option.priceCents;
+        }
+        slot++;
+      }
+      if (s.optionId !== optionId) continue;
+      const included = s.qty - paid;
+      if (paid === 0) return rules.freeCount > 0 ? dict.product.included : null;
+      return included > 0 ? `${fmt(dict.product.includedCount, { n: included })} · ${fmt(dict.product.extraCost, { price: formatPrice(cents, locale) })}` : fmt(dict.product.extraCost, { price: formatPrice(cents, locale) });
+    }
+    return null;
+  };
+  const canPayMore = rules.max > rules.freeCount && group.options.some((o) => o.isAvailable && o.priceCents > 0);
+
   return (
     <>
       <StepTitle
@@ -571,6 +624,14 @@ function GroupStep({
           )
         }
       />
+      {canPayMore && (
+        <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+          <span>{fmt(dict.product.extraInfo, { n: rules.freeCount })}</span>
+          {extraCents > 0 && (
+            <span className="anim-check rounded-full bg-accent-soft px-2.5 py-0.5 font-bold text-accent">{fmt(dict.product.extraCost, { price: formatPrice(extraCents, locale) })}</span>
+          )}
+        </p>
+      )}
       <div role={single ? 'radiogroup' : 'group'} aria-label={loc(group.name, locale)} className={cn('grid grid-cols-2 gap-3 lg:grid-cols-3', invalid && 'rounded-card ring-4 ring-danger/15')}>
         {available.map((option) => {
           const sel = selection.find((s) => s.optionId === option.id);
@@ -581,6 +642,7 @@ function GroupStep({
               selected={Boolean(sel)}
               qty={sel?.qty ?? 0}
               cost={costOf(option.id, option.priceCents)}
+              status={sel ? statusOf(option.id) : null}
               disabled={!sel && full}
               repeat={repeat}
               single={single}
@@ -600,6 +662,7 @@ function OptionTile({
   selected,
   qty,
   cost,
+  status,
   disabled,
   repeat,
   single,
@@ -611,6 +674,8 @@ function OptionTile({
   selected: boolean;
   qty: number;
   cost: number;
+  /** pour un choix déjà pris : « inclus » ou « +0,50 € » */
+  status: string | null;
   disabled: boolean;
   repeat: boolean;
   single: boolean;
@@ -634,7 +699,13 @@ function OptionTile({
       </div>
       <div className="flex min-h-[3.25rem] flex-col justify-center px-3 py-2">
         <span className="text-[15px] font-bold leading-tight">{label}</span>
-        {cost > 0 ? <span className="text-sm font-semibold text-accent">{formatSurcharge(cost, locale)}</span> : <span className="h-5" aria-hidden />}
+        {selected && status ? (
+          <span className="text-sm font-semibold text-ok">{status}</span>
+        ) : cost > 0 ? (
+          <span className="text-sm font-semibold text-accent">{formatSurcharge(cost, locale)}</span>
+        ) : (
+          <span className="h-5" aria-hidden />
+        )}
       </div>
     </>
   );
@@ -749,28 +820,8 @@ function FinishStep({
 
 /* ------------------------------------------------------------------ suggestions */
 
-/** Catégories à suggérer après l'ajout d'un produit (réglées par l'admin, jamais en dur). */
-function upsellCandidates(
-  catalog: ReturnType<typeof useSite>['catalog'],
-  product: CatalogProduct,
-  isMenu: boolean,
-  cartCategoryIds: string[],
-) {
-  const inCart = new Set([...cartCategoryIds, product.categoryId]);
-  return catalog.categories
-    .filter((cat) => (cat.upsellMode === 'always' || (cat.upsellMode === 'alone_only' && !isMenu)) && !inCart.has(cat.id))
-    .map((cat) => ({
-      category: cat,
-      products: catalog.products.filter(
-        (p) => p.categoryId === cat.id && p.isAvailable && p.orderable && p.groups.filter((g) => !g.menuOnly).every((g) => g.rules.min === 0),
-      ),
-    }))
-    .filter((g) => g.products.length > 0);
-}
-
-function UpsellStage({ groups }: { groups: ReturnType<typeof upsellCandidates> }) {
-  const { locale, dict, quickAdd, lines, count, subtotalCents, closeProduct, openCart } = useSite();
-  const [addedIds, setAddedIds] = useState<string[]>([]);
+function UpsellStage({ groups, origin }: { groups: ReturnType<typeof upsellCandidates>; origin: UpsellOrigin }) {
+  const { locale, dict, quickAdd, openProduct, setQuantity, lines, count, subtotalCents, closeProduct, openCart } = useSite();
 
   const goCart = () => {
     closeProduct();
@@ -790,37 +841,77 @@ function UpsellStage({ groups }: { groups: ReturnType<typeof upsellCandidates> }
           </div>
         </div>
 
+        {groups.length > 1 && (
+          // raccourcis : on voit tout de suite tout ce qui est proposé, sans avoir à faire défiler
+          <nav aria-label={dict.upsell.title} className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+            {groups.map(({ category }) => (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => document.getElementById(`upsell-${category.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-bold transition hover:border-accent hover:text-accent"
+              >
+                {loc(category.name, locale)}
+              </button>
+            ))}
+          </nav>
+        )}
+
         <div className="space-y-6">
           {groups.map(({ category, products }) => (
-            <section key={category.id}>
-              <h3 className="heading mb-2.5 text-xl">{loc(category.name, locale)}</h3>
+            <section key={category.id} id={`upsell-${category.id}`} className="scroll-mt-2">
+              <h3 className="heading mb-2.5 text-xl">{category.visual.kind === 'dessert' ? dict.upsell.dessert : category.visual.kind === 'drink' ? dict.upsell.drink : category.visual.kind === 'fries' ? dict.upsell.side : loc(category.name, locale)}</h3>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {products.map((p, i) => {
-                  const done = addedIds.includes(p.id) || lines.some((l) => l.product.id === p.id);
+                  // un choix est obligatoire (ex. la sauce des frites) : on ouvre la fiche au lieu d'ajouter à l'aveugle
+                  const needsChoice = p.groups.some((g) => !g.menuOnly && g.rules.min > 0);
+                  const mine = lines.filter((l) => l.product.id === p.id && !l.config.isMenu);
+                  const qty = mine.reduce((n, l) => n + l.config.quantity, 0);
+                  const simple = !needsChoice && mine.length === 1 ? mine[0]! : null;
+                  const add = () => {
+                    haptic(12);
+                    if (needsChoice) openProduct(p.id, undefined, origin);
+                    else quickAdd(p);
+                  };
                   return (
                     <li key={p.id} className="anim-rise" style={{ animationDelay: `${i * 50}ms` }}>
-                      <button
-                        type="button"
-                        disabled={done}
-                        onClick={() => {
-                          quickAdd(p);
-                          setAddedIds((ids) => [...ids, p.id]);
-                          haptic(12);
-                        }}
+                      <div
                         className={cn(
-                          'relative flex w-full flex-col overflow-hidden rounded-card border-2 text-left transition active:scale-[0.97]',
-                          done ? 'border-ok/50 bg-ok-soft' : 'border-line bg-surface hover:border-accent',
+                          'relative flex w-full flex-col overflow-hidden rounded-card border-2 text-left transition',
+                          qty > 0 ? 'border-ok/50 bg-ok-soft' : 'border-line bg-surface hover:border-accent',
                         )}
                       >
-                        <ItemImage src={p.imageUrl} visual={p.visual} className="aspect-[4/3] w-full" art="bleed" />
-                        <span className="block px-3 py-2.5">
-                          <span className="block truncate text-[15px] font-bold">{loc(p.name, locale)}</span>
-                          <span className="text-sm text-muted">{formatPrice(p.priceCents, locale)}</span>
+                        <button type="button" onClick={add} aria-label={`${loc(p.name, locale)} +1`} className="block w-full text-left active:scale-[0.98]">
+                          <ItemImage src={p.imageUrl} visual={p.visual} className="aspect-[4/3] w-full" art="bleed" />
+                          <span className="block px-3 pb-2.5 pt-2.5">
+                            <span className="line-clamp-2 min-h-[2.4em] text-[15px] font-bold leading-tight">{loc(p.name, locale)}</span>
+                            <span className="text-sm text-muted">{formatPrice(p.priceCents, locale)}</span>
+                          </span>
+                        </button>
+                        <span className={cn('pointer-events-none absolute right-2 top-2 grid size-8 min-w-8 place-items-center rounded-full px-1 shadow', qty > 0 ? 'anim-check bg-ok text-xs font-extrabold text-white' : 'bg-accent text-accent-fg')}>
+                          {qty > 0 ? <span className="tabular-nums">{qty}</span> : <Plus className="size-4" aria-hidden />}
                         </span>
-                        <span className={cn('absolute right-2 top-2 grid size-8 place-items-center rounded-full shadow', done ? 'anim-check bg-ok text-white' : 'bg-accent text-accent-fg')}>
-                          {done ? <Check className="size-4" strokeWidth={3} aria-hidden /> : <Plus className="size-4" aria-hidden />}
-                        </span>
-                      </button>
+                        {qty > 0 && (
+                          <div className="anim-rise flex items-center justify-center gap-1 border-t border-ok/30 bg-surface/90 p-1.5">
+                            {simple ? (
+                              <>
+                                <button type="button" onClick={() => setQuantity(simple.id, simple.config.quantity - 1)} aria-label={`${loc(p.name, locale)} −1`} className="grid size-9 place-items-center rounded-full bg-ink/[0.07] hover:bg-ink/[0.12]">
+                                  <Minus className="size-4" aria-hidden />
+                                </button>
+                                <span className="min-w-8 text-center text-[15px] font-extrabold tabular-nums">{qty}</span>
+                                <button type="button" onClick={add} aria-label={`${loc(p.name, locale)} +1`} className="grid size-9 place-items-center rounded-full bg-accent text-accent-fg">
+                                  <Plus className="size-4" aria-hidden />
+                                </button>
+                              </>
+                            ) : (
+                              <button type="button" onClick={add} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-accent hover:bg-accent-soft">
+                                <Plus className="size-4" aria-hidden />
+                                {dict.upsell.again}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

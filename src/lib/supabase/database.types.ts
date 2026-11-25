@@ -351,14 +351,14 @@ isOneToOne: false
                   ]
                 },"product_option_groups": {
                   Row: {
-                    "free_count": number | null,"group_id": string,"max_select": number | null,"menu_only": boolean,"min_select": number | null,"product_id": string,"sort_order": number,"tenant_id": string
+                    "allow_repeat": boolean | null,"free_count": number | null,"group_id": string,"max_select": number | null,"menu_only": boolean,"min_select": number | null,"product_id": string,"sort_order": number,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "free_count"?: number | null,"group_id": string,"max_select"?: number | null,"menu_only"?: boolean,"min_select"?: number | null,"product_id": string,"sort_order"?: number,"tenant_id": string
+                    "allow_repeat"?: boolean | null,"free_count"?: number | null,"group_id": string,"max_select"?: number | null,"menu_only"?: boolean,"min_select"?: number | null,"product_id": string,"sort_order"?: number,"tenant_id": string
                   }
                   Update: {
-                    "free_count"?: number | null,"group_id"?: string,"max_select"?: number | null,"menu_only"?: boolean,"min_select"?: number | null,"product_id"?: string,"sort_order"?: number,"tenant_id"?: string
+                    "allow_repeat"?: boolean | null,"free_count"?: number | null,"group_id"?: string,"max_select"?: number | null,"menu_only"?: boolean,"min_select"?: number | null,"product_id"?: string,"sort_order"?: number,"tenant_id"?: string
                   }
                   Relationships: [
                     {

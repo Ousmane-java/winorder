@@ -24,12 +24,28 @@ type GroupSeed = {
   options: OptionSeed[];
 };
 
+const SAUCE_OPTIONS: OptionSeed[] = [
+      { name: l('Fromagère', 'Cheese sauce') },
+      { name: l('Blanche', 'White sauce') },
+      { name: l('Andalouse') },
+      { name: l('Ketchup') },
+      { name: l('Mayonnaise') },
+      { name: l('Algérienne', 'Algerian') },
+      { name: l('Biggy Burger') },
+      { name: l('Samouraï', 'Samurai') },
+      { name: l('Curry') },
+      { name: l('Barbecue') },
+      { name: l('Harissa') },
+      { name: l('Moutarde', 'Mustard') },
+].map((o) => ({ ...o, price: c(0.5) })); // prix d'une sauce AU-DELÀ de celles incluses (le gérant le règle)
+
 const GROUPS: GroupSeed[] = [
   {
     key: 'viandes',
     name: l('Viandes', 'Meats'),
     min: 1,
     max: 4,
+    repeat: true,
     options: [
       { name: l('Brochette poulet', 'Chicken skewer') },
       { name: l('Kebab') },
@@ -48,23 +64,12 @@ const GROUPS: GroupSeed[] = [
   {
     key: 'sauces',
     name: l('Sauces'),
-    min: 0,
-    max: 2,
-    free: 2,
-    options: [
-      { name: l('Fromagère', 'Cheese sauce') },
-      { name: l('Blanche', 'White sauce') },
-      { name: l('Andalouse') },
-      { name: l('Ketchup') },
-      { name: l('Mayonnaise') },
-      { name: l('Algérienne', 'Algerian') },
-      { name: l('Biggy Burger') },
-      { name: l('Samouraï', 'Samurai') },
-      { name: l('Curry') },
-      { name: l('Barbecue') },
-      { name: l('Harissa') },
-      { name: l('Moutarde', 'Mustard') },
-    ],
+    // règle par défaut du groupe ; chaque produit fixe SON nombre (tacos 2 incluses, burger 1…) et son maximum
+    min: 1,
+    max: 3,
+    free: 1,
+    repeat: true,
+    options: SAUCE_OPTIONS,
   },
   {
     key: 'crudites',
@@ -82,6 +87,7 @@ const GROUPS: GroupSeed[] = [
     name: l('Extras'),
     min: 0,
     max: 3,
+    repeat: true,
     options: [
       { name: l('Cheddar'), price: c(0.5) },
       { name: l('Fromage blanc', 'Soft white cheese'), price: c(0.5) },
@@ -98,6 +104,16 @@ const GROUPS: GroupSeed[] = [
       { name: l('Frites oignon', 'Onion fries'), price: c(0.5) },
       { name: l('Frites cheddar', 'Cheddar fries'), price: c(1) },
     ],
+  },
+  {
+    key: 'sauces_frites',
+    name: l('Sauce des frites', 'Fries sauce'),
+    // une sauce pour les frites (en menu, ou frites seules) : obligatoire et incluse, d'autres possibles au prix de l'option
+    min: 1,
+    max: 3,
+    free: 1,
+    repeat: true,
+    options: SAUCE_OPTIONS,
   },
   {
     key: 'boisson',
@@ -135,14 +151,17 @@ const INGREDIENTS: Record<string, { fr: string; en: string }> = {
 };
 
 const MENU_EXTRA = c(3.5);
-const BURGER_LINKS: LinkSeed[] = [
-  { group: 'sauces' },
-  { group: 'extras' },
+/** Sauces : n obligatoires et incluses selon le type de produit, jusqu'à n + 2 (les suivantes au prix de la sauce). Le gérant règle tout produit par produit. */
+const sauces = (n: number): LinkSeed => ({ group: 'sauces', min: n, max: n + 2, free: n });
+/** En menu : le type de frites, puis la sauce des frites, puis la boisson. */
+const MENU_LINKS: LinkSeed[] = [
   { group: 'frites', menuOnly: true },
+  { group: 'sauces_frites', menuOnly: true },
   { group: 'boisson', menuOnly: true },
 ];
+const BURGER_LINKS: LinkSeed[] = [sauces(1), { group: 'extras' }, ...MENU_LINKS];
 
-const CATEGORIES: { key: string; name: L; upsell: 'none' | 'always' | 'alone_only' }[] = [
+const CATEGORIES: { key: string; name: L; upsell: 'none' | 'always' | 'alone_only' | 'with_main' }[] = [
   { key: 'tacos', name: l('Tacos'), upsell: 'none' },
   { key: 'burgers', name: l('Burgers'), upsell: 'none' },
   { key: 'sandwichs', name: l('Sandwichs', 'Sandwiches'), upsell: 'none' },
@@ -151,6 +170,7 @@ const CATEGORIES: { key: string; name: L; upsell: 'none' | 'always' | 'alone_onl
   { key: 'frites', name: l('Frites', 'Fries'), upsell: 'alone_only' },
   { key: 'boissons', name: l('Boissons', 'Drinks'), upsell: 'alone_only' },
   { key: 'desserts', name: l('Desserts'), upsell: 'always' },
+  { key: 'supplements', name: l('Suppléments', 'Extras'), upsell: 'with_main' },
 ];
 
 function tacos(n: number, price: number, featured = false): ProductSeed {
@@ -166,11 +186,10 @@ function tacos(n: number, price: number, featured = false): ProductSeed {
     featured,
     links: [
       { group: 'viandes', min: n, max: n },
-      { group: 'sauces' },
+      sauces(2),
       { group: 'crudites' },
       { group: 'extras' },
-      { group: 'frites', menuOnly: true },
-      { group: 'boisson', menuOnly: true },
+      ...MENU_LINKS,
     ],
   };
 }
@@ -197,7 +216,7 @@ const PRODUCTS: ProductSeed[] = [
   burger('Burger Kebab', 'Kebab Burger', 'Crudités, kebab, steak, cheddar', 'Veggies, kebab, steak, cheddar', 8.5, true),
   burger('Hamburger', 'Hamburger', 'Crudités, 1 steak, cheddar', 'Veggies, 1 patty, cheddar', 6),
   burger('Big Burger', 'Big Burger', 'Crudités, 2 steaks, cheddar', 'Veggies, 2 patties, cheddar', 7.5, true),
-  burger('Triple Burger', 'Triple Burger', 'Crudités, 3 steaks, cheddar', 'Veggies, 3 patties, cheddar', 9),
+  { ...burger('Triple Burger', 'Triple Burger', 'Crudités, 3 steaks, cheddar', 'Veggies, 3 patties, cheddar', 9), links: [sauces(2), ...BURGER_LINKS.slice(1)] },
   burger('Chicken', 'Chicken', 'Crudités, filet de poulet pané, cheddar', 'Veggies, breaded chicken fillet, cheddar', 7),
   burger('Chicken Double', 'Double Chicken', 'Crudités, 2 filets de poulet pané, cheddar', 'Veggies, 2 breaded chicken fillets, cheddar', 8.5),
   burger('Country', 'Country', 'Crudités, steak, cheddar, galette de pomme de terre', 'Veggies, patty, cheddar, potato patty', 8),
@@ -226,8 +245,7 @@ const PRODUCTS: ProductSeed[] = [
   {
     cat: 'sandwichs', name: l('Merguez'), description: l('Crudités, saucisse épicée', 'Veggies, spicy sausage'),
     price: c(6), menu: MENU_EXTRA, ingredients: ['salade', 'tomate', 'oignon'],
-    // exemple de règle personnalisée : une seule sauce pour ce produit
-    links: [{ group: 'sauces', max: 1 }, ...BURGER_LINKS.slice(1)],
+    links: BURGER_LINKS,
   },
 
   {
@@ -244,22 +262,22 @@ const PRODUCTS: ProductSeed[] = [
   },
   {
     cat: 'galettes', name: l('Galette Mini', 'Mini wrap'), description: l('Crudités, kebab dinde veau', 'Veggies, turkey & veal kebab'),
-    price: c(5), ingredients: ['salade', 'tomate', 'oignon'], links: [{ group: 'sauces' }, { group: 'extras' }],
+    price: c(5), ingredients: ['salade', 'tomate', 'oignon'], links: [sauces(1), { group: 'extras' }],
   },
 
   {
     cat: 'salades', name: l('Salade Fromagère', 'Cheese salad'),
     description: l('Salade, tomate, maïs, fromage blanc, raclette', 'Lettuce, tomato, sweetcorn, soft white cheese, raclette'),
-    price: c(8), ingredients: ['mais', 'tomate'], links: [{ group: 'sauces', max: 1 }],
+    price: c(8), ingredients: ['mais', 'tomate'], links: [sauces(1)],
   },
   {
     cat: 'salades', name: l('Salade Tenders', 'Tenders salad'),
     description: l('Salade, tomate, maïs, poulet pané', 'Lettuce, tomato, sweetcorn, breaded chicken'),
-    price: c(8), ingredients: ['mais', 'tomate'], links: [{ group: 'sauces', max: 1 }],
+    price: c(8), ingredients: ['mais', 'tomate'], links: [sauces(1)],
   },
 
-  { cat: 'frites', name: l('Frites', 'Fries'), description: l('Portion de frites', 'Portion of fries'), price: c(3), links: [] },
-  { cat: 'frites', name: l('Frites cheddar', 'Cheddar fries'), description: l('Frites nappées de cheddar', 'Fries topped with cheddar'), price: c(4), links: [] },
+  { cat: 'frites', name: l('Frites', 'Fries'), description: l('Portion de frites', 'Portion of fries'), price: c(3), links: [{ group: 'sauces_frites' }] },
+  { cat: 'frites', name: l('Frites cheddar', 'Cheddar fries'), description: l('Frites nappées de cheddar', 'Fries topped with cheddar'), price: c(4), links: [{ group: 'sauces_frites' }] },
 
   { cat: 'boissons', name: l('Oasis Tropical 33cl'), price: c(1.5), links: [] },
   { cat: 'boissons', name: l('Oasis Pomme Cassis Framboise 33cl'), price: c(1.5), links: [] },
@@ -269,6 +287,12 @@ const PRODUCTS: ProductSeed[] = [
 
   { cat: 'desserts', name: l('Tarte au Daim', 'Daim tart'), price: c(3), links: [], allergens: ['gluten', 'milk', 'eggs', 'nuts'] },
   { cat: 'desserts', name: l('Tiramisu'), price: c(3), links: [], allergens: ['gluten', 'milk', 'eggs'] },
+
+  // Suppléments : proposés après un plat, seul ou en menu (le gérant fixe les prix et peut en ajouter)
+  { cat: 'supplements', name: l('Supplément cheddar', 'Extra cheddar'), price: c(0.5), links: [], allergens: ['milk'] },
+  { cat: 'supplements', name: l('Supplément gruyère', 'Extra gruyère'), price: c(0.5), links: [], allergens: ['milk'] },
+  { cat: 'supplements', name: l('Supplément fromage blanc', 'Extra soft white cheese'), price: c(0.5), links: [], allergens: ['milk'] },
+  { cat: 'supplements', name: l('Sauce en plus', 'Extra sauce'), price: c(0.5), links: [{ group: 'sauces', min: 1, max: 1, free: 1 }] },
 ];
 
 function must<T>(res: { data: T | null; error: { message: string } | null }, what: string): T {
