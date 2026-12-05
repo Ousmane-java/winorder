@@ -41,8 +41,25 @@ Tour de contrôle de tout Winorder : **problèmes en direct** (snack ouvert sans
 - Un snack écrit à l'opérateur depuis **Support** (menu admin et écran de service) ; il voit les réponses avec un badge. L'opérateur lui écrit aussi par **annonces** (maintenance, rappel d'échéance).
 - **Mot de passe** : « Mot de passe oublié ? » sur la page de connexion (lien par e-mail), **Mon compte** pour le changer (ancien mot de passe revérifié, déconnexion de tous les appareils), mot de passe temporaire à changer obligatoirement à la première connexion. En local, les e-mails arrivent dans Mailpit : http://127.0.0.1:54424.
 - **Maintenance quotidienne** : `GET /api/cron/daily` avec `Authorization: Bearer $CRON_SECRET` (planifier chaque jour, par exemple Vercel Cron) ; ou bouton dans Console > Système. Elle fait expirer les commandes oubliées, passe les abonnements en retard en « impayé », envoie les rappels d'échéance et anonymise les commandes de plus de `ORDER_RETENTION_DAYS` jours (365 par défaut).
+- **E-mails automatiques du gérant** (`src/lib/email/`, détail et mise en place pas à pas dans `docs/EMAILS.md`) : invitation d'équipe, mot de passe réinitialisé, alertes en direct (écran de cuisine éteint pendant le service, paiement en ligne bloqué, remboursement échoué), résumé du soir dans le fuseau du snack, rappel du matin des ruptures, rappels de fermeture exceptionnelle. Chaque gérant choisit ses e-mails dans Réglages ; les e-mails de compte sont toujours envoyés. File d'envoi avec journal (Console > E-mails envoyés), réessais, déduplication, limites, adresses qui rebondissent bloquées, aucun secret enregistré. Par défaut (`EMAIL_MODE=log`) **rien n'est envoyé**, tout est seulement journalisé ; l'envoi réel passe par Resend (`EMAIL_MODE=resend`, `RESEND_API_KEY`, `EMAIL_FROM`). Planificateur : `GET /api/cron/alerts` toutes les 5 minutes (avec `Authorization: Bearer $CRON_SECRET`, mode test `?dry=1`). Tests : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-emails.ts`.
 - Pas d'envoi d'e-mail à l'opérateur ni aux snacks pour l'instant (les rappels et réponses sont dans l'application). À brancher avec un service d'envoi.
 
+
+### Créer et mettre en ligne un snack (console)
+
+- **Assistant de création** (`/console/snacks/new`) : identité et adresse (unique, mots réservés interdits) → contact → modèle de carte et gabarit de design → horaires et services → gérant → vérification. Le snack existe dès la première étape, en brouillon : on peut quitter et reprendre (`tenant_onboarding`).
+- **Gérant invité sans mot de passe** : son compte est créé avec un secret aléatoire que personne ne connaît ; il reçoit un **lien à usage unique** (1 h, route `/auth/confirm`) pour choisir le sien. L'envoi par e-mail passe par `src/lib/onboarding/notify.ts` (journaux seulement pour l'instant : le chantier e-mails le remplace). Le lien n'est jamais écrit dans le journal d'audit.
+- **États** (`src/lib/onboarding/states.ts`) : brouillon → en configuration → prêt à vérifier → **en ligne** ⇄ en pause → suspendu → archivé. Transitions explicites, raison obligatoire pour pause, suspension et archivage, historique complet. Seul « en ligne » accepte des commandes (`createOrder` renvoie `not_found` sinon) ; l'adresse d'un snack hors ligne affiche une page claire (`/[langue]/[snack]/indisponible`), sans jamais montrer la raison interne.
+- **Contrôle avant mise en ligne** : registre `src/lib/golive` (un contrôle = une petite fonction, bloquant ou avertissement). Pour en brancher un : `registerGoLiveCheck({ key, label, level, group, run })` ou l'ajouter à `src/lib/golive/checks/index.ts`. Affiché dans la fiche du snack (console) et dans son admin (`/admin/[snack]/mise-en-ligne`). La mise en ligne malgré des points bloquants exige une raison et est tracée « forcée ».
+- **Import de la carte par CSV** (`/console/snacks/[snack]/import`) : un seul fichier (lignes `groupe`, `option`, `produit`), aperçu sans rien écrire, validation ligne par ligne, **tout ou rien** (une transaction : fonction SQL `import_menu_catalog`), protection contre l'injection de formule, 2 Mo / 400 produits au maximum, modèle téléchargeable, journal des imports. « Remplacer la carte » est refusé sur un snack en ligne ou ayant déjà des commandes.
+- Tests : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-creation.ts` (36 contrôles, données de test nettoyées).
+
+### Pages légales de chaque snack et origine des viandes
+
+- **Infos légales** (menu du gérant, `/admin/<snack>/legal`) : raison sociale, forme juridique, SIRET (clé de Luhn vérifiée), TVA facultative, adresse du siège, e-mail de contact, directeur de la publication, **médiateur de la consommation** (obligatoire pour vendre à des particuliers), hébergeur, contact données personnelles, CGV personnalisées (facultatif). Table `tenant_legal` (lecture publique d'un snack en ligne, écriture par le serveur seulement), action serveur `saveLegal` (rôle contrôlé, revalidation complète, audit).
+- **4 pages publiques par snack**, FR/EN, sans script : `/<langue>/<snack>/mentions-legales`, `/cgv`, `/confidentialite`, `/allergenes`, liées dans le pied de page. Les textes (`src/lib/legal/texts.ts`) sont des **modèles** générés à partir de la fiche et des réglages du snack (modes de retrait, paiements proposés, durée de conservation réellement appliquée) ; un avertissement « modèle à faire valider » reste affiché tant que le gérant n'a pas confirmé les avoir relus. Tout est affiché comme texte : aucune saisie ne peut devenir du HTML.
+- **Allergènes** : tableau des 14 allergènes réglementaires par produit (liste simple sur téléphone) avec date de confirmation du gérant. **Origine des viandes** : champ « origine » (FR/EN) sur les produits et sur les options de viande, présent dans les données du catalogue public.
+- **Contrôles de mise en ligne** : `legalChecks(tenantId)` (`src/lib/legal/golive-checks.ts`) renvoie des contrôles `{ id, label, level, ok, hint, href }` : fiche légale, médiateur et allergènes confirmés (bloquants), origine des viandes et relecture des textes (avertissements). À brancher au registre `src/lib/golive`. Tests : `scripts/check-legal.ts`. Ces textes ne sont **pas** un avis juridique : à faire valider.
 
 ### Carte, choix obligatoires et photos (gérant autonome)
 
@@ -54,6 +71,21 @@ Tour de contrôle de tout Winorder : **problèmes en direct** (snack ouvert sans
 - **Suggestions avant paiement** (`src/lib/catalog/upsell.ts`) : le client se voit toujours proposer ce qui lui manque, seul ou en menu. Mode par catégorie réglé par le gérant : `always` (desserts : après tout produit), `alone_only` (frites, boissons : si le plat est pris seul), `with_main` (suppléments : après n'importe quel plat). Chaque catégorie n'est proposée qu'**une fois par commande**. Le dessert n'est jamais inclus dans un menu : c'est un produit à part, choisi ou non.
 - **Ruptures cohérentes** : mettre « Coca » en rupture (produit) le met aussi en rupture dans les choix de menu du même nom, et inversement.
 - **Panier** : une seule copie partagée par toutes les pages ouvertes (`src/lib/persisted-store.ts`) : Next.js garde les pages précédentes en mémoire, un panier par page s'écrasait mutuellement (bug « panier vide » après une commande).
+
+### Design des sites de snacks
+
+- Chaque snack a **son site officiel de marque** (pas une fiche de profil) : barre flottante, accueil plein écran avec grand titre éditorial, bandeau des catégories, « Bienvenue chez… », incontournables, carte (onglets collants, recherche, filtre d'allergènes), « Comment commander », infos pratiques, appel final, pied de page avec liens légaux. Panier en tiroir, fiche produit en feuille, caisse en page.
+- **3 gabarits** (`src/lib/design/templates.ts`) : **Maison** (défaut, éditorial), **Street** (rue : lettres condensées, autocollants), **Bistro** (crème et vert, carte à pointillés), plus un **kit de marque** par snack (couleur, polices testées, logo, couverture, accroche) réglé dans *Mon site* avec contrôle de contraste AA côté serveur. Les sections se masquent d'elles-mêmes quand le contenu manque.
+- Structure, jetons, variantes, ajout d'un gabarit, règles de contraste : **`docs/DESIGN.md`**. Tests : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-design.ts`.
+
+### Bilan du service et encaissement au comptoir
+
+- **Winorder n'est pas une caisse.** Le snack encaisse avec son TPE ou en espèces, puis touche **« Encaisser »** sur la commande (écran de service) : le montant encaissé est **le total de la commande**, sans saisie ni moyen de paiement. En ligne, l'argent passe par Stripe (vérifié). Les montants du comptoir sont *déclarés* par l'équipe : ils servent aux statistiques du gérant, **jamais à la commission** (celle-ci n'est calculée que sur les paiements Stripe, voir `src/lib/payments/stripe.ts`).
+- **Une seule définition de « encaissé »** (`src/lib/stats-report.ts`) : commande payée et non annulée (`payment_status = 'paid'` et statut préparation / prête / remise). Elle est utilisée par la Vue d'ensemble, les Rapports, le Bilan, la liste des commandes et les exports : les chiffres se recoupent au centime près (tests : `scripts/check-bilan.ts`).
+- **Bilan du service** (menu *Bilan du service*, `/admin/<snack>/service-report`) : onglets **Aujourd'hui / Hier / Ce mois**, ou un **jour** ou un **mois précis** ; encaissé et commandé, écart expliqué (annulées, expirées, en attente d'encaissement, remises, remboursements), panier moyen, en ligne / comptoir, sur place / à emporter, heures de pointe, temps moyen de préparation, produits les plus et les moins vendus, produits sans aucune vente, catégories, choix les plus pris. Comparaison équitable : *hier à la même heure*, *mêmes jours du mois précédent*.
+- **Jour = minuit à minuit, à l'heure du snack** (`business_date`). Un snack ouvert après minuit voit ces commandes sur le jour suivant ; un « jour de service » avec heure de coupure est une évolution possible.
+- **Exports** : *Export comptable* (`/service-report/export` : une ligne par jour, ou par mois avec `?year=AAAA`) et export des commandes (colonne « Encaissé », ligne « Total »). CSV en UTF-8 avec BOM, séparateur « ; », virgule décimale : s'ouvre directement dans Excel en France. L'API plafonne chaque réponse à 1 000 lignes : tout est lu page par page, jamais tronqué.
+- **Annuler l'encaissement** (gérant seulement, dans *Commandes*) : une commande encaissée au comptoir par erreur redevient « à encaisser » (elle sort aussitôt des chiffres). Impossible pour une commande payée en ligne, remise, annulée ou expirée. Tracé : événement de la commande + journal d'audit (qui, quand, raison). Le bandeau « Annuler » de l'écran de service (équipe, quelques secondes après un clic) reste disponible.
 
 ## Espace du snack (`/admin/<snack>`)
 
@@ -72,6 +104,19 @@ Pensé pour que les clients qui commandent depuis le Wi-Fi du snack ne se gênen
 - **Choix du mode** : tant que le client n'a pas choisi, le choix « Sur place / À emporter / Livraison » s'ouvre au premier clic (même directement sur un produit), puis l'action reprend là où il en était. Le choix est rappelé au-dessus de la carte et dans le panier (« Changer »).
 - **Dans le panier / au paiement** : trois choix, préremplis avec le choix de départ. Passer à « Livraison » affiche les plateformes du snack (Uber Eats, Deliveroo…) et remplace la validation : la commande se termine chez elles, le panier Winorder n'est pas transféré.
 
+### Commande renforcée (créneaux, table, annulation, alertes)
+
+- **Commander pour plus tard** : le client choisit « Dès que possible » ou une heure aujourd'hui (`src/lib/schedule.ts`, `computeSlots`) : dans les horaires, hors fermeture exceptionnelle, jamais dans le passé, avec un **délai minimum** et une **capacité par créneau** réglables (Réglages → Parcours de commande). La réservation du créneau est **atomique** côté base (fonction `create_order_flow`, verrou par snack et créneau) : jamais plus de commandes que la capacité, même simultanées. Le serveur revérifie toujours le créneau. Sur l'écran de service, une commande pour plus tard reste dans « À venir » jusqu'à X minutes avant l'heure, puis rejoint les commandes à faire (l'équipe est prévenue). Une commande au comptoir pour plus tard n'expire pas avant son heure.
+- **Numéro de table** (sur place) : désactivé / facultatif / obligatoire par snack ; prérempli par un lien ou un QR (`?table=12`) ; affiché sur l'écran de service et le suivi ; QR par table sur la page « Partager ».
+- **Recherche** dans la carte (sans accents ni majuscules ; nom, description, catégorie) avec un emplacement prévu pour d'autres filtres (`filters`/`filter` de `MenuSection`).
+- **Recommander** : historique **local** des 5 dernières commandes de l'appareil (prénom, date, choix du panier, rien d'autre) ; chaque ligne est revérifiée avec la carte du jour (`classifyReorder`) : un produit disparu est signalé, une règle changée passe par « À corriger ».
+- **Alerte « prête »** sur le suivi : son, vibration, titre d'onglet clignotant, notification du navigateur si le client l'a autorisée (demandée seulement sur un tap). Interface SMS à prévoir plus tard (aucun SMS pour l'instant).
+- **Estimation selon la charge** : délai de base (corrigé par le temps réellement observé, sans jamais être trop optimiste) + commandes en préparation + coup de feu ; **fourchette** annoncée quand la cuisine est chargée.
+- **Annulation par le client** (jeton de la commande) : tant qu'elle n'est pas réglée ; payée en ligne : courte fenêtre réglable ou tant qu'elle est « à venir », **remboursée automatiquement** ; jamais une fois prête. Si le remboursement échoue, la commande revient comme avant. Journal d'audit.
+- **Écran de service** : chronomètre orange puis rouge (seuils réglables), alarme répétée tant qu'une nouvelle commande n'est pas prise en compte, écran maintenu allumé (message clair si l'appareil ne sait pas), bandeau « Connexion perdue » avec reprise automatique, mode sombre pour la cuisine, texte plus grand.
+- **Apple Pay / Google Pay** : voir `docs/PAIEMENT.md` (enregistrement du domaine chez Stripe à faire à la main, non testé sans clés).
+- Tests : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-commande.ts` (crée son propre snack de test, le supprime).
+
 ## Livraison : renvoi vers les plateformes
 
 Un snack peut indiquer une ou plusieurs plateformes (Uber Eats, Deliveroo, Just Eat, Glovo, Wolt, autre) dans Admin > Réglages > Livraison. Sur son site, « Je passe ma commande » propose alors **Sur place / À emporter / Livraison** ; la livraison renvoie vers la plateforme choisie (lien https uniquement, ouvert dans un nouvel onglet). Sans lien, l'option n'apparaît pas. Les commandes passées sur la plateforme ne passent pas par Winorder.
@@ -84,10 +129,29 @@ Page de présentation pour les propriétaires de snacks, **en français (`/`) et
 - **À compléter avant la mise en ligne** : `src/lib/marketing/legal.ts` (forme juridique, SIRET, adresse, e-mail de contact, hébergeur). Tant que c'est vide, la page affiche « À compléter ». La section « Tarif » n'affiche volontairement aucun montant.
 - Pas encore d'e-mail de notification à chaque demande (il faudra un service d'envoi, par exemple Resend).
 
+## Domaines des snacks et Centre de connexion
+
+Chaque snack se comporte comme un site à part : une **adresse automatique** (`monsnack.<domaine de la plateforme>`) et, au choix, **son propre domaine** (`commande.monsnack.fr`) vérifié par DNS. Le gérant suit tout dans **Connexions** (`/admin/<snack>/connections`) : quatre lignes avec coche verte (**Paiement · Domaine · E-mails · Mise en ligne**), chacune vérifiée automatiquement et expliquée en mots simples. L'opérateur voit tous les domaines dans `/console/domains`.
+
+- **Sécurité** : `src/proxy.ts` ne reconnaît un nom d'hôte que s'il est dans une liste blanche (configuration ou domaine vérifié en base) ; l'admin, la console, la connexion et l'écran de service ne sont **jamais** servis sur le domaine d'un snack ; aucune redirection ouverte ; un domaine vérifié = un seul snack ; le premier qui prouve le contrôle du DNS (enregistrement TXT) gagne.
+- **Sans clés** : mode manuel (l'opérateur ajoute le domaine à l'hébergeur à la main et le marque « ajouté »). Avec `VERCEL_API_TOKEN` et `VERCEL_PROJECT_ID`, l'ajout est automatique.
+- **Référencement** : balise canonique vers le domaine du snack, `robots.txt` et `sitemap.xml` par domaine. Pour fabriquer un lien vers un snack (e-mails, QR code), utiliser `shareUrl()` / `canonicalUrl()` (`src/lib/domains/public-url.ts`).
+- Procédure complète, variables et limites : [docs/DOMAINES.md](docs/DOMAINES.md). Contrôles : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-domaines.ts`.
+
+## Sécurité (détails dans `docs/SECURITE.md`)
+
+- **Double authentification (TOTP)** : obligatoire pour les opérateurs en production (`MFA_POLICY`, absent = « enforce » en production, « off » en développement), recommandée aux gérants (bandeau), **obligatoire par snack** au choix de l'opérateur (console › Sécurité des comptes). Un compte qui l'a activée doit toujours valider son code. Contrôlée côté serveur (`src/lib/auth.ts`) pour les pages, les actions ET les exports. Secours : réinitialisation par l'opérateur, ou `scripts/mfa-reset.ts`.
+- **Limitation de débit partagée entre serveurs** (compteurs en base, adresses hachées) : connexion, code à 6 chiffres, mot de passe oublié, codes promo, commandes. Toutes les valeurs sont dans `src/lib/rate-limit/rules.ts` ; larges pour les humains (un Wi-Fi de snack n'est jamais bloqué vite).
+- **En-têtes de sécurité** (`src/lib/security/headers.ts`) : CSP, HSTS, cadres interdits et pas de cache sur les zones privées ; variante stricte observée en « Report-Only » (rapports dans le journal).
+- **Journal d'activité** étendu (MFA, blocages, rapports CSP) ; ménage RGPD par `security_housekeeping()` (à brancher sur la tâche quotidienne).
+- Vérification : `npx tsx --conditions=react-server --env-file=.env.local scripts/check-securite.ts` (38 contrôles : redirection sûre, politique MFA, compteurs atomiques, TOTP réel de bout en bout, droits sur toutes les tables, webhook et tâches planifiées, en-têtes réels).
+
 ## Contrôles automatiques
 
 ```bash
 npm run check       # règles de prix/choix + isolation entre snacks (RLS)
+npx tsx --conditions=react-server --env-file=.env.local scripts/check-bilan.ts   # bilan du service, export comptable, annulation d'encaissement
+npx tsx --conditions=react-server --env-file=.env.local scripts/check-securite.ts   # sécurité : MFA, limites de débit, droits, en-têtes
 npm run typecheck && npm run lint && npm run build
 ```
 

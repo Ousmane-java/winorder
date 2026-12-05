@@ -1,0 +1,257 @@
+import { formatYmd } from '@/lib/service';
+import { formatPrice } from '@/lib/utils';
+import { oneLine } from './escape';
+import { KINDS, type EmailKind } from './kinds';
+import { renderBlocks, type Block, type Rendered } from './layout';
+
+/** Données de chaque modèle. JAMAIS de mot de passe, de jeton ou de clé ici : ces données sont enregistrées dans le journal. */
+export type EmailData = {
+  team_invite: { role: 'manager' | 'staff'; email: string; loginUrl: string; invitedBy?: string | null };
+  password_reset_notice: { loginUrl: string; byName?: string | null };
+  test: { settingsUrl: string };
+  screen_offline: { minutes: number | null; serviceUrl: string; reminder: number };
+  payment_blocked: { reason: 'account_incomplete' | 'account_disabled'; settingsUrl: string };
+  refund_failed: { count: number; ordersUrl: string };
+  daily_digest: {
+    date: string;
+    orders: number;
+    revenueCents: number;
+    averageCents: number;
+    onlineCents: number;
+    counterCents: number;
+    previousRevenueCents: number | null;
+    top: { name: string; qty: number }[];
+    ruptures: string[];
+    reportUrl: string;
+  };
+  morning_ruptures: { items: string[]; total: number; catalogUrl: string };
+  closure_reminder: { when: 'starts' | 'ends'; from: string; to: string; reason: string | null; reopen: string; settingsUrl: string };
+  weekly_report: { periodLabel: string; reportUrl: string };
+  monthly_invoice: { monthLabel: string; amountCents: number; invoiceUrl: string };
+  support_reply: { subject: string; supportUrl: string };
+};
+
+export type RenderContext = {
+  locale: 'fr' | 'en';
+  tenantName: string | null;
+  /** lien « gérer mes e-mails » du pied de page (affiché pour les e-mails facultatifs) */
+  settingsUrl?: string | null;
+};
+
+type Spec = { subject: string; preheader: string; blocks: Block[]; reason: string };
+
+const n = (value: unknown, max = 80) => oneLine(value, max);
+
+function spec<K extends EmailKind>(kind: K, d: EmailData[K], c: RenderContext): Spec {
+  const fr = c.locale !== 'en';
+  const t = (a: string, b: string) => (fr ? a : b);
+  const tenant = c.tenantName ? n(c.tenantName, 60) : 'Winorder';
+  const money = (cents: number) => formatPrice(cents, c.locale);
+  const day = (ymd: string) => formatYmd(ymd, c.locale);
+  const sorry = t('Tu reçois cet e-mail parce que tu fais partie de l’équipe de ' + tenant + '.', 'You receive this email because you are part of the ' + tenant + ' team.');
+
+  // Le typage garantit que `d` correspond à `kind` ; le « switch » ci-dessous le relit avec le bon type.
+  const data = d as EmailData[EmailKind];
+  switch (kind as EmailKind) {
+    case 'team_invite': {
+      const x = data as EmailData['team_invite'];
+      const by = x.invitedBy ? n(x.invitedBy, 60) : t('ton gérant', 'your manager');
+      return {
+        subject: x.role === 'manager' ? t(`Bienvenue sur Winorder — ${tenant}`, `Welcome to Winorder — ${tenant}`) : t(`Ton accès à ${tenant} sur Winorder`, `Your access to ${tenant} on Winorder`),
+        preheader: t('Un compte vient d’être créé pour toi.', 'An account has just been created for you.'),
+        blocks: [
+          { t: 'h', text: t('Bienvenue dans l’équipe', 'Welcome to the team') },
+          { t: 'p', text: t(`Un compte ${x.role === 'manager' ? 'gérant' : 'équipe'} vient d’être créé pour toi sur ${tenant}.`, `A ${x.role === 'manager' ? 'manager' : 'team'} account has just been created for you on ${tenant}.`) },
+          { t: 'p', text: t(`Pour te connecter, utilise cette adresse e-mail : ${n(x.email, 120)}, avec le mot de passe que ${by} t’a communiqué. Pour ta sécurité, tu devras le remplacer par le tien dès ta première connexion.`, `To sign in, use this email address: ${n(x.email, 120)}, with the password that ${by} gave you. For your security you will have to replace it with your own at your first sign-in.`) },
+          { t: 'button', label: t('Se connecter', 'Sign in'), url: x.loginUrl },
+          { t: 'note', text: t('Tu ne connais pas ce snack ? Ignore simplement cet e-mail : personne ne peut entrer sans le mot de passe.', 'You do not know this shop? Simply ignore this email: nobody can sign in without the password.') },
+        ],
+        reason: t('Cet e-mail t’est envoyé parce qu’un compte vient d’être créé à ton nom sur Winorder.', 'This email is sent because an account has just been created in your name on Winorder.'),
+      };
+    }
+    case 'password_reset_notice': {
+      const x = data as EmailData['password_reset_notice'];
+      const by = x.byName ? n(x.byName, 60) : t('Ton gérant', 'Your manager');
+      return {
+        subject: t('Ton mot de passe a été réinitialisé', 'Your password has been reset'),
+        preheader: t('Connecte-toi avec le mot de passe temporaire que l’on t’a donné.', 'Sign in with the temporary password you were given.'),
+        blocks: [
+          { t: 'h', text: t('Mot de passe réinitialisé', 'Password reset') },
+          { t: 'p', text: t(`${by} vient de réinitialiser ton mot de passe sur ${tenant}. Il t’a communiqué un mot de passe temporaire : connecte-toi avec, puis choisis le tien.`, `${by} has just reset your password on ${tenant}. You were given a temporary password: sign in with it, then choose your own.`) },
+          { t: 'button', label: t('Se connecter', 'Sign in'), url: x.loginUrl },
+          { t: 'note', text: t('Tu n’as rien demandé ? Préviens ton gérant ou écris au support Winorder.', 'You did not ask for this? Tell your manager or write to Winorder support.') },
+        ],
+        reason: t('Message de sécurité : il ne peut pas être désactivé.', 'Security message: it cannot be turned off.'),
+      };
+    }
+    case 'test': {
+      const x = data as EmailData['test'];
+      return {
+        subject: t('E-mail de test Winorder', 'Winorder test email'),
+        preheader: t('Si tu lis ceci, tout fonctionne.', 'If you can read this, everything works.'),
+        blocks: [
+          { t: 'h', text: t('Ça marche !', 'It works!') },
+          { t: 'p', text: t(`Les e-mails de ${tenant} arrivent bien jusqu’à toi.`, `Emails from ${tenant} reach you correctly.`) },
+          { t: 'button', label: t('Choisir mes e-mails', 'Choose my emails'), url: x.settingsUrl },
+        ],
+        reason: t('E-mail envoyé à ta demande depuis les réglages.', 'Email sent at your request from the settings.'),
+      };
+    }
+    case 'screen_offline': {
+      const x = data as EmailData['screen_offline'];
+      return {
+        subject: x.reminder > 0 ? t(`Rappel : écran de cuisine toujours éteint — ${tenant}`, `Reminder: kitchen screen still off — ${tenant}`) : t(`Écran de cuisine éteint — ${tenant}`, `Kitchen screen is off — ${tenant}`),
+        preheader: t('Ton snack est ouvert mais aucun écran de service n’est connecté.', 'Your shop is open but no service screen is connected.'),
+        blocks: [
+          { t: 'alert', text: t('Ton snack est ouvert, mais aucun écran de service n’est connecté.', 'Your shop is open, but no service screen is connected.') },
+          { t: 'p', text: x.minutes != null ? t(`Dernier signe de vie de l’écran : il y a ${x.minutes} minutes.`, `Last sign of life from the screen: ${x.minutes} minutes ago.`) : t('Aucun écran de service n’a été ouvert pour le moment.', 'No service screen has been opened yet.') },
+          { t: 'p', text: t('Les commandes de tes clients arrivent dans le vide. Ouvre l’écran de service sur la tablette de la cuisine, ou recharge-le : vérifie aussi la connexion internet et que la tablette ne se met pas en veille.', 'Your customers’ orders are arriving to nobody. Open the service screen on the kitchen tablet, or reload it: also check the internet connection and that the tablet does not go to sleep.') },
+          { t: 'button', label: t('Ouvrir l’écran de service', 'Open the service screen'), url: x.serviceUrl },
+        ],
+        reason: sorry,
+      };
+    }
+    case 'payment_blocked': {
+      const x = data as EmailData['payment_blocked'];
+      return {
+        subject: t(`Paiement en ligne bloqué — ${tenant}`, `Online payment blocked — ${tenant}`),
+        preheader: t('Tes clients ne peuvent plus payer en ligne.', 'Your customers can no longer pay online.'),
+        blocks: [
+          { t: 'alert', text: x.reason === 'account_disabled' ? t('Stripe a désactivé l’encaissement en ligne pour ton snack.', 'Stripe has disabled online payments for your shop.') : t('Le compte Stripe de ton snack n’est pas encore prêt à encaisser.', 'Your shop’s Stripe account is not ready to take payments yet.') },
+          { t: 'p', text: x.reason === 'account_disabled' ? t('Le paiement en ligne a été coupé automatiquement. Tes clients peuvent toujours payer au comptoir.', 'Online payment was switched off automatically. Your customers can still pay at the counter.') : t('Stripe attend des informations (identité, coordonnées bancaires). Tant que ce n’est pas terminé, les clients qui choisissent « payer en ligne » sont bloqués.', 'Stripe is waiting for information (identity, bank details). Until it is done, customers who choose “pay online” are blocked.') },
+          { t: 'p', text: t('Ouvre les réglages pour terminer la configuration, ou écris au support Winorder.', 'Open the settings to finish the setup, or write to Winorder support.') },
+          { t: 'button', label: t('Ouvrir les réglages', 'Open the settings'), url: x.settingsUrl },
+        ],
+        reason: sorry,
+      };
+    }
+    case 'refund_failed': {
+      const x = data as EmailData['refund_failed'];
+      return {
+        subject: t(`Remboursement échoué — ${tenant}`, `Refund failed — ${tenant}`),
+        preheader: t('Un client n’a peut-être pas été remboursé.', 'A customer may not have been refunded.'),
+        blocks: [
+          { t: 'alert', text: t(`${x.count} remboursement${x.count > 1 ? 's ont' : ' a'} échoué dans les dernières 24 h.`, `${x.count} refund${x.count > 1 ? 's' : ''} failed in the last 24 hours.`) },
+          { t: 'p', text: t('Un client n’a peut-être pas été remboursé. Vérifie la liste des commandes ou écris au support Winorder : il peut relancer le remboursement.', 'A customer may not have been refunded. Check the orders list or write to Winorder support: they can retry the refund.') },
+          { t: 'button', label: t('Voir les commandes', 'See the orders'), url: x.ordersUrl },
+        ],
+        reason: sorry,
+      };
+    }
+    case 'daily_digest': {
+      const x = data as EmailData['daily_digest'];
+      const delta = x.previousRevenueCents && x.previousRevenueCents > 0 ? Math.round(((x.revenueCents - x.previousRevenueCents) / x.previousRevenueCents) * 100) : null;
+      const rows: [string, string][] = [
+        [t('Commandes', 'Orders'), String(x.orders)],
+        [t('Chiffre d’affaires', 'Revenue'), money(x.revenueCents)],
+        [t('dont payé en ligne', 'of which paid online'), money(x.onlineCents)],
+        [t('dont encaissé au comptoir', 'of which taken at the counter'), money(x.counterCents)],
+        [t('Panier moyen', 'Average basket'), money(x.averageCents)],
+      ];
+      if (delta !== null) rows.push([t('Par rapport à la veille', 'Compared with the day before'), `${delta >= 0 ? '+' : ''}${delta} %`]);
+      const blocks: Block[] = [{ t: 'h', text: t(`Résumé du ${day(x.date)}`, `Summary for ${day(x.date)}`) }];
+      if (x.orders === 0) blocks.push({ t: 'p', text: t('Aucune commande aujourd’hui.', 'No orders today.') });
+      else blocks.push({ t: 'kv', rows });
+      if (x.top.length > 0) {
+        blocks.push({ t: 'p', text: t('Produits les plus vendus :', 'Best sellers:') });
+        blocks.push({ t: 'list', items: x.top.slice(0, 3).map((p) => `${p.qty} × ${n(p.name)}`) });
+      }
+      if (x.ruptures.length > 0) {
+        blocks.push({ t: 'p', text: t('Encore en rupture :', 'Still out of stock:') });
+        blocks.push({ t: 'list', items: x.ruptures.slice(0, 8).map((r) => n(r)) });
+      }
+      blocks.push({ t: 'button', label: t('Voir le détail', 'See the details'), url: x.reportUrl });
+      return {
+        subject: t(`Ton résumé du ${day(x.date)} — ${tenant}`, `Your summary for ${day(x.date)} — ${tenant}`),
+        preheader: x.orders === 0 ? t('Aucune commande aujourd’hui.', 'No orders today.') : t(`${x.orders} commande${x.orders > 1 ? 's' : ''}, ${money(x.revenueCents)}.`, `${x.orders} order${x.orders > 1 ? 's' : ''}, ${money(x.revenueCents)}.`),
+        blocks,
+        reason: sorry,
+      };
+    }
+    case 'morning_ruptures': {
+      const x = data as EmailData['morning_ruptures'];
+      const more = x.total - x.items.length;
+      return {
+        subject: t(`${x.total} produit${x.total > 1 ? 's' : ''} encore en rupture — ${tenant}`, `${x.total} item${x.total > 1 ? 's' : ''} still out of stock — ${tenant}`),
+        preheader: t('Pense à les remettre en vente si le stock est revenu.', 'Remember to put them back on sale if they are back in stock.'),
+        blocks: [
+          { t: 'h', text: t('Bonne journée !', 'Good morning!') },
+          { t: 'p', text: t('Ces produits sont toujours indisponibles à la commande :', 'These items are still unavailable to order:') },
+          { t: 'list', items: [...x.items.slice(0, 12).map((i) => n(i)), ...(more > 0 ? [t(`et ${more} autre${more > 1 ? 's' : ''}`, `and ${more} more`)] : [])] },
+          { t: 'p', text: t('Si le stock est revenu, remets-les en vente en un clic.', 'If they are back in stock, put them back on sale in one click.') },
+          { t: 'button', label: t('Ouvrir le catalogue', 'Open the catalogue'), url: x.catalogUrl },
+        ],
+        reason: sorry,
+      };
+    }
+    case 'closure_reminder': {
+      const x = data as EmailData['closure_reminder'];
+      const why = x.reason ? ` (${n(x.reason, 80)})` : '';
+      const range = x.from === x.to ? t(`le ${day(x.from)}`, `on ${day(x.from)}`) : t(`du ${day(x.from)} au ${day(x.to)}`, `from ${day(x.from)} to ${day(x.to)}`);
+      return x.when === 'starts'
+        ? {
+            subject: t(`Fermeture exceptionnelle demain — ${tenant}`, `Exceptional closure tomorrow — ${tenant}`),
+            preheader: t(`Ton snack sera fermé ${range}.`, `Your shop will be closed ${range}.`),
+            blocks: [
+              { t: 'h', text: t('Fermeture exceptionnelle demain', 'Exceptional closure tomorrow') },
+              { t: 'p', text: t(`Ton snack sera fermé ${range}${why}. Il rouvrira le ${day(x.reopen)}.`, `Your shop will be closed ${range}${why}. It will reopen on ${day(x.reopen)}.`) },
+              { t: 'p', text: t('Pendant cette période, tes clients voient « fermé » et ne peuvent pas commander.', 'During this period your customers see “closed” and cannot order.') },
+              { t: 'button', label: t('Voir mes fermetures', 'See my closures'), url: x.settingsUrl },
+            ],
+            reason: sorry,
+          }
+        : {
+            subject: t(`La fermeture se termine demain — ${tenant}`, `The closure ends tomorrow — ${tenant}`),
+            preheader: t(`Ton snack rouvrira le ${day(x.reopen)}.`, `Your shop will reopen on ${day(x.reopen)}.`),
+            blocks: [
+              { t: 'h', text: t('Réouverture bientôt', 'Reopening soon') },
+              { t: 'p', text: t(`La fermeture exceptionnelle ${range}${why} se termine demain. Ton snack rouvrira le ${day(x.reopen)}.`, `The exceptional closure ${range}${why} ends tomorrow. Your shop will reopen on ${day(x.reopen)}.`) },
+              { t: 'p', text: t('Pense à rallumer l’écran de cuisine et à vérifier les produits en rupture.', 'Remember to switch the kitchen screen back on and check the out-of-stock items.') },
+              { t: 'button', label: t('Voir mes réglages', 'See my settings'), url: x.settingsUrl },
+            ],
+            reason: sorry,
+          };
+    }
+    case 'weekly_report': {
+      const x = data as EmailData['weekly_report'];
+      return {
+        subject: t(`Ton rapport de la semaine — ${tenant}`, `Your weekly report — ${tenant}`),
+        preheader: n(x.periodLabel),
+        blocks: [{ t: 'h', text: t('Rapport de la semaine', 'Weekly report') }, { t: 'p', text: n(x.periodLabel) }, { t: 'button', label: t('Ouvrir les rapports', 'Open the reports'), url: x.reportUrl }],
+        reason: sorry,
+      };
+    }
+    case 'monthly_invoice': {
+      const x = data as EmailData['monthly_invoice'];
+      return {
+        subject: t(`Ta facture Winorder de ${n(x.monthLabel, 30)}`, `Your Winorder invoice for ${n(x.monthLabel, 30)}`),
+        preheader: money(x.amountCents),
+        blocks: [{ t: 'h', text: t('Ta facture', 'Your invoice') }, { t: 'kv', rows: [[n(x.monthLabel, 30), money(x.amountCents)]] }, { t: 'button', label: t('Voir la facture', 'See the invoice'), url: x.invoiceUrl }],
+        reason: sorry,
+      };
+    }
+    case 'support_reply': {
+      const x = data as EmailData['support_reply'];
+      return {
+        subject: t('Winorder a répondu à ta demande', 'Winorder replied to your request'),
+        preheader: n(x.subject),
+        blocks: [{ t: 'h', text: t('Une réponse du support', 'A reply from support') }, { t: 'p', text: n(x.subject, 120) }, { t: 'button', label: t('Lire la réponse', 'Read the reply'), url: x.supportUrl }],
+        reason: sorry,
+      };
+    }
+  }
+}
+
+/** Fabrique l'e-mail complet (objet, HTML, texte) d'un type donné, dans la langue donnée. */
+export function renderEmail<K extends EmailKind>(kind: K, data: EmailData[K], ctx: RenderContext): Rendered {
+  const s = spec(kind, data, ctx);
+  return renderBlocks({
+    locale: ctx.locale,
+    subject: s.subject,
+    preheader: s.preheader,
+    blocks: s.blocks,
+    tenantName: ctx.tenantName,
+    settingsUrl: KINDS[kind].mandatory ? null : ctx.settingsUrl,
+    reason: s.reason,
+  });
+}

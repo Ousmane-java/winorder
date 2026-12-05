@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { ArrowLeft } from 'lucide-react';
-import { getCurrentUser } from '@/lib/auth';
+import { getAssurance, getCurrentUser, isMfaRequiredForUser } from '@/lib/auth';
+import { safeNext } from '@/lib/security/safe-redirect';
 import { AccountForm, SignOutEverywhere } from '@/components/auth-forms';
 import { AuthShell } from '@/components/auth-shell';
+import { MfaSettings } from '@/components/security/mfa-settings';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -25,14 +27,25 @@ async function Account({ searchParams }: Pick<PageProps<'/account'>, 'searchPara
   await connection();
   const user = await getCurrentUser();
   if (!user) redirect('/login?next=/account');
-  const { force } = await searchParams;
+  const { force, mfa, next } = await searchParams;
+  // un compte protégé par un code doit le valider avant de gérer son compte (mot de passe, appareils)
+  const assurance = await getAssurance();
+  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect('/auth/mfa?next=/account');
   const forced = force === '1' || user.user_metadata?.must_change_password === true;
+  const required = await isMfaRequiredForUser(user.id);
+  const target = typeof next === 'string' && next ? safeNext(next) : null;
   return (
     <AuthShell title="Mon compte" subtitle={user.email ?? undefined}>
       <div className="space-y-4">
+        {mfa === 'required' && !assurance.hasVerifiedFactor && (
+          <p role="status" className="rounded-[10px] bg-warn-soft px-3 py-2.5 text-sm font-semibold text-warn">
+            La double authentification est obligatoire pour ton compte. Active-la ci-dessous pour accéder à ton espace.
+          </p>
+        )}
         <AccountForm forced={forced} />
         {!forced && (
           <>
+            <MfaSettings factors={assurance.factors} required={required} next={target ?? (assurance.hasVerifiedFactor ? '/admin' : null)} />
             <SignOutEverywhere />
             <p className="text-center text-sm">
               <Link href="/admin" className="inline-flex items-center gap-1.5 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">

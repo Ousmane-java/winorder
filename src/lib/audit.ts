@@ -8,6 +8,8 @@ export type AuditEntry = {
   tenantId?: string | null;
   tenantSlug?: string | null;
   action: string;
+  /** Empreinte HACHÉE de l'adresse du client (jamais l'adresse en clair : c'est une donnée personnelle). */
+  ipHash?: string | null;
   details?: Record<string, unknown>;
 };
 
@@ -26,6 +28,7 @@ export async function audit(entry: AuditEntry): Promise<void> {
         tenant_id: entry.tenantId ?? null,
         tenant_slug: entry.tenantSlug ?? null,
         action: entry.action.slice(0, 80),
+        ip_hash: entry.ipHash ?? null,
         details: (entry.details ?? {}) as unknown as NonNullable<Json>,
       });
   } catch (e) {

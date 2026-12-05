@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, Info, OctagonAlert } from 'lucide-react';
 import type { Alert } from '@/lib/data/platform';
+import { STATE_INFO } from '@/lib/onboarding/states';
 import { cn, formatPrice } from '@/lib/utils';
 import { Badge } from '@/components/ui/field';
 
@@ -23,12 +24,8 @@ export const isRecent = (iso: string | null | undefined, ms: number): boolean =>
 /** Vrai si la date est passée. */
 export const isPast = (iso: string | null | undefined): boolean => Boolean(iso) && new Date(iso!).getTime() < Date.now();
 
-export const STATUS_LABEL: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'accent' }> = {
-  live: { label: 'En ligne', tone: 'ok' },
-  draft: { label: 'Brouillon', tone: 'neutral' },
-  pending_review: { label: 'À valider', tone: 'warn' },
-  suspended: { label: 'Suspendu', tone: 'danger' },
-};
+/** Libellés et couleurs des états d'un snack : une seule source (src/lib/onboarding/states.ts). */
+export const STATUS_LABEL: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'accent' }> = STATE_INFO;
 
 export function TenantStatus({ status }: { status: string }) {
   const s = STATUS_LABEL[status] ?? { label: status, tone: 'neutral' as const };

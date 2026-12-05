@@ -12,6 +12,8 @@ export type CatalogOption = {
   imageUrl: string | null;
   /** illustration de secours si pas de photo */
   visual: Visual;
+  /** origine (ex. « Bœuf : France »), pour les viandes ; null si non renseignée */
+  origin: Localized | null;
 };
 
 /** Règles d'un groupe d'options (déjà résolues : réglage du produit, sinon celui du groupe). */
@@ -45,6 +47,8 @@ export type CatalogProduct = {
   menuExtraCents: number | null;
   imageUrl: string | null;
   visual: Visual;
+  /** origine de la viande du produit (ex. « Bœuf : France »), null si non renseignée */
+  origin: Localized | null;
   allergens: string[];
   isAvailable: boolean;
   isFeatured: boolean;

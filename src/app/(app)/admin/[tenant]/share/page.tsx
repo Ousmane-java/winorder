@@ -1,9 +1,11 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import QRCode from 'qrcode';
+import { shareUrl } from '@/lib/domains/public-url';
 import { requireOperational } from '@/lib/auth';
 import { Card, PageHeader, PageSkeleton } from '@/components/admin/ui';
 import { ShareActions } from '@/components/admin/share-actions';
+import { TableQr } from '@/components/admin/table-qr';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -25,12 +27,14 @@ async function qr(url: string): Promise<string> {
 async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'params'>) {
   const { tenant: slug } = await params;
   const access = await requireOperational(slug, 'manager');
-  const base = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3210').replace(/\/$/, '');
-  const local = /localhost|127\.0\.0\.1/.test(base);
+  // le QR code pointe vers l'adresse propre du snack (son domaine, sinon son adresse automatique) : jamais /fr/<snack> s'il existe mieux
   const links = [
-    { lang: 'fr', title: 'Version française', url: `${base}/fr/${slug}` },
-    { lang: 'en', title: 'English version', url: `${base}/en/${slug}` },
+    { lang: 'fr', title: 'Version française', url: await shareUrl(slug, 'fr') },
+    { lang: 'en', title: 'English version', url: await shareUrl(slug, 'en') },
   ];
+  // les QR de table gardent la forme /fr/<snack>?table=… : sur le domaine du snack, elle est redirigée proprement vers l'adresse courte
+  const base = new URL(links[0]!.url).origin;
+  const local = links.some((l) => /localhost|127\.0\.0\.1/.test(l.url));
   const codes = await Promise.all(links.map((l) => qr(l.url)));
 
   return (
@@ -53,6 +57,7 @@ async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'param
           </Card>
         ))}
       </div>
+      <TableQr tenantId={access.tenant.id} slug={slug} name={access.tenant.name} base={base} />
     </>
   );
 }

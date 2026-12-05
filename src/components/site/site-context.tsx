@@ -12,18 +12,23 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { siteBasePath } from '@/lib/domains/paths';
 import type { Locale, Localized } from '@/i18n/config';
 import type { DeliveryLink } from '@/lib/data/delivery';
+import type { TemplateKey } from '@/lib/design/templates';
 import type { ServiceInfo } from '@/lib/data/service-info';
 import { useServiceInfo } from './use-service-info';
 import type { Dict } from '@/i18n/dictionaries';
 import { defaultSelections, findProduct, priceLine } from '@/lib/catalog/pricing';
 import type { Catalog, CatalogProduct, LineConfig, PricedLine } from '@/lib/catalog/types';
 import { cartStore, modeStore, proposedStore, type CartLine, type OrderMode } from '@/lib/cart-store';
+import { classifyReorder, tableStore } from '@/lib/order-history';
 
 export type ClientTenant = {
   slug: string;
   name: string;
+  /** gabarit d'affichage du site (voir src/lib/design/templates.ts) */
+  template: TemplateKey;
   timezone: string;
   phone: string | null;
   address: string | null;
@@ -38,6 +43,10 @@ export type ClientTenant = {
   isDemo: boolean;
   deliveryLinks: DeliveryLink[];
   cartMessage: Localized | null;
+  /** commander pour plus tard (créneaux) */
+  scheduleEnabled: boolean;
+  /** numéro de table pour « sur place » */
+  tableMode: 'off' | 'optional' | 'required';
 };
 
 export type { CartLine, OrderMode };
@@ -63,6 +72,8 @@ type SiteContextValue = {
   bump: number;
   toast: string | null;
   addLine: (config: LineConfig) => string;
+  /** Remet les lignes d'une ancienne commande dans le panier ; compte ce qui est ajouté, à corriger ou disparu de la carte. */
+  reorderLines: (configs: LineConfig[]) => { added: number; fix: number; missing: number };
   updateLine: (id: string, config: LineConfig) => void;
   removeLine: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
@@ -150,6 +161,9 @@ export function SiteProvider({
   const service = useServiceInfo(tenant.slug);
   const orderingBlocked = service !== null && service.state !== 'open';
   const router = useRouter();
+  // Sur le domaine du snack, l'adresse visible est /fr/checkout (sans le nom interne du snack) : les liens gardent cette forme courte.
+  const visiblePath = useSyncExternalStore(subscribeNothing, () => window.location.pathname, () => '');
+  const siteBase = siteBasePath(locale, tenant.slug, visiblePath);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mode: OrderMode | null =
@@ -227,6 +241,24 @@ export function SiteProvider({
     [slug],
   );
 
+  const reorderLines = useCallback(
+    (configs: LineConfig[]) => {
+      const { addable, fix, missing } = classifyReorder(catalog, configs);
+      for (const cfg of addable) addLine(cfg);
+      return { added: addable.length, fix, missing };
+    },
+    [catalog, addLine],
+  );
+
+  // numéro de table lu dans le lien ou le QR code du snack (?table=12) : gardé pour la commande, et on passe en « sur place »
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get('table');
+    const label = raw?.trim().replace(/\s+/g, ' ');
+    if (!label || !/^[A-Za-z0-9 -]{1,10}$/.test(label)) return;
+    tableStore.update(slug, () => label);
+    if (tenant.acceptDineIn) modeStore.update(slug, () => 'dine_in');
+  }, [slug, tenant.acceptDineIn]);
+
   const updateLine = useCallback(
     (id: string, config: LineConfig) => {
       cartStore.update(slug, (prev) => prev.map((l) => (l.id === id ? { ...l, config } : l)));
@@ -277,8 +309,8 @@ export function SiteProvider({
   const goToMenu = useCallback(() => {
     const el = document.getElementById('menu');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else router.push(`/${locale}/${tenant.slug}#menu`);
-  }, [router, locale, tenant.slug]);
+    else router.push(`${siteBase}#menu`);
+  }, [router, siteBase]);
 
   const availableModes = useMemo(() => [tenant.acceptTakeaway && 'takeaway', tenant.acceptDineIn && 'dine_in'].filter(Boolean) as OrderMode[], [tenant.acceptTakeaway, tenant.acceptDineIn]);
 
@@ -351,6 +383,7 @@ export function SiteProvider({
       bump,
       toast,
       addLine,
+      reorderLines,
       updateLine,
       removeLine,
       setQuantity,
@@ -392,9 +425,9 @@ export function SiteProvider({
       closeBlocked: () => setBlockedOpen(false),
       startOrder,
       goToMenu,
-      href: (path = '') => `/${locale}/${tenant.slug}${path}`,
+      href: (path = '') => `${siteBase}${path}`,
     }),
-    [locale, dict, tenant, slug, catalog, lines, count, invalidCount, subtotalCents, hydrated, notice, hiddenIds, bump, toast, addLine, updateLine, removeLine, setQuantity, quickAddRaw, runGated, productView, cartOpen, mode, setMode, chooserOpen, chooseMode, service, orderingBlocked, blockedOpen, startOrder, goToMenu],
+    [locale, dict, tenant, slug, catalog, lines, count, invalidCount, subtotalCents, hydrated, notice, hiddenIds, bump, toast, addLine, reorderLines, updateLine, removeLine, setQuantity, quickAddRaw, runGated, productView, cartOpen, mode, setMode, chooserOpen, chooseMode, service, orderingBlocked, blockedOpen, startOrder, goToMenu, siteBase],
   );
 
   return <SiteContext value={value}>{children}</SiteContext>;

@@ -39,6 +39,8 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
   const [nameEn, setNameEn] = useState(product?.name.en ?? '');
   const [descFr, setDescFr] = useState(product?.description.fr ?? '');
   const [descEn, setDescEn] = useState(product?.description.en ?? '');
+  const [originFr, setOriginFr] = useState(product?.origin.fr ?? '');
+  const [originEn, setOriginEn] = useState(product?.origin.en ?? '');
   const [price, setPrice] = useState(product ? centsToInput(product.priceCents) : '');
   const [hasMenu, setHasMenu] = useState(product?.menuExtraCents != null);
   const [menuExtra, setMenuExtra] = useState(product?.menuExtraCents != null ? centsToInput(product.menuExtraCents) : '3,50');
@@ -75,6 +77,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
         isFeatured: featured,
         isAvailable: available,
         ingredients: ingredients.filter((i) => i.fr.trim()).map((i) => ({ key: i.key, fr: i.fr.trim(), en: i.en?.trim() || undefined })),
+        origin: { fr: originFr.trim(), en: originEn.trim() || undefined },
       });
       if (!res.ok) return setError(res.error);
       const linked = await saveProductGroups(slug, res.id, links);
@@ -138,6 +141,17 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
                     </option>
                   ))}
                 </Select>
+              </Field>
+            </div>
+          </Card>
+
+          <Card title="Origine de la viande" description="Obligatoire en restauration, y compris à emporter : indique d’où vient la viande (ex. « Bœuf : France »). Affichée sur ton site. Laisse vide pour un produit sans viande.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Origine (français)" htmlFor="p-origin-fr">
+                <Input id="p-origin-fr" value={originFr} onChange={(e) => setOriginFr(e.target.value)} maxLength={100} placeholder="Bœuf : France" />
+              </Field>
+              <Field label="Origine (anglais)" hint="Facultatif" htmlFor="p-origin-en">
+                <Input id="p-origin-en" value={originEn} onChange={(e) => setOriginEn(e.target.value)} maxLength={100} placeholder="Beef: France" />
               </Field>
             </div>
           </Card>

@@ -42,7 +42,7 @@ async function Site({ params }: Pick<PageProps<'/admin/[tenant]/site'>, 'params'
         title={access.role === 'operator' ? 'Site & apparence' : 'Mon site'}
         description="Couleurs, polices, logo, images et textes : le site de ton snack est à ton image, et chaque changement est visible tout de suite."
       />
-      <SiteEditor slug={slug} name={t.name} status={t.status} theme={t.theme} content={content} isOperator={access.role === 'operator'} />
+      <SiteEditor slug={slug} name={t.name} status={t.status} theme={t.theme} template={t.template} content={content} isOperator={access.role === 'operator'} />
     </>
   );
 }

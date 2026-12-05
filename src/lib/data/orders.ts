@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Localized } from '@/i18n/config';
 import { resolveVisual, type Visual } from '@/lib/visuals';
 import { ONLINE_PAYMENT_WINDOW_MINUTES } from '@/lib/payments/config';
+import { canCustomerCancel } from '@/lib/orders/cancel';
 import { expireOnlineOrder } from '@/lib/payments/orders';
 import { asLocalized } from './catalog';
 
@@ -36,6 +37,14 @@ export type PublicOrder = {
   estimatedReadyAt: string | null;
   createdAt: string;
   paidAt: string | null;
+  /** commande pour plus tard : l'heure demandée (ISO), sinon null */
+  scheduledFor: string | null;
+  /** numéro de table (sur place) */
+  tableLabel: string | null;
+  /** le client peut encore annuler cette commande (même règle que côté serveur) */
+  canCancel: boolean;
+  /** annulée par le client, par l'équipe ou par le système */
+  cancelledBy: 'customer' | 'staff' | 'system' | null;
   tenant: { slug: string; name: string; phone: string | null; timezone: string };
   items: PublicOrderItem[];
 };
@@ -80,11 +89,12 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
   const admin = createSupabaseAdminClient();
   const { data: order } = await admin
     .from('orders')
-    .select('*, tenants!inner(slug, name, phone, timezone, pay_counter_enabled), order_items(*)')
+    .select('*, tenants!inner(slug, name, phone, timezone, pay_counter_enabled, customer_cancel_window_minutes, schedule_release_minutes), order_items(*)')
     .eq('public_token', token)
     .maybeSingle();
   if (!order) return null;
-  const tenant = order.tenants as unknown as { slug: string; name: string; phone: string | null; timezone: string };
+  const tenantRow = order.tenants as unknown as { slug: string; name: string; phone: string | null; timezone: string; customer_cancel_window_minutes: number; schedule_release_minutes: number };
+  const tenant = { slug: tenantRow.slug, name: tenantRow.name, phone: tenantRow.phone, timezone: tenantRow.timezone };
   // image et illustration des produits commandés (les noms sont figés dans la commande, pas les images)
   const productIds = [...new Set(order.order_items.map((i) => i.product_id).filter((id): id is string => Boolean(id)))];
   const artById = new Map<string, { imageUrl: string | null; visual: Visual }>();
@@ -121,6 +131,13 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
     estimatedReadyAt: order.estimated_ready_at,
     createdAt: order.created_at,
     paidAt: order.paid_at,
+    scheduledFor: order.scheduled_for,
+    tableLabel: order.table_label,
+    canCancel: canCustomerCancel(
+      { status, payment_method: order.payment_method, payment_status: order.payment_status, paid_at: order.paid_at, scheduled_for: order.scheduled_for, windowMinutes: tenantRow.customer_cancel_window_minutes, releaseMinutes: tenantRow.schedule_release_minutes },
+      Date.now(),
+    ),
+    cancelledBy: order.cancelled_by === 'customer' || order.cancelled_by === 'staff' || order.cancelled_by === 'system' ? order.cancelled_by : null,
     tenant,
     items: order.order_items.map((row) => {
       const art = row.product_id ? artById.get(row.product_id) : undefined;

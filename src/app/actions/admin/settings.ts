@@ -5,6 +5,7 @@ import { DAY_KEYS } from '@/lib/service';
 import { PLATFORMS, isSafeHttpsUrl } from '@/lib/data/delivery';
 import { auditAccess } from '@/lib/audit';
 import { paymentsMode } from '@/lib/payments/config';
+import { transitionTenant } from '@/lib/onboarding/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Json } from '@/lib/supabase/database.types';
 import { fail, guard, invalidateSite, type ActionResult } from './shared';
@@ -89,15 +90,27 @@ export async function saveSettings(slug: string, input: SettingsInput): Promise<
   return { ok: true };
 }
 
-/** Mise en ligne / retrait du site : réservé à l'opérateur. */
+/**
+ * Mise en ligne / retrait du site depuis l'éditeur : réservé à l'opérateur, et soumis au cycle de vie du snack
+ * (src/lib/onboarding/states.ts) : on ne publie que depuis « prêt à vérifier », « en pause » ou « suspendu », jamais depuis un brouillon,
+ * et la publication exige zéro point bloquant. Retirer un snack en ligne le met « en pause » (raison enregistrée).
+ */
 export async function setTenantStatus(slug: string, status: 'live' | 'draft'): Promise<ActionResult> {
   const g = await guard(slug, 'operator');
   if ('error' in g) return g.error;
   if (status !== 'live' && status !== 'draft') return fail('Statut invalide.');
+  const current = g.access.tenant.status;
+  const actor = { id: g.access.userId, email: g.access.email };
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from('tenants').update({ status }).eq('id', g.access.tenant.id);
-  if (error) return fail('Enregistrement impossible.');
-  await auditAccess(g.access, 'tenant.status', { status });
+  let res;
+  if (status === 'live') {
+    if (current === 'draft' || current === 'configuring') return fail('Ce snack n’est pas encore « prêt à vérifier » : termine sa mise en place depuis sa fiche dans la console.');
+    res = await transitionTenant(admin, actor, { slug, to: 'live' });
+  } else {
+    if (current !== 'live') return fail('Ce snack est déjà hors ligne.');
+    res = await transitionTenant(admin, actor, { slug, to: 'paused', reason: 'Retiré du public depuis l’éditeur du site' });
+  }
+  if (!res.ok) return fail(res.error);
   invalidateSite(slug);
   return { ok: true };
 }

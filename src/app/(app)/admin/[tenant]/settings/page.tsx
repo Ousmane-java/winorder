@@ -8,6 +8,8 @@ import { parseHours } from '@/lib/data/tenant';
 import { PageHeader, PageSkeleton } from '@/components/admin/ui';
 import { SettingsForm } from '@/components/admin/settings-form';
 import { PaymentsCard } from '@/components/admin/payments-card';
+import { OrderFlowSettings } from '@/components/admin/order-flow-settings';
+import { NotificationSettingsSection } from '@/components/admin/notification-settings-section';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -45,6 +47,24 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
         isOperator={role === 'operator'}
         stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: pay?.platform_fee_bps ?? 0 }}
       />
+      <NotificationSettingsSection slug={slug} />
+      <div className="mb-6">
+        <OrderFlowSettings
+          slug={slug}
+          initial={{
+            scheduleEnabled: t.schedule_enabled,
+            scheduleSlotMinutes: t.schedule_slot_minutes,
+            scheduleMinLeadMinutes: t.schedule_min_lead_minutes,
+            scheduleCapacity: t.schedule_capacity,
+            scheduleReleaseMinutes: t.schedule_release_minutes,
+            tableMode: t.table_mode === 'required' || t.table_mode === 'optional' ? t.table_mode : 'off',
+            tableCount: t.table_count,
+            customerCancelWindowMinutes: t.customer_cancel_window_minutes,
+            alertOrangeMinutes: t.alert_orange_minutes,
+            alertRedMinutes: t.alert_red_minutes,
+          }}
+        />
+      </div>
       <SettingsForm
         slug={slug}
         onlineReady={mode === 'demo' || (mode === 'stripe' && Boolean(pay?.charges_enabled))}

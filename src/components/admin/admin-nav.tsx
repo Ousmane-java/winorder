@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, ExternalLink, LayoutDashboard, LogOut, Menu, MonitorSmartphone, Palette, ReceiptText,
-  Settings, Store, Users, UtensilsCrossed, X, ArrowLeftRight, LifeBuoy, UserCircle, QrCode, Megaphone, Tag,
+  Settings, Store, Users, UtensilsCrossed, X, ArrowLeftRight, LifeBuoy, UserCircle, QrCode, Megaphone, Tag, Scale, ClipboardList, Rocket, Plug,
 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
@@ -35,17 +35,21 @@ export function AdminNav({
   const base = `/admin/${slug}`;
 
   // L'opérateur n'a que la configuration du snack (mise en place). Aucun lien vers la console depuis l'espace d'un snack.
-  // Le gérant a tout ce qu'il faut pour exploiter SON snack, de façon autonome.
+  // Le gérant a tout ce qu'il faut pour exploiter SON snack, de façon autonome (y compris relier son paiement, son domaine et ses e-mails : « Connexions »).
   const items =
     role === 'operator'
       ? [
           { href: `${base}/catalog`, label: 'Carte et règles', icon: UtensilsCrossed },
           { href: `${base}/site`, label: 'Site & apparence', icon: Palette },
           { href: `${base}/settings`, label: 'Réglages et paiements', icon: Settings },
+          { href: `${base}/legal`, label: 'Infos légales', icon: Scale },
           { href: `${base}/team`, label: 'Équipe et comptes', icon: Users },
+          { href: `${base}/connections`, label: 'Connexions', icon: Plug },
+          { href: `${base}/mise-en-ligne`, label: 'Mise en ligne', icon: Rocket },
         ]
       : [
           { href: base, label: 'Vue d’ensemble', icon: LayoutDashboard, exact: true },
+          { href: `${base}/service-report`, label: 'Bilan du service', icon: ClipboardList },
           { href: `${base}/orders`, label: 'Commandes', icon: ReceiptText },
           { href: `${base}/catalog`, label: 'Catalogue', icon: UtensilsCrossed },
           { href: `${base}/site`, label: 'Mon site', icon: Palette },
@@ -53,7 +57,10 @@ export function AdminNav({
           { href: `${base}/promos`, label: 'Codes promo', icon: Tag },
           { href: `${base}/share`, label: 'Partager (QR code)', icon: QrCode },
           { href: `${base}/settings`, label: 'Réglages et horaires', icon: Settings },
+          { href: `${base}/legal`, label: 'Infos légales', icon: Scale },
           { href: `${base}/team`, label: 'Mon équipe', icon: Users },
+          { href: `${base}/connections`, label: 'Connexions', icon: Plug },
+          ...(status !== 'live' ? [{ href: `${base}/mise-en-ligne`, label: 'Mise en ligne', icon: Rocket }] : []),
           { href: `${base}/reports`, label: 'Rapports', icon: BarChart3 },
           { href: `/support/${slug}`, label: 'Support', icon: LifeBuoy, badge: supportUnread },
         ];

@@ -1,7 +1,7 @@
 import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Localized } from '@/i18n/config';
-import { asLocalized, fetchCatalogRows, type CatalogRows } from './catalog';
+import { asLocalized, asOrigin, fetchCatalogRows, type CatalogRows } from './catalog';
 
 export type AdminCategory = { id: string; name: Localized; imageUrl: string | null; sortOrder: number; isActive: boolean; upsellMode: 'none' | 'always' | 'alone_only' | 'with_main'; productCount: number };
 export type AdminProductRow = {
@@ -16,9 +16,11 @@ export type AdminProductRow = {
   isAvailable: boolean;
   isFeatured: boolean;
   ingredients: { key: string; fr: string; en?: string }[];
+  /** origine de la viande (FR/EN), texte vide si non renseignée */
+  origin: Localized;
   groupCount: number;
 };
-export type AdminOption = { id: string; name: Localized; priceCents: number; isDefault: boolean; isAvailable: boolean; imageUrl: string | null };
+export type AdminOption = { id: string; name: Localized; priceCents: number; isDefault: boolean; isAvailable: boolean; imageUrl: string | null; origin: Localized };
 export type AdminGroup = {
   id: string;
   name: Localized;
@@ -74,6 +76,7 @@ function toAdminCatalog(rows: CatalogRows): AdminCatalog {
           ? [{ key: v.key, fr: v.fr, en: typeof v.en === 'string' ? v.en : undefined }]
           : [];
       }),
+      origin: asOrigin(p.origin) ?? { fr: '' },
       groupCount: links[p.id]?.length ?? 0,
     })),
     groups: rows.groups.map((g) => ({
@@ -85,7 +88,7 @@ function toAdminCatalog(rows: CatalogRows): AdminCatalog {
       allowRepeat: g.allow_repeat,
       options: rows.options
         .filter((o) => o.group_id === g.id)
-        .map((o) => ({ id: o.id, name: asLocalized(o.name), priceCents: o.price_cents, isDefault: o.is_default, isAvailable: o.is_available, imageUrl: o.image_url })),
+        .map((o) => ({ id: o.id, name: asLocalized(o.name), priceCents: o.price_cents, isDefault: o.is_default, isAvailable: o.is_available, imageUrl: o.image_url, origin: asOrigin(o.origin) ?? { fr: '' } })),
       usedBy: rows.links
         .filter((l) => l.group_id === g.id)
         .flatMap((l) => {

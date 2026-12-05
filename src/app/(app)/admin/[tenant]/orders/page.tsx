@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { atLeast, requireOperational } from '@/lib/auth';
 import { loc } from '@/i18n/config';
-import { PAGE_SIZE, parseFilters, searchOrders, type OrderFilters } from '@/lib/data/orders-admin';
+import { PAGE_SIZE, parseFilters, searchOrders, summarizeFilteredOrders, type OrderFilters } from '@/lib/data/orders-admin';
 import { formatClock } from '@/lib/service';
 import { cn, formatPrice } from '@/lib/utils';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/field';
 import { OrderCancel } from '@/components/admin/order-cancel';
+import { OrderUncollect } from '@/components/admin/order-uncollect';
 import { EmptyState, PageHeader, PageSkeleton, th } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
@@ -26,6 +27,8 @@ const STATUS: Record<string, { label: string; tone: 'neutral' | 'ok' | 'warn' | 
   expired: { label: 'Expirée', tone: 'neutral' },
 };
 
+const fmtDay = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 const selectCls =
   'h-11 appearance-none rounded-[10px] border border-line bg-surface px-3.5 pr-9 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15';
 
@@ -40,7 +43,10 @@ export default function OrdersPage(props: PageProps<'/admin/[tenant]/orders'>) {
 function qs(f: OrderFilters, patch: Partial<OrderFilters>) {
   const next = { ...f, ...patch };
   const p = new URLSearchParams();
-  if (next.range !== '7d') p.set('range', next.range);
+  if (next.range === 'custom') {
+    p.set('from', next.from);
+    p.set('to', next.to);
+  } else if (next.range !== '7d') p.set('range', next.range);
   if (next.status !== 'all') p.set('status', next.status);
   if (next.pay !== 'all') p.set('pay', next.pay);
   if (next.q) p.set('q', next.q);
@@ -53,7 +59,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
   const { tenant: slug } = await params;
   const access = await requireOperational(slug, 'manager');
   const f = parseFilters(await searchParams);
-  const { rows, total } = await searchOrders(access.tenant, f);
+  const [{ rows, total }, summary] = await Promise.all([searchOrders(access.tenant, f), summarizeFilteredOrders(access.tenant, f)]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const base = '/admin/' + slug + '/orders';
   const tz = access.tenant.timezone;
@@ -80,7 +86,14 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
           aria-label="Rechercher"
           className="h-11 min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
         />
+        {f.range === 'custom' && (
+          <>
+            <input type="hidden" name="from" value={f.from} />
+            <input type="hidden" name="to" value={f.to} />
+          </>
+        )}
         <select name="range" defaultValue={f.range} aria-label="Période" className={selectCls}>
+          {f.range === 'custom' && <option value="custom">{f.from === f.to ? fmtDay(f.from) : `${fmtDay(f.from)} → ${fmtDay(f.to)}`}</option>}
           <option value="today">Aujourd’hui</option>
           <option value="7d">7 derniers jours</option>
           <option value="30d">30 derniers jours</option>
@@ -105,6 +118,19 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
           Réinitialiser
         </Link>
       </form>
+
+      {total > 0 && (
+        <p className="mb-4 rounded-card border border-line bg-surface px-5 py-3.5 text-[15px]" aria-live="polite">
+          <strong className="font-extrabold">{summary.count} commande{summary.count > 1 ? 's' : ''}</strong> · encaissé{' '}
+          <strong className="font-extrabold tabular-nums">{formatPrice(summary.collected.cents)}</strong>
+          <span className="text-muted">
+            {' '}({summary.collected.orders} commande{summary.collected.orders > 1 ? 's' : ''} : {formatPrice(summary.online.cents)} en ligne, {formatPrice(summary.counter.cents)} au comptoir)
+          </span>
+          {summary.pending.orders > 0 && (
+            <span className="text-warn"> · {summary.pending.orders} en attente d’encaissement ({formatPrice(summary.pending.cents)})</span>
+          )}
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState title="Aucune commande" text="Aucune commande ne correspond à ces filtres." />
@@ -168,6 +194,9 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                         ))}
                       </ul>
                       {o.note && <p className="rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-semibold text-warn">« {o.note} »</p>}
+                      {canRefund && o.paymentMethod === 'counter' && o.paymentStatus === 'paid' && (o.status === 'preparing' || o.status === 'ready') && (
+                        <OrderUncollect slug={slug} orderId={o.id} number={o.number} />
+                      )}
                       {open && canRefund && <OrderCancel slug={slug} orderId={o.id} paid={o.paymentStatus === 'paid'} online={o.paymentMethod === 'online'} />}
                       {o.status === 'cancelled' && o.paymentStatus === 'refunded' && (
                         <p className="text-sm font-semibold text-muted">Annulée après paiement : à rembourser au client.</p>

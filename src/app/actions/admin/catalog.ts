@@ -12,6 +12,9 @@ const idSchema = z.string().uuid();
 const text = (max: number) => z.string().trim().max(max);
 const localized = z.object({ fr: text(80).min(1), en: text(80).optional() });
 const optionalLocalized = z.object({ fr: text(300), en: text(300).optional() });
+/** Origine d'une viande (ex. « Bœuf : France ») : texte court, FR/EN, facultatif. Absent = on ne change rien. */
+const originField = z.object({ fr: text(100), en: text(100).optional() }).optional();
+const originValue = (o: { fr: string; en?: string | undefined } | undefined) => (o && (o.fr || o.en) ? clean(o) : {});
 
 const clean = (v: { fr: string; en?: string | undefined }) => ({ fr: v.fr, ...(v.en ? { en: v.en } : {}) });
 
@@ -124,6 +127,7 @@ const productSchema = z.object({
   isFeatured: z.boolean(),
   isAvailable: z.boolean(),
   ingredients: z.array(z.object({ key: text(60).optional(), fr: text(40).min(1), en: text(40).optional() })).max(12),
+  origin: originField,
 });
 
 export type ProductInput = z.infer<typeof productSchema>;
@@ -160,6 +164,7 @@ export async function saveProduct(slug: string, input: ProductInput): Promise<Ac
     is_featured: v.isFeatured,
     is_available: v.isAvailable,
     ingredients,
+    ...(v.origin ? { origin: originValue(v.origin) } : {}),
   };
 
   if (v.id) {
@@ -267,6 +272,7 @@ export async function duplicateProduct(slug: string, id: string): Promise<Action
       menu_extra_cents: src.menu_extra_cents,
       image_url: src.image_url,
       allergens: src.allergens,
+      origin: src.origin,
       is_available: src.is_available,
       is_featured: false,
       sort_order: src.sort_order + 1,
@@ -345,6 +351,7 @@ const optionSchema = z.object({
   isDefault: z.boolean(),
   isAvailable: z.boolean(),
   imageUrl: imageField,
+  origin: originField,
 });
 
 const groupSchema = z.object({
@@ -420,7 +427,7 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
 
   const currentIds = new Set((current ?? []).map((o) => o.id));
   for (const [i, o] of v.options.entries()) {
-    const row = { name: clean(o.name), price_cents: o.priceCents, is_default: o.isDefault, is_available: o.isAvailable, sort_order: i, image_url: o.imageUrl };
+    const row = { name: clean(o.name), price_cents: o.priceCents, is_default: o.isDefault, is_available: o.isAvailable, sort_order: i, image_url: o.imageUrl, ...(o.origin ? { origin: originValue(o.origin) } : {}) };
     if (o.id && currentIds.has(o.id)) {
       await admin.from('options').update(row).eq('id', o.id).eq('group_id', groupId);
     } else {

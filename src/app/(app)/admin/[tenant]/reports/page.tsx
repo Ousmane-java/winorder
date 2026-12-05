@@ -50,7 +50,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
     <>
       <PageHeader
         title="Rapports"
-        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to)}. Seules les commandes payées et non annulées comptent.`}
+        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to)}. Seules les commandes payées et non annulées sont encaissées. Pour le détail d’un jour ou d’un mois, ouvre le Bilan du service.`}
         actions={
           <>
             <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Période">
@@ -74,8 +74,8 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Chiffre d’affaires" value={euro(stats.totals.revenue)} hint={trend(revenueDelta)} tone={tone(revenueDelta)} />
-        <Stat label="Commandes" value={String(stats.totals.orders)} hint={trend(ordersDelta)} tone={tone(ordersDelta)} />
+        <Stat label="Encaissé" value={euro(stats.totals.revenue)} hint={trend(revenueDelta)} tone={tone(revenueDelta)} />
+        <Stat label="Commandes encaissées" value={String(stats.totals.orders)} hint={trend(ordersDelta)} tone={tone(ordersDelta)} />
         <Stat label="Panier moyen" value={euro(stats.totals.average)} hint={stats.totals.orders ? 'sur ' + days + ' jours' : undefined} />
       </div>
 
@@ -83,7 +83,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
         <EmptyState title="Pas encore de données" text="Les rapports se remplissent dès que des commandes sont payées." />
       ) : (
         <div className="space-y-6">
-          <Card title="Chiffre d’affaires par jour">
+          <Card title="Encaissé par jour">
             <BarChart
               data={stats.days.map((d) => ({ label: new Date(d.date + 'T12:00:00Z').getUTCDate().toString(), value: d.revenue, sub: fmtDay(d.date) }))}
               format={(v) => euro(v)}

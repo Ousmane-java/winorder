@@ -17,11 +17,11 @@ export function ContentCards({ content, setContent }: { content: ContentInput; s
 
   return (
     <>
-      <Card title="Page d’accueil" description="Un titre court qui donne envie de commander.">
+      <Card title="Page d’accueil" description="Le grand titre de l’accueil donne envie de commander. Son dernier mot s’affiche en italique de ta couleur ; pour choisir un autre mot, entoure-le d’étoiles (ex. : Des *tacos* qui claquent). Le sous-titre sert de texte de présentation « Bienvenue chez… ».">
                 <div className="space-y-4">
                   {(['eyebrow', 'title', 'subtitle'] as const).map((key) => (
                     <div key={key} className="grid gap-3 sm:grid-cols-2">
-                      <Field label={`${{ eyebrow: 'Sur-titre', title: 'Titre', subtitle: 'Sous-titre' }[key]} (français)`}>
+                      <Field label={`${{ eyebrow: 'Sur-titre', title: 'Grand titre (accroche)', subtitle: 'Texte de présentation' }[key]} (français)`}>
                         {key === 'subtitle' ? (
                           <Textarea rows={2} value={hero[key].fr} onChange={(e) => setLoc(key, 'fr', e.target.value)} maxLength={240} />
                         ) : (

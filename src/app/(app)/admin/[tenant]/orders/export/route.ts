@@ -1,17 +1,16 @@
 import { connection } from 'next/server';
 import { atLeast, getAccess } from '@/lib/auth';
 import { loc } from '@/i18n/config';
-import { parseFilters, searchOrders } from '@/lib/data/orders-admin';
+import { csvCell, csvEuros, csvResponse } from '@/lib/csv';
+import { parseFilters, searchAllOrders } from '@/lib/data/orders-admin';
 import { formatClock } from '@/lib/service';
+import { isCollected } from '@/lib/stats-report';
 
-/** Entoure de guillemets et neutralise l'injection de formules (=, +, -, @) à l'ouverture dans un tableur. */
-const cell = (v: string | number) => {
-  const s = String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
-  return '"' + safe.replace(/"/g, '""') + '"';
-};
-
-/** Export CSV des commandes filtrées (réservé au gérant et à l'opérateur). */
+/**
+ * Export CSV des commandes filtrées (réservé au gérant). Toutes les commandes, pas seulement les 1 000 premières.
+ * La colonne « Encaissé (€) » vaut le total de la commande si elle est encaissée, 0 sinon ; la dernière ligne « Total »
+ * donne la somme : c'est exactement le chiffre « encaissé » du Bilan du service pour la même période.
+ */
 export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/orders/export'>) {
   await connection();
   const { tenant: slug } = await ctx.params;
@@ -22,12 +21,20 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
 
   const url = new URL(request.url);
   const filters = parseFilters(Object.fromEntries(url.searchParams));
-  const { rows } = await searchOrders(access.tenant, filters, { limit: 5000, offset: 0 });
+  const { rows, truncated } = await searchAllOrders(access.tenant, filters);
+  if (truncated) return new Response('Trop de commandes pour un seul export : réduis la période.', { status: 413 });
   const tz = access.tenant.timezone;
 
-  const header = ['Numéro', 'Date', 'Heure', 'Prénom', 'Mode', 'Paiement', 'Statut paiement', 'Statut', 'Articles', 'Code promo', 'Remise (€)', 'Total (€)'];
-  const lines = rows.map((o) =>
-    [
+  const header = ['Numéro', 'Date', 'Heure', 'Prénom', 'Mode', 'Paiement', 'Statut paiement', 'Statut', 'Articles', 'Code promo', 'Remise (€)', 'Total (€)', 'Encaissé (€)'];
+  let collectedCents = 0;
+  let discountCents = 0;
+  let totalCents = 0;
+  const lines = rows.map((o) => {
+    const collected = isCollected(o) ? o.totalCents : 0;
+    collectedCents += collected;
+    discountCents += o.discountCents;
+    totalCents += o.totalCents;
+    return [
       o.number,
       o.businessDate,
       formatClock(new Date(o.createdAt), tz, 'fr'),
@@ -38,18 +45,13 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
       o.status,
       o.items.map((i) => i.quantity + 'x ' + loc(i.name, 'fr')).join(' | '),
       o.promoCode ?? '',
-      (o.discountCents / 100).toFixed(2).replace('.', ','),
-      (o.totalCents / 100).toFixed(2).replace('.', ','),
+      csvEuros(o.discountCents),
+      csvEuros(o.totalCents),
+      csvEuros(collected),
     ]
-      .map(cell)
-      .join(';'),
-  );
-  const csv = '﻿' + [header.map(cell).join(';'), ...lines].join('\r\n');
-  return new Response(csv, {
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': 'attachment; filename="commandes-' + slug + '.csv"',
-      'Cache-Control': 'no-store',
-    },
+      .map(csvCell)
+      .join(';');
   });
+  const totalLine = ['Total', '', '', '', '', '', '', '', rows.length + ' commande' + (rows.length > 1 ? 's' : ''), '', csvEuros(discountCents), csvEuros(totalCents), csvEuros(collectedCents)].map(csvCell).join(';');
+  return csvResponse([header.map(csvCell).join(';'), ...lines, totalLine].join('\r\n'), 'commandes-' + slug + '.csv');
 }

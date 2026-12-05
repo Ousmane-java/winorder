@@ -14,17 +14,28 @@ import { OptionStack, ProductThumb, lineOptions } from './line-art';
 import { CartMessage } from './cart-message';
 import { useSite } from './site-context';
 
+/** Le panier en fenêtre latérale (mobile, tablette) ; sur grand écran, l'accueil affiche le même contenu en colonne (CartPanel). */
 export function CartDrawer() {
+  const { cartOpen, closeCart, dict } = useSite();
+  return (
+    <Sheet open={cartOpen} onClose={closeCart} label={dict.cart.title} variant="right" closeLabel={dict.product.close}>
+      <CartView />
+    </Sheet>
+  );
+}
+
+/** Contenu du panier (lignes, total, bouton Commander), partagé entre la fenêtre latérale et la colonne de l'accueil. */
+export function CartView({ panel = false }: { panel?: boolean }) {
   const {
-    cartOpen, closeCart, lines, count, invalidCount, subtotalCents, locale, dict, catalog, tenant,
+    closeCart, lines, count, invalidCount, subtotalCents, locale, dict, catalog, tenant,
     setQuantity, removeLine, openProduct, href, notice, dismissNotice, mode, openChooser, orderingBlocked,
   } = useSite();
 
   const belowMin = tenant.minOrderCents > 0 && subtotalCents < tenant.minOrderCents;
 
   return (
-    <Sheet open={cartOpen} onClose={closeCart} label={dict.cart.title} variant="right" closeLabel={dict.product.close}>
-      <header className="border-b border-line px-5 py-4 pr-16">
+    <>
+      <header className={cn('border-b border-line px-5 py-4', !panel && 'pr-16')}>
         <h2 className="heading text-2xl leading-none">{dict.cart.title}</h2>
         {count > 0 && (
           <p className="mt-1 text-sm text-muted">
@@ -49,9 +60,11 @@ export function CartDrawer() {
             </span>
             <p className="heading text-xl">{dict.cart.empty}</p>
             <p className="max-w-64 text-sm text-muted">{dict.cart.emptyHint}</p>
-            <Button variant="secondary" onClick={closeCart} className="mt-2">
-              {dict.cart.keepShopping}
-            </Button>
+            {!panel && (
+              <Button variant="secondary" onClick={closeCart} className="mt-2">
+                {dict.cart.keepShopping}
+              </Button>
+            )}
           </div>
         ) : (
           <ul className="space-y-3">
@@ -156,11 +169,13 @@ export function CartDrawer() {
               {dict.cart.checkout} · {formatPrice(subtotalCents, locale)}
             </Link>
           )}
-          <button type="button" onClick={closeCart} className="w-full py-1 text-center text-sm font-semibold text-muted underline-offset-4 hover:underline">
-            {dict.cart.keepShopping}
-          </button>
+          {!panel && (
+            <button type="button" onClick={closeCart} className="min-h-11 w-full text-center text-sm font-semibold text-muted underline-offset-4 hover:underline">
+              {dict.cart.keepShopping}
+            </button>
+          )}
         </footer>
       )}
-    </Sheet>
+    </>
   );
 }

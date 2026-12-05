@@ -3,18 +3,13 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eraser, Pause, Play, Trash2 } from 'lucide-react';
-import { deleteTenantConsole, forceExpireOrders, purgeDemoOrders, setTenantOrdering, setTenantStatusConsole } from '@/app/actions/console';
+import { deleteTenantConsole, forceExpireOrders, purgeDemoOrders, setTenantOrdering } from '@/app/actions/console';
+import { changeTenantState } from '@/app/actions/console-onboarding';
+import { canTransition, MIN_REASON_LENGTH, nextActions, STATE_INFO, type TenantState } from '@/lib/onboarding/states';
 import { PAUSE_REASONS } from '@/lib/pause-reasons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { useToast } from '@/components/admin/toast';
-
-const STATUSES = [
-  ['draft', 'Brouillon'],
-  ['pending_review', 'À valider'],
-  ['live', 'En ligne'],
-  ['suspended', 'Suspendu'],
-] as const;
 
 export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug: string; status: string; orderingEnabled: boolean; isDemo: boolean }) {
   const router = useRouter();
@@ -24,6 +19,9 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
   const [pausing, setPausing] = useState(false);
   const [reasonKey, setReasonKey] = useState<string>(PAUSE_REASONS[2].key);
   const [custom, setCustom] = useState('');
+  // changement d'état en cours : raison à saisir (pause, suspension, archivage) ou confirmation d'une mise en ligne forcée
+  const [pendingState, setPendingState] = useState<{ to: TenantState; label: string; force: boolean; blockers: string[] } | null>(null);
+  const [stateReason, setStateReason] = useState('');
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, ok: string) =>
     start(async () => {
@@ -33,29 +31,67 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
       router.refresh();
     });
 
-  const changeStatus = (next: string) => {
-    if (next === status) return;
-    if (next === 'suspended' && !window.confirm('Suspendre ce snack ? Son site disparaît immédiatement et plus aucune commande n’est possible.')) return;
+  const applyState = (to: TenantState, label: string, reason?: string, force = false) =>
     start(async () => {
-      let r = await setTenantStatusConsole(slug, next);
-      if (!r.ok && next === 'live' && window.confirm(`${r.error}\n\nPublier quand même ?`)) r = await setTenantStatusConsole(slug, next, true);
-      if (!r.ok) return toast(r.error, 'error');
-      toast('Statut mis à jour');
+      const r = await changeTenantState(slug, to, { reason, force });
+      if (!r.ok) {
+        if ('blockers' in r && r.blockers && r.blockers.length > 0 && to === 'live') {
+          setPendingState({ to, label: 'Mettre en ligne malgré tout', force: true, blockers: r.blockers.map((b) => `${b.label} : ${b.detail}`) });
+          return;
+        }
+        return toast(r.error, 'error');
+      }
+      setPendingState(null);
+      setStateReason('');
+      toast(`Le snack est maintenant « ${STATE_INFO[to].label.toLowerCase()} »`);
       router.refresh();
     });
+
+  const chooseState = (to: TenantState, label: string) => {
+    const v = canTransition(status, to);
+    if (v.ok && v.needsReason) {
+      setStateReason('');
+      return setPendingState({ to, label, force: false, blockers: [] });
+    }
+    setPendingState(null);
+    applyState(to, label);
   };
 
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-2 text-sm font-bold">Statut du snack</p>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Statut">
-          {STATUSES.map(([key, label]) => (
-            <button key={key} type="button" role="radio" aria-checked={status === key} disabled={pending} onClick={() => changeStatus(key)} className={`rounded-full border px-4 py-2 text-sm font-bold transition ${status === key ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:border-ink/30'}`}>
-              {label}
-            </button>
+        <p className="mb-1 text-sm font-bold">État du snack : {STATE_INFO[status as TenantState]?.label ?? status}</p>
+        <p className="mb-3 text-sm text-muted">{STATE_INFO[status as TenantState]?.hint}</p>
+        <div className="flex flex-wrap gap-2">
+          {nextActions(status).map((a) => (
+            <Button key={a.to} variant={a.tone === 'primary' ? 'primary' : a.tone === 'danger' ? 'danger' : 'secondary'} size="sm" disabled={pending} onClick={() => chooseState(a.to, a.label)}>
+              {a.label}
+            </Button>
           ))}
         </div>
+        {pendingState && (
+          <div className="mt-3 space-y-3 rounded-card border border-line bg-bg p-4">
+            {pendingState.blockers.length > 0 && (
+              <div>
+                <p className="text-sm font-bold text-danger">Points bloquants :</p>
+                <ul className="mt-1 list-disc pl-5 text-sm text-ink/80">{pendingState.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+              </div>
+            )}
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-bold">
+                {pendingState.force ? 'Pourquoi publier malgré tout ?' : pendingState.to === 'archived' ? 'Pourquoi archiver ce snack ?' : pendingState.to === 'suspended' ? 'Pourquoi suspendre ce snack ?' : 'Pourquoi le mettre en pause ?'}{' '}
+                <span className="font-normal text-muted">(conservé dans l’historique, jamais montré aux clients)</span>
+              </span>
+              <Input value={stateReason} onChange={(e) => setStateReason(e.target.value)} maxLength={300} autoFocus />
+            </label>
+            <div className="flex gap-2">
+              <Button size="sm" variant={pendingState.to === 'live' ? 'primary' : 'danger'} loading={pending} disabled={stateReason.trim().length < MIN_REASON_LENGTH} onClick={() => applyState(pendingState.to, pendingState.label, stateReason, pendingState.force)}>
+                {pendingState.label}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setPendingState(null)}>Annuler</Button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">

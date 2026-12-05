@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { assertOperational, atLeast } from '@/lib/auth';
 import { loadBoardState, type BoardState, type OrderStatus } from '@/lib/data/board';
 import { auditAccess } from '@/lib/audit';
+import { uncollectCore } from '@/lib/orders/uncollect';
 import { refundOnlineOrder } from '@/lib/payments/orders';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -31,7 +32,7 @@ const FORWARD: Record<Step, { from: OrderStatus; to: OrderStatus; event: string 
   complete: { from: 'ready', to: 'completed', event: 'completed' },
 };
 
-/** Fait avancer une commande d'une étape : Payé -> Prête -> Remise. Le changement est conditionnel (jamais de course entre deux tablettes). */
+/** Fait avancer une commande d'une étape : Encaisser -> Prête -> Remise. Le changement est conditionnel (jamais de course entre deux tablettes). */
 export async function advanceOrder(slug: string, orderId: string, step: Step): Promise<Result> {
   if (!slugSchema.safeParse(slug).success || !idSchema.safeParse(orderId).success || !(step in FORWARD)) {
     return { ok: false, error: 'invalid' };
@@ -53,7 +54,7 @@ export async function advanceOrder(slug: string, orderId: string, step: Step): P
 
   const admin = createSupabaseAdminClient();
   let query = admin.from('orders').update(patch).eq('id', orderId).eq('tenant_id', access.tenant.id).eq('status', from);
-  // « Payé » n'existe que pour le comptoir : une commande en ligne est encaissée par la banque, jamais à la main
+  // « Encaisser » n'existe que pour le comptoir : une commande en ligne est encaissée par la banque, jamais à la main
   if (step === 'pay') query = query.eq('payment_method', 'counter');
   const { data } = await query.select('id');
   if (!data || data.length === 0) return { ok: false, error: 'stale' };
@@ -177,5 +178,27 @@ export async function setRushMinutes(slug: string, minutes: number): Promise<Res
   const admin = createSupabaseAdminClient();
   await admin.from('tenants').update({ rush_extra_minutes: parsed.data }).eq('id', access.tenant.id);
   updateTag(`tenant:${slug}`);
+  return { ok: true };
+}
+
+const reasonTextSchema = z.string().trim().max(200);
+
+/**
+ * « Annuler l'encaissement » (gérant seulement) : remet une commande encaissée AU COMPTOIR « à encaisser » (ex. cliquée par erreur).
+ * Impossible pour une commande payée en ligne (l'argent est chez Stripe), déjà remise, annulée ou expirée.
+ * Tracé : événement de la commande + journal d'audit (qui, quand, ancien état, raison). La commande sort aussitôt des chiffres.
+ */
+export async function uncollectOrder(slug: string, orderId: string, reason?: string): Promise<Result> {
+  const parsedReason = reasonTextSchema.safeParse(reason ?? '');
+  if (!slugSchema.safeParse(slug).success || !idSchema.safeParse(orderId).success || !parsedReason.success) return { ok: false, error: 'invalid' };
+  let access;
+  try {
+    access = await assertOperational(slug, 'manager');
+  } catch {
+    return { ok: false, error: 'forbidden' };
+  }
+  const done = await uncollectCore(createSupabaseAdminClient(), { tenantId: access.tenant.id, orderId, userId: access.userId });
+  if (!done.ok) return done;
+  await auditAccess(access, 'order.uncollected', { order: orderId, number: done.number, from: done.from, reason: parsedReason.data || null });
   return { ok: true };
 }

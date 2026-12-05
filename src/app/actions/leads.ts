@@ -5,6 +5,7 @@ import { headers } from 'next/headers';
 import { z } from 'zod';
 import { assertOperator } from '@/lib/auth';
 import { audit } from '@/lib/audit';
+import { clientIp } from '@/lib/rate-limit';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 const METHODS = ['phone', 'messages', 'platform', 'website', 'none', 'other'] as const;
@@ -44,7 +45,7 @@ export async function requestDemo(input: unknown): Promise<RequestDemoResult> {
 
   try {
     const h = await headers();
-    const ip = (h.get('x-forwarded-for') ?? 'local').split(',')[0]!.trim();
+    const ip = clientIp(h);
     const ipHash = createHash('sha256').update(`lead:${ip}:${h.get('user-agent') ?? ''}`).digest('hex').slice(0, 32);
     const admin = createSupabaseAdminClient();
 

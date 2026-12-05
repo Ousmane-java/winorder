@@ -1,5 +1,6 @@
 import 'server-only';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { getUnavailability } from '@/lib/onboarding/public';
 import { isLocale, type Locale } from '@/i18n/config';
 import { getSiteData, type SiteData } from './site';
 
@@ -10,6 +11,10 @@ export async function loadSite(
   const { locale, tenant } = await params;
   if (!isLocale(locale)) notFound();
   const data = await getSiteData(tenant);
-  if (!data) notFound();
+  if (!data) {
+    // snack en préparation, en pause, suspendu ou archivé : une page claire plutôt qu'un 404 (adresse inexistante = 404)
+    if (await getUnavailability(tenant)) redirect(`/${locale}/${tenant}/indisponible`);
+    notFound();
+  }
   return { data, locale };
 }

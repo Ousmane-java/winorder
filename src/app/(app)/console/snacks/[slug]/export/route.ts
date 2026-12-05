@@ -1,5 +1,5 @@
 import { connection } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getOperatorForRoute } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -7,10 +7,9 @@ import { createSupabaseAdminClient } from '@/lib/supabase/server';
 export async function GET(_req: Request, ctx: RouteContext<'/console/snacks/[slug]/export'>) {
   await connection();
   const admin = createSupabaseAdminClient();
-  const user = await getCurrentUser();
-  if (!user) return new Response('Non autorisé', { status: 401 });
-  const { data: op } = await admin.from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle();
-  if (!op) return new Response('Non autorisé', { status: 403 });
+  // opérateur uniquement, double authentification comprise (voir src/lib/auth.ts)
+  const user = await getOperatorForRoute();
+  if (!user) return new Response('Non autorisé', { status: 403 });
 
   const { slug } = await ctx.params;
   const { data: tenant } = await admin.from('tenants').select('*').eq('slug', slug).maybeSingle();

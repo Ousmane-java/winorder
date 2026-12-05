@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { passwordSchema } from '@/lib/password';
 import { auditAccess } from '@/lib/audit';
+import { notifyPasswordResetNotice, notifyTeamInvite } from '@/lib/email/events';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Access } from '@/lib/auth';
 import { fail, guard, type ActionResult } from './shared';
@@ -65,6 +66,8 @@ export async function addMember(slug: string, input: z.infer<typeof addSchema>):
     .upsert({ tenant_id: g.access.tenant.id, user_id: userId, role }, { onConflict: 'tenant_id,user_id' });
   if (error) return fail('Impossible d’ajouter ce membre.');
   await auditAccess(g.access, 'team.member_added', { email, role });
+  // e-mail de bienvenue (sans mot de passe : le gérant le communique lui-même) ; n'échoue jamais l'action
+  await notifyTeamInvite({ tenantId: g.access.tenant.id, to: email, role, invitedBy: g.access.role === 'operator' ? 'l’équipe Winorder' : null });
   return { ok: true };
 }
 
@@ -114,5 +117,8 @@ export async function resetMemberPassword(slug: string, userId: string): Promise
   const res = await admin.auth.admin.updateUserById(userId, { password, user_metadata: { must_change_password: true } });
   if (res.error) return fail('Action impossible.');
   await auditAccess(g.access, 'team.password_reset', { userId });
+  // le membre est prévenu par e-mail (jamais le mot de passe lui-même)
+  const { data: target_user } = await admin.auth.admin.getUserById(userId);
+  if (target_user.user?.email) await notifyPasswordResetNotice({ tenantId: g.access.tenant.id, to: target_user.user.email });
   return { ok: true, password };
 }

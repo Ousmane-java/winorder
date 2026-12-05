@@ -43,7 +43,7 @@ export function Sheet({ open, onClose, label, children, variant = 'bottom', clos
 
   return (
     <div className="fixed inset-0 z-50" role="presentation">
-      <div className="anim-fade absolute inset-0 bg-black/55" onClick={onClose} aria-hidden />
+      <div className="anim-fade absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
@@ -53,10 +53,10 @@ export function Sheet({ open, onClose, label, children, variant = 'bottom', clos
         className={cn(
           'anim-sheet absolute flex flex-col overflow-hidden bg-bg text-ink shadow-2xl outline-none',
           variant === 'bottom' &&
-            'inset-x-0 bottom-0 max-h-[94dvh] rounded-t-[22px] md:inset-auto md:left-1/2 md:top-1/2 md:max-h-[88dvh] md:w-full md:max-w-xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[22px]',
-          variant === 'right' && 'inset-y-0 right-0 w-full max-w-md md:rounded-l-[22px]',
+            'inset-x-0 bottom-0 max-h-[94dvh] rounded-t-sheet md:inset-auto md:left-1/2 md:top-1/2 md:max-h-[88dvh] md:w-full md:max-w-xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet',
+          variant === 'right' && 'inset-y-0 right-0 w-full max-w-md md:rounded-l-sheet',
           variant === 'builder' &&
-            'inset-0 md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(44rem,92dvh)] md:w-[min(62rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[26px]',
+            'inset-x-0 bottom-0 top-8 rounded-t-sheet md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(44rem,92dvh)] md:w-[min(64rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet',
           className,
         )}
       >
@@ -64,7 +64,7 @@ export function Sheet({ open, onClose, label, children, variant = 'bottom', clos
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-surface/90 text-ink shadow-sm ring-1 ring-line backdrop-blur transition hover:bg-surface"
+          className="absolute right-3 top-3 z-20 grid size-11 place-items-center rounded-full bg-surface/95 text-ink shadow-card ring-1 ring-line backdrop-blur transition hover:bg-surface"
         >
           <X className="size-5" aria-hidden />
         </button>

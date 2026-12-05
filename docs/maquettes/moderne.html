@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette A — Moderne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F6F6F3;--card:#fff;--ink:#14201A;--muted:#6B766F;--line:#E6E8E3;--accent:#0E7C4A;--accent-soft:#E3F3EA;--warn:#B45309;--radius:18px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',system-ui,sans-serif;background:#d9dbd5;color:var(--ink);padding:24px;display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+  h1,h2,h3,.display{font-family:'Sora',sans-serif}
+  .phone{flex:none;width:390px;height:800px;background:var(--bg);border-radius:38px;border:10px solid #111;overflow:hidden;position:relative;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+  .scroll{height:100%;overflow-y:auto;padding-bottom:96px}
+  .label{position:absolute;top:-2px;left:50%;transform:translateX(-50%);background:#111;color:#fff;font-size:11px;padding:3px 12px;border-radius:0 0 10px 10px;z-index:9}
+  /* hero */
+  .hero{height:190px;background:linear-gradient(160deg,#1c8f5a,#0b4d31);position:relative;display:flex;align-items:flex-end;justify-content:flex-end;padding:14px;font-size:84px;opacity:.95}
+  .hero small{position:absolute;top:44px;left:16px;font-size:12px;color:#d5f1e2;font-family:'DM Sans';letter-spacing:.04em}
+  .topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between}
+  .circle{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .head{background:var(--card);margin:-34px 14px 0;border-radius:var(--radius);padding:16px;position:relative;box-shadow:0 6px 24px rgba(20,32,26,.08)}
+  .logo{width:56px;height:56px;border-radius:16px;background:var(--accent);color:#fff;display:grid;place-items:center;font-family:Sora;font-weight:800;font-size:22px;position:absolute;top:-28px;left:16px;border:4px solid #fff}
+  .head h1{font-size:22px;margin-top:26px}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--muted)}
+  .pill{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:99px;padding:4px 10px;font-size:12px}
+  .pill.grey{background:#EEF0EB;color:#44504A}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .modes div{border:1.5px solid var(--line);border-radius:12px;padding:9px;text-align:center;font-size:13px;font-weight:700}
+  .modes .on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .chips{display:flex;gap:8px;overflow:hidden;padding:14px;position:sticky;top:0;background:var(--bg);z-index:2}
+  .chip{white-space:nowrap;border-radius:99px;padding:8px 14px;font-weight:700;font-size:13px;background:#fff;border:1px solid var(--line)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .search{margin:0 14px 6px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 14px;color:var(--muted);font-size:14px}
+  h2.sec{font-size:19px;margin:14px 14px 10px}
+  .item{display:flex;gap:12px;background:var(--card);margin:0 14px 10px;border-radius:var(--radius);padding:12px;border:1px solid var(--line)}
+  .item .txt{flex:1;min-width:0}
+  .item h3{font-size:15.5px}
+  .item p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .price{font-weight:800;margin-top:8px;font-size:15px}
+  .tag{font-size:11px;font-weight:700;color:var(--warn);background:#FEF3C7;border-radius:6px;padding:2px 7px;margin-left:6px}
+  .ph{width:96px;height:96px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:44px;position:relative}
+  .plus{position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);display:grid;place-items:center;font-weight:800;font-size:18px;color:var(--ink)}
+  .cartbar{position:absolute;left:14px;right:14px;bottom:16px;background:var(--accent);color:#fff;border-radius:16px;padding:15px 16px;display:flex;justify-content:space-between;font-weight:800;box-shadow:0 10px 30px rgba(14,124,74,.45)}
+  .cartbar span:first-child{background:rgba(255,255,255,.2);border-radius:8px;padding:0 9px}
+  /* sheet */
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;top:70px;background:var(--bg);border-radius:26px 26px 0 0;display:flex;flex-direction:column}
+  .sheet .top{height:150px;border-radius:26px 26px 0 0;background:linear-gradient(160deg,#f3c26b,#d98b2b);display:grid;place-items:center;font-size:76px;position:relative}
+  .x{position:absolute;top:12px;right:12px}
+  .steps{display:flex;gap:5px;padding:14px 16px 0}
+  .steps i{flex:1;height:5px;border-radius:9px;background:#DADDD6}
+  .steps i.on{background:var(--accent)}
+  .body{padding:12px 16px;overflow:auto;flex:1}
+  .body h2{font-size:21px}
+  .req{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:6px;font-size:11px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .info{margin:8px 0 12px;font-size:13px;color:var(--muted)}
+  .info b{color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:2px 9px;margin-left:6px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .opt{background:#fff;border:2px solid var(--line);border-radius:16px;overflow:hidden}
+  .opt.sel{border-color:var(--accent);box-shadow:0 6px 18px rgba(14,124,74,.18)}
+  .opt .im{height:74px;display:grid;place-items:center;font-size:34px}
+  .opt .nm{padding:8px 10px 2px;font-weight:700;font-size:14px}
+  .opt .st{padding:0 10px 9px;font-size:12px;font-weight:700;color:var(--muted)}
+  .opt .st.ok{color:var(--accent)} .opt .st.pay{color:var(--warn)}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:12px;border-top:1px solid var(--line);padding:6px;background:#fafaf8}
+  .stepper b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#ECEEE8}
+  .stepper b.p{background:var(--accent);color:#fff}
+  .foot{padding:12px 16px 18px;border-top:1px solid var(--line);background:#fff}
+  .btn{background:var(--accent);color:#fff;border-radius:14px;padding:15px;text-align:center;font-weight:800}
+  .note{width:100%;max-width:820px;font-size:13px;color:#333;background:#fff;border-radius:14px;padding:14px 18px;line-height:1.55}
+</style>
+</head>
+<body>
+<div class="phone"><div class="label">Accueil + carte</div><div class="scroll">
+  <div class="hero"><div class="topbar"><div class="circle">☰</div><div class="circle">🛒</div></div><small>PHOTO DE COUVERTURE DU SNACK</small>🌮</div>
+  <div class="head"><div class="logo">K</div>
+    <h1>Chez Karim</h1>
+    <div class="meta"><span class="pill">● Ouvert</span><span>Retrait vers 12h20</span><span>·</span><span>Tacos · Burgers</span></div>
+    <div class="modes"><div class="on">Sur place</div><div>À emporter</div></div>
+  </div>
+  <div class="chips"><span class="chip on">Populaires</span><span class="chip">Tacos</span><span class="chip">Burgers</span><span class="chip">Sandwichs</span><span class="chip">Desserts</span></div>
+  <div class="search">🔍  Rechercher un plat…</div>
+  <h2 class="sec">Populaires</h2>
+  <div class="item"><div class="txt"><h3>Tacos 2 viandes <span class="tag">Menu possible</span></h3><p>2 viandes au choix, crudités et sauces. Récupère-le seul ou en menu.</p><div class="price">8,00 €</div></div><div class="ph" style="background:linear-gradient(150deg,#f6d38a,#e39a3b)">🌮<span class="plus">+</span></div></div>
+  <div class="item"><div class="txt"><h3>Big Burger</h3><p>Crudités, 2 steaks, cheddar. Origine du bœuf : France.</p><div class="price">7,50 €</div></div><div class="ph" style="background:linear-gradient(150deg,#f4b183,#c8693a)">🍔<span class="plus">+</span></div></div>
+  <div class="item"><div class="txt"><h3>Kebab</h3><p>Crudités, kebab dinde veau.</p><div class="price">6,50 €</div></div><div class="ph" style="background:linear-gradient(150deg,#b7e0c4,#5aa97a)">🥙<span class="plus">+</span></div></div>
+</div>
+<div class="cartbar"><span>2</span><span>Voir le panier</span><span>14,50 €</span></div></div>
+
+<div class="phone"><div class="label">Fiche produit — choix des sauces</div>
+  <div class="scroll" style="overflow:hidden"><div style="height:70px"></div></div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="top">🌮<div class="circle x">✕</div></div>
+    <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="body">
+      <h2>Sauces <span class="req">OBLIGATOIRE · 2</span></h2>
+      <div class="info">2 inclus · les suivantes au prix indiqué <b>+0,50 € en plus</b></div>
+      <div class="grid">
+        <div class="opt sel"><div class="im" style="background:#FBE9A8">🧀</div><div class="nm">Fromagère</div><div class="st ok">2 inclus · +0,50 €</div><div class="stepper"><b>−</b><strong>3</strong><b class="p">+</b></div></div>
+        <div class="opt"><div class="im" style="background:#F4EEDF">🥣</div><div class="nm">Blanche</div><div class="st pay">+0,50 €</div></div>
+        <div class="opt"><div class="im" style="background:#F9D9BF">🌶️</div><div class="nm">Algérienne</div><div class="st pay">+0,50 €</div></div>
+        <div class="opt"><div class="im" style="background:#F8C9C5">🍅</div><div class="nm">Ketchup</div><div class="st pay">+0,50 €</div></div>
+      </div>
+    </div>
+    <div class="foot"><div class="btn">Suivant</div></div>
+  </div>
+</div>
+<div class="note"><b>Direction « Moderne »</b> — photo d'abord, cartes arrondies, vert profond, très lisible (inspiration : les grandes applications de commande). Le prix, l'inclus et l'obligatoire sont toujours explicites. Les couleurs et la typographie se réadaptent à chaque marque ; la structure reste très claire.</div>
+</body>
+</html>

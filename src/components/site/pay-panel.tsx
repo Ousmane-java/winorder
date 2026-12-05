@@ -198,7 +198,9 @@ function StripeForm({ token, amountCents, onSettled }: { token: string; amountCe
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <PaymentElement options={{ layout: 'tabs' }} onChange={(ev) => setComplete(ev.complete)} />
+      {/* portefeuilles : Apple Pay / Google Pay s'affichent d'eux-mêmes quand l'appareil les gère et que le domaine est enregistré chez Stripe (voir docs/PAIEMENT.md) */}
+      <PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} onChange={(ev) => setComplete(ev.complete)} />
+      <p className="text-xs text-muted">{dict.pay.wallets}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-[10px] bg-danger-soft p-3 text-sm font-semibold text-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />

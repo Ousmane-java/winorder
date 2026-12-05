@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Info, Minus, Plus } from 'lucide-react';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import { activeLinks, defaultSelections, priceLine, ruleKind, selectedCount } from '@/lib/catalog/pricing';
@@ -16,9 +16,10 @@ import { useTween } from './animated-number';
 import { ItemImage } from './item-image';
 import { proposedStore } from '@/lib/cart-store';
 import { useSite, type UpsellOrigin } from './site-context';
+import { AllergenChips, OriginBadge, allergenText } from './templates/shared/compliance';
+import { useDesign } from './templates/shared/use-design';
 
 type StepKey = 'formula' | 'finish' | `g:${string}`;
-type Token = { key: string; option: CatalogOption; qty: number };
 
 export function ProductSheet() {
   const { productView, closeProduct, catalog, dict } = useSite();
@@ -36,6 +37,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?: string; origin?: UpsellOrigin }) {
   const { catalog, locale, dict, tenant, lines, addLine, updateLine, closeProduct, openCart } = useSite();
+  const d = useDesign();
+  const allergenSummary = allergenText(product, dict.allergens, d.allergens.containsLabel);
   const editing = lineId ? lines.find((l) => l.id === lineId) : undefined;
 
   const [phase, setPhase] = useState<'build' | 'upsell'>('build');
@@ -78,13 +81,6 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
   const index = steps.indexOf(current);
   const isLast = index === steps.length - 1;
   const reachable = firstIncomplete === -1 ? steps.length - 1 : firstIncomplete;
-
-  const tokens: Token[] = links.flatMap((link) =>
-    (selections[link.groupId] ?? []).flatMap((s) => {
-      const option = catalog.groups[link.groupId]?.options.find((o) => o.id === s.optionId);
-      return option ? [{ key: `${link.groupId}:${option.id}`, option, qty: s.qty }] : [];
-    }),
-  );
 
   const clearAuto = () => {
     if (autoTimer.current) clearTimeout(autoTimer.current);
@@ -235,7 +231,6 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
   }
 
   const price = useTween(priced.lineCents);
-  const progress = steps.length > 1 ? index / (steps.length - 1) : 1;
   const sealing = busy !== null;
 
   if (phase === 'upsell') return <UpsellStage groups={suggestions} origin={origin ?? { productId: product.id, isMenu }} />;
@@ -253,31 +248,47 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
 
   return (
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:grid-rows-1">
-      {/* ---------- scène : l'assiette se compose en direct ---------- */}
-      <div
-        className="relative flex flex-col items-center justify-center gap-2 overflow-hidden px-5 pb-3 pt-5 md:p-8"
-        style={{ background: `radial-gradient(90% 80% at 50% 28%, color-mix(in srgb, ${product.visual.tone} 22%, var(--c-surface)), color-mix(in srgb, ${product.visual.tone} 8%, var(--c-bg)))` }}
-      >
-        <Stage
-          product={product}
-          tokens={tokens}
-          progress={progress}
-          sealing={sealing}
-          flying={busy === 'flying'}
-          plateRef={plateRef}
-        />
-        <div className="text-center">
-          <h2 className="heading text-2xl leading-none md:text-3xl">{loc(product.name, locale)}</h2>
-          <p className="heading mt-1.5 text-3xl tabular-nums text-accent md:text-4xl" aria-live="polite">
+      {/* ---------- photo, nom, prix, allergènes, origine ---------- */}
+      <div className="flex min-h-0 flex-col md:overflow-y-auto md:border-r md:border-line md:bg-surface md:p-6">
+        <div
+          ref={plateRef}
+          className={cn('relative h-36 shrink-0 overflow-hidden sm:h-44 md:aspect-[4/3] md:h-auto md:rounded-[20px]', sealing && 'anim-seal')}
+          style={busy === 'flying' ? { visibility: 'hidden' } : undefined}
+        >
+          <ItemImage src={product.imageUrl} visual={product.visual} alt={loc(product.name, locale)} className="size-full" art="bleed" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-4 pb-3 pt-14 text-white md:hidden">
+            <p className="heading min-w-0 text-xl leading-tight [text-shadow:0_1px_8px_rgb(0_0_0/0.4)]">{loc(product.name, locale)}</p>
+            <p className="heading shrink-0 text-xl tabular-nums" aria-live="polite">
+              {formatPrice(price, locale)}
+            </p>
+          </div>
+        </div>
+
+        <div className="hidden pt-5 md:block">
+          <h2 className="heading text-2xl leading-tight lg:text-3xl">{loc(product.name, locale)}</h2>
+          <p className="heading mt-1 text-2xl tabular-nums text-accent-ink" aria-live="polite">
             {formatPrice(price, locale)}
           </p>
-          {loc(product.description, locale) && <p className="mx-auto mt-2 hidden max-w-xs text-sm leading-snug text-muted md:block">{loc(product.description, locale)}</p>}
-          {product.allergens.length > 0 && (
-            <p className="mt-1.5 hidden text-xs text-muted md:block">
-              {dict.product.allergens} : {product.allergens.map((a) => dict.allergens[a] ?? a).join(', ')}
-            </p>
-          )}
+          <p className="mt-0.5 text-xs font-semibold text-muted">{d.identity.allPricesTtc}</p>
+          {loc(product.description, locale) && <p className="mt-3 text-[15px] leading-snug text-ink/80">{loc(product.description, locale)}</p>}
+          <OriginBadge origin={product.origin} className="mt-3" />
+          <AllergenChips product={product} className="mt-4 rounded-card border border-line bg-bg p-3.5" />
         </div>
+
+        {(allergenSummary || loc(product.description, locale) || product.origin) && (
+          <details className="group border-b border-line bg-surface md:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+              <Info className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{allergenSummary ?? d.allergens.contains + ' : ' + d.allergens.noneDeclared.toLowerCase()}</span>
+              <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="space-y-3 px-4 pb-4">
+              {loc(product.description, locale) && <p className="text-sm leading-snug text-ink/80">{loc(product.description, locale)}</p>}
+              <OriginBadge origin={product.origin} />
+              <AllergenChips product={product} />
+            </div>
+          </details>
+        )}
       </div>
 
       {/* ---------- étapes ---------- */}
@@ -371,96 +382,17 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
   );
 }
 
-/* ------------------------------------------------------------------ scène */
-
-function Stage({
-  product,
-  tokens,
-  progress,
-  sealing,
-  flying,
-  plateRef,
-}: {
-  product: CatalogProduct;
-  tokens: Token[];
-  progress: number;
-  sealing: boolean;
-  flying: boolean;
-  plateRef: React.RefObject<HTMLDivElement | null>;
-}) {
-  const shown = tokens.slice(0, 12);
-  const slots = Math.max(8, shown.length);
-  const size = shown.length > 8 ? 15 : 18;
-  const C = 2 * Math.PI * 47;
-
-  return (
-    <div className="relative mx-auto aspect-square h-[23dvh] max-h-72 min-h-36 md:h-auto md:w-full md:max-w-[22rem]">
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        <circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="1.6" className="text-ink" />
-        <circle
-          cx="50"
-          cy="50"
-          r="47"
-          fill="none"
-          stroke="var(--c-accent)"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeDasharray={C}
-          strokeDashoffset={C * (1 - Math.max(0.04, progress))}
-          style={{ transition: 'stroke-dashoffset .7s var(--ease-out)' }}
-        />
-      </svg>
-
-      <div
-        ref={plateRef}
-        className={cn('absolute inset-[17%] rounded-full shadow-2xl ring-[5px] ring-surface', sealing ? 'anim-seal' : 'anim-bob')}
-        style={flying ? { visibility: 'hidden' } : undefined}
-      >
-        <ItemImage src={product.imageUrl} visual={product.visual} className="size-full rounded-full" art="bleed" />
-      </div>
-
-      {shown.map((t, i) => {
-        const angle = -90 + (i * 360) / slots;
-        const r = 41;
-        const x = sealing ? 50 : 50 + r * Math.cos((angle * Math.PI) / 180);
-        const y = sealing ? 50 : 50 + r * Math.sin((angle * Math.PI) / 180);
-        return (
-          <div
-            key={t.key}
-            className="absolute"
-            style={{
-              left: `${x}%`,
-              top: `${y}%`,
-              width: `${size}%`,
-              aspectRatio: '1',
-              transform: `translate(-50%, -50%) scale(${sealing ? 0.3 : 1})`,
-              opacity: sealing ? 0 : 1,
-              transition: 'left .55s var(--ease-spring), top .55s var(--ease-spring), transform .5s var(--ease-out), opacity .45s',
-            }}
-          >
-            <div className="anim-token-in size-full" style={{ animationDelay: '120ms' }}>
-              <ItemImage src={t.option.imageUrl} visual={t.option.visual} alt={t.option.name.fr} className="size-full rounded-full shadow-lg ring-[3px] ring-surface" />
-              {t.qty > 1 && (
-                <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-ink px-1 text-[11px] font-extrabold leading-5 text-bg">×{t.qty}</span>
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ étapes */
 
 type HeadingRef = React.RefObject<HTMLHeadingElement | null>;
 
-function StepTitle({ title, hint, headingRef, right }: { title: string; hint?: string; headingRef: HeadingRef; right?: React.ReactNode }) {
+function StepTitle({ title, hint, headingRef, right, badge }: { title: string; hint?: string; headingRef: HeadingRef; right?: React.ReactNode; badge?: React.ReactNode }) {
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h3 ref={headingRef} tabIndex={-1} className="heading text-2xl leading-tight outline-none md:text-[1.7rem]">
+        <h3 ref={headingRef} tabIndex={-1} className="heading flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[1.35rem] leading-tight outline-none md:text-[1.6rem]">
           {title}
+          {badge}
         </h3>
         {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
       </div>
@@ -537,6 +469,7 @@ function GroupStep({
   headingRef: HeadingRef;
 }) {
   const { catalog, locale, dict } = useSite();
+  const d = useDesign();
   const group = catalog.groups[link.groupId];
   if (!group) return null;
   const { rules } = link;
@@ -580,7 +513,7 @@ function GroupStep({
     }
   }
   /** Pour un choix déjà pris : combien sont inclus, combien sont facturés (et à quel prix). */
-  const statusOf = (optionId: string): string | null => {
+  const statusOf = (optionId: string): { text: string; paid: boolean } | null => {
     if (!group.options.some((o) => o.priceCents > 0)) return null;
     let slot = 0;
     for (const s of selection) {
@@ -596,8 +529,10 @@ function GroupStep({
       }
       if (s.optionId !== optionId) continue;
       const included = s.qty - paid;
-      if (paid === 0) return rules.freeCount > 0 ? dict.product.included : null;
-      return included > 0 ? `${fmt(dict.product.includedCount, { n: included })} · ${fmt(dict.product.extraCost, { price: formatPrice(cents, locale) })}` : fmt(dict.product.extraCost, { price: formatPrice(cents, locale) });
+      if (paid === 0) return rules.freeCount > 0 ? { text: dict.product.included, paid: false } : null;
+      return included > 0
+        ? { text: `${fmt(dict.product.includedCount, { n: included })} · ${fmt(dict.product.extraCost, { price: formatPrice(cents, locale) })}`, paid: false }
+        : { text: fmt(dict.product.extraCost, { price: formatPrice(cents, locale) }), paid: true };
     }
     return null;
   };
@@ -609,6 +544,15 @@ function GroupStep({
         title={loc(group.name, locale)}
         hint={`${ruleText}${rules.freeCount > 0 && rules.freeCount < rules.max ? ` · ${fmt(dict.product.freeUpTo, { n: rules.freeCount })}` : ''}`}
         headingRef={headingRef}
+        badge={
+          rules.min > 0 ? (
+            <span className="rounded-md bg-accent-soft px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-accent-ink">
+              {d.sheet.required} · {rules.min}
+            </span>
+          ) : (
+            <span className="rounded-md bg-ink/[0.07] px-2 py-1 text-[11px] font-extrabold uppercase tracking-wide text-muted">{d.sheet.optional}</span>
+          )
+        }
         right={
           (rules.max > 1 || rules.min > 0) && (
             <span
@@ -625,14 +569,14 @@ function GroupStep({
         }
       />
       {canPayMore && (
-        <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <p className="-mt-2 mb-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-ink/75">
           <span>{fmt(dict.product.extraInfo, { n: rules.freeCount })}</span>
           {extraCents > 0 && (
-            <span className="anim-check rounded-full bg-accent-soft px-2.5 py-0.5 font-bold text-accent">{fmt(dict.product.extraCost, { price: formatPrice(extraCents, locale) })}</span>
+            <span className="anim-check rounded-full bg-warn-soft px-2.5 py-0.5 font-bold text-warn">{fmt(dict.product.extraCost, { price: formatPrice(extraCents, locale) })}</span>
           )}
         </p>
       )}
-      <div role={single ? 'radiogroup' : 'group'} aria-label={loc(group.name, locale)} className={cn('grid grid-cols-2 gap-3 lg:grid-cols-3', invalid && 'rounded-card ring-4 ring-danger/15')}>
+      <div role={single ? 'radiogroup' : 'group'} aria-label={loc(group.name, locale)} className={cn('grid grid-cols-2 gap-3 md:gap-3.5 lg:grid-cols-3', invalid && 'rounded-card ring-4 ring-danger/15')}>
         {available.map((option) => {
           const sel = selection.find((s) => s.optionId === option.id);
           return (
@@ -675,7 +619,7 @@ function OptionTile({
   qty: number;
   cost: number;
   /** pour un choix déjà pris : « inclus » ou « +0,50 € » */
-  status: string | null;
+  status: { text: string; paid: boolean } | null;
   disabled: boolean;
   repeat: boolean;
   single: boolean;
@@ -689,46 +633,45 @@ function OptionTile({
 
   const body = (
     <>
-      <div ref={imageRef} className={cn('relative aspect-[4/3] w-full overflow-hidden transition-transform duration-500', selected && 'scale-[1.04]')}>
+      <div ref={imageRef} className="relative aspect-[16/10] w-full overflow-hidden">
         <ItemImage src={option.imageUrl} visual={option.visual} alt="" className="size-full" art="bleed" />
         {selected && (
-          <span className="anim-check absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-accent text-accent-fg shadow-md">
+          <span className="anim-check absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-accent text-accent-fg shadow-md ring-2 ring-surface">
             {repeat ? <span className="text-xs font-extrabold tabular-nums">{qty}</span> : <Check className="size-4" strokeWidth={3} aria-hidden />}
           </span>
         )}
       </div>
-      <div className="flex min-h-[3.25rem] flex-col justify-center px-3 py-2">
+      <div className="flex min-h-[3.5rem] flex-col justify-center gap-0.5 px-3 py-2.5">
         <span className="text-[15px] font-bold leading-tight">{label}</span>
         {selected && status ? (
-          <span className="text-sm font-semibold text-ok">{status}</span>
+          <span className={cn('text-[13px] font-bold', status.paid ? 'text-warn' : 'text-ok')}>{status.text}</span>
         ) : cost > 0 ? (
-          <span className="text-sm font-semibold text-accent">{formatSurcharge(cost, locale)}</span>
-        ) : (
-          <span className="h-5" aria-hidden />
-        )}
+          <span className="text-[13px] font-bold text-warn">{formatSurcharge(cost, locale)}</span>
+        ) : null}
+        {option.origin && <OriginBadge origin={option.origin} className="mt-0.5 w-fit max-w-full" />}
       </div>
     </>
   );
 
   const shell = cn(
-    'relative flex flex-col overflow-hidden rounded-card border-2 bg-surface text-left transition duration-300',
-    selected ? 'border-accent shadow-lg shadow-accent/15' : 'border-line hover:border-ink/30',
-    disabled && 'opacity-40',
+    'relative flex flex-col overflow-hidden rounded-card border-2 bg-surface text-left transition duration-200',
+    selected ? 'border-accent bg-accent-soft shadow-card' : 'border-line hover:border-ink/30',
+    disabled && 'opacity-45',
   );
 
   if (repeat) {
     return (
       <div className={shell}>
-        <button type="button" disabled={disabled && qty === 0} onClick={() => onQty(1, imageRef.current)} aria-label={`${label} +1`} className="block text-left active:scale-[0.98]">
+        <button type="button" disabled={disabled && qty === 0} onClick={() => onQty(1, imageRef.current)} aria-label={`${label} +1`} className="block flex-1 text-left active:scale-[0.99]">
           {body}
         </button>
         {selected && (
-          <div className="anim-rise absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-surface/95 p-1.5 backdrop-blur">
-            <button type="button" onClick={() => onQty(-1, null)} aria-label={`${label} −1`} className="grid size-9 place-items-center rounded-full bg-ink/[0.07] hover:bg-ink/[0.12]">
+          <div className="anim-rise flex items-center justify-center gap-2 border-t border-accent/25 bg-surface p-1.5">
+            <button type="button" onClick={() => onQty(-1, null)} aria-label={`${label} −1`} className="grid size-11 place-items-center rounded-full bg-ink/[0.07] hover:bg-ink/[0.12]">
               <Minus className="size-4" aria-hidden />
             </button>
-            <span className="min-w-8 text-center text-[15px] font-extrabold tabular-nums">{qty}</span>
-            <button type="button" disabled={qty >= max} onClick={() => onQty(1, imageRef.current)} aria-label={`${label} +1`} className="grid size-9 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-40">
+            <span className="min-w-8 text-center text-[16px] font-extrabold tabular-nums">{qty}</span>
+            <button type="button" disabled={qty >= max} onClick={() => onQty(1, imageRef.current)} aria-label={`${label} +1`} className="grid size-11 place-items-center rounded-full bg-accent text-accent-fg disabled:opacity-40">
               <Plus className="size-4" aria-hidden />
             </button>
           </div>
@@ -744,7 +687,7 @@ function OptionTile({
       aria-checked={selected}
       disabled={disabled}
       onClick={() => onToggle(imageRef.current)}
-      className={cn(shell, 'active:scale-[0.97]')}
+      className={cn(shell, 'active:scale-[0.98]')}
     >
       {body}
     </button>
@@ -849,7 +792,7 @@ function UpsellStage({ groups, origin }: { groups: ReturnType<typeof upsellCandi
                 key={category.id}
                 type="button"
                 onClick={() => document.getElementById(`upsell-${category.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-bold transition hover:border-accent hover:text-accent"
+                className="shrink-0 min-h-11 rounded-full border border-line bg-surface px-4 text-sm font-bold transition hover:border-accent hover:text-accent-ink"
               >
                 {loc(category.name, locale)}
               </button>
@@ -895,16 +838,16 @@ function UpsellStage({ groups, origin }: { groups: ReturnType<typeof upsellCandi
                           <div className="anim-rise flex items-center justify-center gap-1 border-t border-ok/30 bg-surface/90 p-1.5">
                             {simple ? (
                               <>
-                                <button type="button" onClick={() => setQuantity(simple.id, simple.config.quantity - 1)} aria-label={`${loc(p.name, locale)} −1`} className="grid size-9 place-items-center rounded-full bg-ink/[0.07] hover:bg-ink/[0.12]">
+                                <button type="button" onClick={() => setQuantity(simple.id, simple.config.quantity - 1)} aria-label={`${loc(p.name, locale)} −1`} className="grid size-11 place-items-center rounded-full bg-ink/[0.07] hover:bg-ink/[0.12]">
                                   <Minus className="size-4" aria-hidden />
                                 </button>
                                 <span className="min-w-8 text-center text-[15px] font-extrabold tabular-nums">{qty}</span>
-                                <button type="button" onClick={add} aria-label={`${loc(p.name, locale)} +1`} className="grid size-9 place-items-center rounded-full bg-accent text-accent-fg">
+                                <button type="button" onClick={add} aria-label={`${loc(p.name, locale)} +1`} className="grid size-11 place-items-center rounded-full bg-accent text-accent-fg">
                                   <Plus className="size-4" aria-hidden />
                                 </button>
                               </>
                             ) : (
-                              <button type="button" onClick={add} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-accent hover:bg-accent-soft">
+                              <button type="button" onClick={add} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-accent-ink hover:bg-accent-soft">
                                 <Plus className="size-4" aria-hidden />
                                 {dict.upsell.again}
                               </button>
@@ -926,7 +869,7 @@ function UpsellStage({ groups, origin }: { groups: ReturnType<typeof upsellCandi
           {dict.upsell.viewCart} · {formatPrice(subtotalCents, locale)}
           <span className="rounded-full bg-accent-fg/20 px-2 py-0.5 text-sm tabular-nums">{count}</span>
         </button>
-        <button type="button" onClick={closeProduct} className="w-full py-1.5 text-center text-sm font-semibold text-muted underline-offset-4 hover:underline">
+        <button type="button" onClick={closeProduct} className="min-h-11 w-full text-center text-sm font-semibold text-muted underline-offset-4 hover:underline">
           {dict.upsell.no}
         </button>
       </footer>

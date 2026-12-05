@@ -115,6 +115,25 @@ async function main() {
 
   const { products } = await applySnackTemplate(admin, tenant.id);
 
+  // Fiche légale FICTIVE du snack de démo (jamais de vraies informations) : SIRET manifestement fictif mais de forme valide (clé de Luhn)
+  const { error: legalError } = await admin.from('tenant_legal').upsert(
+    {
+      tenant_id: tenant.id,
+      company_name: 'Snack Démo SARL',
+      legal_form: 'SARL (exemple)',
+      siret: '12345678900007',
+      head_office_address: '12 rue de l’Exemple, 00000 Ville',
+      phone: '01 23 45 67 89',
+      contact_email: 'contact@snack-demo.test',
+      publication_director: 'Prénom Nom (exemple)',
+      mediator_name: 'Médiateur de démonstration',
+      mediator_website: 'https://mediateur.example.com',
+      privacy_email: 'donnees@snack-demo.test',
+    },
+    { onConflict: 'tenant_id' },
+  );
+  if (legalError) throw new Error(`tenant_legal: ${legalError.message}`);
+
   console.log(`\nSnack de démo prêt : ${products} produits.`);
   console.log('Site        : http://localhost:3210/fr/demo');
   console.log('Connexion   : http://localhost:3210/login');

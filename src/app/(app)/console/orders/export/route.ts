@@ -1,8 +1,7 @@
 import { connection } from 'next/server';
-import { getCurrentUser } from '@/lib/auth';
+import { getOperatorForRoute } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { parseAllFilters, searchAllOrders } from '@/lib/data/platform';
-import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 /** Neutralise les cellules qui pourraient être lues comme des formules par un tableur (=, +, -, @). */
 const cell = (v: unknown) => {
@@ -13,10 +12,9 @@ const cell = (v: unknown) => {
 
 export async function GET(request: Request) {
   await connection();
-  const user = await getCurrentUser();
-  if (!user) return new Response('Non autorisé', { status: 401 });
-  const { data: op } = await createSupabaseAdminClient().from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle();
-  if (!op) return new Response('Non autorisé', { status: 403 });
+  // opérateur uniquement, double authentification comprise (voir src/lib/auth.ts)
+  const user = await getOperatorForRoute();
+  if (!user) return new Response('Non autorisé', { status: 403 });
 
   const sp = Object.fromEntries(new URL(request.url).searchParams);
   const { rows } = await searchAllOrders(parseAllFilters(sp), { limit: 5000, offset: 0 });

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Banknote, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ReceiptText, ScrollText, Store, Users, X, Settings2 } from 'lucide-react';
+import { Banknote, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ReceiptText, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
 
@@ -18,12 +18,15 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
     { href: '/console/snacks', label: 'Snacks', icon: Store },
     { href: '/console/orders', label: 'Commandes', icon: ReceiptText },
     { href: '/console/payments', label: 'Paiements', icon: Banknote },
+    { href: '/console/domains', label: 'Domaines', icon: Globe },
     { href: '/console/billing', label: 'Facturation', icon: Wallet },
     { href: '/console/support', label: 'Support', icon: LifeBuoy, badge: counts.support > 0 ? { n: counts.support, tone: 'danger' as const } : null },
     { href: '/console/demandes', label: 'Demandes de démo', icon: Inbox, badge: counts.leads > 0 ? { n: counts.leads, tone: 'warn' as const } : null },
     { href: '/console/announcements', label: 'Annonces', icon: Megaphone },
     { href: '/console/users', label: 'Utilisateurs', icon: Users },
+    { href: '/console/security', label: 'Sécurité des comptes', icon: ShieldCheck },
     { href: '/console/journal', label: 'Journal d’activité', icon: ScrollText },
+    { href: '/console/emails', label: 'E-mails envoyés', icon: Mail },
     { href: '/console/system', label: 'Système', icon: Settings2 },
   ];
   const active = (i: { href: string; exact?: boolean }) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`));

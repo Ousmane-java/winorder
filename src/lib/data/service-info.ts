@@ -1,8 +1,8 @@
 import 'server-only';
 import type { Localized } from '@/i18n/config';
-import { activeClosure, estimateReady, openStatus, type DayKey } from '@/lib/service';
+import { activeClosure, estimateKitchen, openStatus, type DayKey } from '@/lib/service';
+import { getKitchenLoad } from './kitchen-load';
 import { getPlatformSettings } from './platform';
-import { getQueueCount } from './site';
 import type { PublicTenant } from './tenant';
 
 export type ServiceInfo = {
@@ -18,22 +18,29 @@ export type ServiceInfo = {
   /** heure de retrait annoncée (ISO) et délai en minutes */
   readyAt: string;
   minutes: number;
+  /** fourchette annoncée quand la cuisine est chargée (ISO) */
+  readyFrom: string;
+  readyTo: string;
+  showRange: boolean;
+  /** commandes en préparation devant la cuisine */
+  queue: number;
 };
 
 /** État du snack à l'instant T : ouvert / fermé / en pause + délai de retrait estimé. Toujours frais. */
 export async function getServiceInfo(
   tenant: Pick<PublicTenant, 'id' | 'timezone' | 'openingHours' | 'closures' | 'settings'>,
 ): Promise<ServiceInfo> {
-  const [queueCount, platform] = await Promise.all([getQueueCount(tenant.id), getPlatformSettings()]); // attend le requête → l'heure ci-dessous est celle de la requête
+  const [load, platform] = await Promise.all([getKitchenLoad(tenant.id, tenant.settings.scheduleReleaseMinutes), getPlatformSettings()]); // attend la requête → l'heure ci-dessous est celle de la requête
   const now = new Date();
   const closure = activeClosure(tenant.closures, tenant.timezone, now);
   const status = openStatus(tenant.openingHours, tenant.timezone, now);
-  const { readyAt, minutes } = estimateReady({
+  const { readyAt, minutes, from, to, showRange } = estimateKitchen({
     now,
     prepMinutes: tenant.settings.prepMinutes,
     extraMinutesPerOrder: tenant.settings.extraMinutesPerOrder,
     rushExtraMinutes: tenant.settings.rushExtraMinutes,
-    queueCount,
+    queueCount: load.queueCount,
+    observedMinutes: load.observedMinutes,
   });
 
   const state: ServiceInfo['state'] = platform.orderingPaused || !tenant.settings.orderingEnabled ? 'paused' : status.isOpen && !closure ? 'open' : 'closed';
@@ -46,5 +53,9 @@ export async function getServiceInfo(
     next: !closure && !status.isOpen ? status.next : null,
     readyAt: readyAt.toISOString(),
     minutes,
+    readyFrom: from.toISOString(),
+    readyTo: to.toISOString(),
+    showRange,
+    queue: load.queueCount,
   };
 }

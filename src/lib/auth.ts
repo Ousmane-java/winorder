@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server';
 import type { TenantRow } from '@/lib/data/tenant';
+import { isMfaRequired, mfaGate, mfaMode, parseTenantPolicy, type MfaGate } from '@/lib/security/mfa-policy';
 
 /**
  * Couche d'accès (DAL) : TOUT contrôle de droits passe par ici, côté serveur,
@@ -20,6 +21,57 @@ export const getCurrentUser = cache(async () => {
   return data.user;
 });
 
+export type MfaFactor = { id: string; name: string; createdAt: string };
+export type Assurance = {
+  /** niveau d'authentification de la session : aal1 = mot de passe seul, aal2 = mot de passe + code de l'application */
+  level: 'aal1' | 'aal2' | null;
+  hasVerifiedFactor: boolean;
+  factors: MfaFactor[];
+};
+
+/** Niveau (aal1 / aal2) inscrit dans le jeton de session. Le jeton vient d'être vérifié par `getUser()` : on n'en lit que ce champ. */
+function levelFromToken(token: string | undefined): 'aal1' | 'aal2' | null {
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as { aal?: string };
+    return payload.aal === 'aal2' ? 'aal2' : 'aal1';
+  } catch {
+    return null;
+  }
+}
+
+/** Double authentification de la session courante : facteurs validés (liste fraîche de Supabase) et niveau atteint. */
+export const getAssurance = cache(async (): Promise<Assurance> => {
+  const user = await getCurrentUser();
+  if (!user) return { level: null, hasVerifiedFactor: false, factors: [] };
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getSession();
+  const factors = (user.factors ?? [])
+    .filter((f) => f.factor_type === 'totp' && f.status === 'verified')
+    .map((f) => ({ id: f.id, name: f.friendly_name ?? 'Application', createdAt: f.created_at }));
+  return { level: levelFromToken(data.session?.access_token), hasVerifiedFactor: factors.length > 0, factors };
+});
+
+/** Que doit faire cette session pour ce rôle sur ce snack ? (voir src/lib/security/mfa-policy.ts) */
+export async function mfaGateFor(role: Role, tenantPolicy?: string | null): Promise<MfaGate> {
+  const a = await getAssurance();
+  return mfaGate({ required: isMfaRequired(role, parseTenantPolicy(tenantPolicy), mfaMode()), hasVerifiedFactor: a.hasVerifiedFactor, level: a.level });
+}
+
+function redirectForGate(gate: MfaGate): never | void {
+  if (gate === 'verify') redirect('/auth/mfa');
+  if (gate === 'enroll') redirect('/account?mfa=required');
+}
+
+/** La double authentification est-elle obligatoire pour ce compte, quelque part (opérateur, ou snack qui l'exige) ? */
+export async function isMfaRequiredForUser(userId: string): Promise<boolean> {
+  const mode = mfaMode();
+  if (mode !== 'enforce') return false;
+  if (await isPlatformAdmin(userId)) return true;
+  const { data } = await createSupabaseAdminClient().from('tenant_members').select('role, tenants!inner(mfa_policy)').eq('user_id', userId);
+  return (data ?? []).some((m) => isMfaRequired(m.role as Role, parseTenantPolicy((m.tenants as unknown as { mfa_policy: string }).mfa_policy), mode));
+}
+
 export async function requireUser() {
   // Toute page privée est calculée à chaque requête (heure, session) : on le déclare avant de lire quoi que ce soit.
   await connection();
@@ -27,13 +79,16 @@ export async function requireUser() {
   if (!user) redirect('/login');
   // mot de passe temporaire donné par l'opérateur : on doit le remplacer avant de continuer
   if (user.user_metadata?.must_change_password === true) redirect('/account?force=1');
+  // quiconque a activé la double authentification doit la valider pour entrer, quelle que soit la politique
+  const assurance = await getAssurance();
+  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect('/auth/mfa');
   return user;
 }
 
 export type Access = { userId: string; email: string; tenant: TenantRow; role: Role };
 
-/** Rôle de l'utilisateur sur un snack, ou null s'il n'y a aucun droit. */
-export async function getAccess(slug: string): Promise<Access | null> {
+/** Rôle de l'utilisateur sur un snack, ou null s'il n'y a aucun droit. NE contrôle PAS la double authentification. */
+async function loadAccess(slug: string): Promise<Access | null> {
   const user = await getCurrentUser();
   if (!user) return null;
   const admin = createSupabaseAdminClient();
@@ -53,11 +108,23 @@ export async function getAccess(slug: string): Promise<Access | null> {
   return { userId: user.id, email: user.email ?? '', tenant, role: member.role as Role };
 }
 
+/**
+ * Droits sur un snack, double authentification comprise : null si le compte n'a aucun droit OU si la double authentification
+ * exigée n'est pas satisfaite (session sans code, ou compte pas encore activé alors que c'est obligatoire).
+ * C'est le point d'entrée des routes (exports…) et des Server Actions : elles ne peuvent pas contourner la double authentification.
+ */
+export async function getAccess(slug: string): Promise<Access | null> {
+  const access = await loadAccess(slug);
+  if (!access) return null;
+  return (await mfaGateFor(access.role, access.tenant.mfa_policy)) === 'ok' ? access : null;
+}
+
 /** Exige un rôle minimum : redirige vers la connexion, ou 404 si le snack est inaccessible. */
 export async function requireAccess(slug: string, min: Role = 'staff'): Promise<Access> {
   const user = await requireUser();
-  const access = await getAccess(slug);
+  const access = await loadAccess(slug);
   if (!access) notFound();
+  redirectForGate(await mfaGateFor(access.role, access.tenant.mfa_policy));
   if (RANK[access.role] < RANK[min]) {
     redirect(access.role === 'staff' ? `/service/${slug}` : `/admin/${slug}`);
   }
@@ -125,6 +192,7 @@ async function isPlatformAdmin(userId: string): Promise<boolean> {
 export async function requireOperator() {
   const user = await requireUser();
   if (!(await isPlatformAdmin(user.id))) notFound();
+  redirectForGate(await mfaGateFor('operator'));
   return user;
 }
 
@@ -132,5 +200,13 @@ export async function requireOperator() {
 export async function assertOperator() {
   const user = await getCurrentUser();
   if (!user || !(await isPlatformAdmin(user.id))) throw new Error('forbidden');
+  if ((await mfaGateFor('operator')) !== 'ok') throw new Error('forbidden');
   return user;
+}
+
+/** Pour les routes (exports, etc.) : l'opérateur connecté, double authentification comprise, ou null. */
+export async function getOperatorForRoute() {
+  const user = await getCurrentUser();
+  if (!user || !(await isPlatformAdmin(user.id))) return null;
+  return (await mfaGateFor('operator')) === 'ok' ? user : null;
 }

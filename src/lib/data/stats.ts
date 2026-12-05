@@ -4,11 +4,8 @@ import { asLocalized } from './catalog';
 import { businessDate } from '@/lib/service';
 import type { Localized } from '@/i18n/config';
 
-export function addDays(ymd: string, n: number): string {
-  const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
+export { addDays, deltaPercent } from '@/lib/stats-report';
+import { addDays } from '@/lib/stats-report';
 
 export type Stats = {
   from: string;
@@ -86,10 +83,4 @@ export async function loadStats(tenantId: string, timeZone: string, days: number
     byPayment,
     top: (top.data ?? []).map((r) => ({ name: asLocalized(r.name), quantity: Number(r.quantity), revenue: Number(r.revenue) })),
   };
-}
-
-/** Variation en % entre deux valeurs (null si pas de base de comparaison). */
-export function deltaPercent(current: number, previous: number): number | null {
-  if (previous <= 0) return null;
-  return Math.round(((current - previous) / previous) * 100);
 }

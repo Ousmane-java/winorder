@@ -28,9 +28,12 @@ export default function SnacksPage(props: PageProps<'/console/snacks'>) {
 const FILTERS = [
   ['all', 'Tous'],
   ['live', 'En ligne'],
-  ['pending_review', 'À valider'],
+  ['pending_review', 'Prêts à vérifier'],
+  ['configuring', 'En configuration'],
   ['draft', 'Brouillons'],
+  ['paused', 'En pause'],
   ['suspended', 'Suspendus'],
+  ['archived', 'Archivés'],
 ] as const;
 
 async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'searchParams'>) {
@@ -50,7 +53,7 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
         actions={
           <>
             <LiveRefresh seconds={20} />
-            <Link href="/admin/new" className={buttonClasses('primary', 'md')}>
+            <Link href="/console/snacks/new" className={buttonClasses('primary', 'md')}>
               <Plus className="size-4" aria-hidden />
               Nouveau snack
             </Link>

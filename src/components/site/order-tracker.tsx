@@ -1,25 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ChefHat, Clock, Hourglass, Phone, ShoppingBag, XCircle, BellRing, PartyPopper } from 'lucide-react';
+import { Bell, CalendarClock, ChefHat, Clock, Hourglass, Phone, RotateCcw, ShoppingBag, Utensils, XCircle, BellRing, PartyPopper } from 'lucide-react';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import type { PublicOrder } from '@/lib/data/orders';
 import { formatClock } from '@/lib/service';
 import { cn, formatPrice } from '@/lib/utils';
 import { checkPayment } from '@/app/actions/payments';
+import { cancelMyOrder } from '@/app/actions/orders';
+import { historyStore, type HistoryEntry } from '@/lib/order-history';
 import { buttonClasses } from '@/components/ui/button';
 import { ItemImage } from './item-image';
 import { PayPanel } from './pay-panel';
+import { useReorder } from './recent-orders';
 import { useSite } from './site-context';
+import { useReadyAlert } from './use-ready-alert';
 
 const ACTIVE = ['awaiting_payment', 'preparing', 'ready'];
 
 export function OrderTracker({ initial, token }: { initial: PublicOrder; token: string }) {
-  const { dict, href } = useSite();
+  const { dict, href, locale } = useSite();
   const [order, setOrder] = useState(initial);
-  const previous = useRef(initial.status);
   const [offline, setOffline] = useState(false);
 
   const refetch = useCallback(async () => {
@@ -48,13 +51,13 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
     void checkPayment(token).then(() => refetch());
   }, [token, refetch]);
 
-  // alerte quand la commande devient prête
-  useEffect(() => {
-    if (previous.current !== 'ready' && order.status === 'ready') {
-      navigator.vibrate?.([220, 120, 220]);
-    }
-    previous.current = order.status;
-  }, [order.status]);
+  // alerte quand la commande devient prête : son, vibration, titre clignotant, notification si autorisée
+  const ready = useReadyAlert({
+    status: order.status,
+    active: ACTIVE.includes(order.status),
+    title: dict.order.alertNotifTitle,
+    body: fmt(dict.order.alertNotifBody, { name: order.customerName }),
+  });
 
   const s = order.status;
   const needsPay = order.paymentMethod === 'online' && s === 'awaiting_payment' && order.paymentStatus === 'unpaid';
@@ -69,7 +72,9 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
   const Icon = info.icon;
 
   const stepIndex = s === 'awaiting_payment' ? 0 : s === 'preparing' ? 1 : s === 'ready' || s === 'completed' ? 2 : -1;
-  const showEta = s === 'preparing' && order.estimatedReadyAt;
+  // une commande pour plus tard affiche son heure demandée, pas un compte à rebours
+  const showEta = s === 'preparing' && order.estimatedReadyAt && !order.scheduledFor;
+  const hint = s === 'cancelled' && order.cancelledBy === 'customer' ? dict.order.cancelledByYou : info.hint;
 
   const toneClasses = {
     warn: 'bg-warn-soft text-warn',
@@ -85,6 +90,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
         <p className="mb-5 text-[15px] text-muted">{dict.pay.waitingHint}</p>
         <PayPanel token={token} amountCents={order.totalCents} payBy={order.payBy} canSwitchToCounter={order.canPayAtCounter} onSettled={refetch} />
         <OrderLines order={order} />
+        <CancelBox order={order} token={token} onDone={refetch} />
       </div>
     );
   }
@@ -106,20 +112,60 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
         <p className="heading mt-1 text-[clamp(4rem,18vw,6.5rem)] leading-none tabular-nums">{order.number}</p>
         <p className="mt-2 text-lg font-semibold">{fmt(dict.order.thanks, { name: order.customerName })}</p>
 
+        {(order.tableLabel || (order.scheduledFor && (s === 'preparing' || s === 'awaiting_payment'))) && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {order.tableLabel && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/[0.07] px-3.5 py-1.5 text-sm font-bold">
+                <Utensils className="size-4" aria-hidden />
+                {fmt(dict.order.table, { n: order.tableLabel })}
+              </span>
+            )}
+            {order.scheduledFor && (s === 'preparing' || s === 'awaiting_payment') && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-bold text-accent">
+                <CalendarClock className="size-4" aria-hidden />
+                {fmt(dict.order.scheduledAt, { time: formatClock(new Date(order.scheduledFor), order.tenant.timezone, locale) })}
+              </span>
+            )}
+          </div>
+        )}
+
         {stepIndex >= 0 && <Journey status={s} item={order.items[0]} stepIndex={stepIndex} />}
 
         <div className={cn('mx-auto mt-5 flex w-fit items-center gap-3 rounded-full px-5 py-3 transition-colors duration-700', toneClasses[info.tone as keyof typeof toneClasses], s === 'ready' && 'anim-pulse')}>
           <Icon className="size-6" aria-hidden />
           <span className="text-lg font-extrabold">{info.title}</span>
         </div>
-        <p className="mx-auto mt-3 max-w-sm text-[15px] leading-snug text-muted">{info.hint}</p>
+        <p className="mx-auto mt-3 max-w-sm text-[15px] leading-snug text-muted">{order.scheduledFor && s === 'preparing' ? dict.order.scheduledHint : hint}</p>
 
         {showEta && <EtaRing from={order.paidAt ?? order.createdAt} to={order.estimatedReadyAt!} timezone={order.tenant.timezone} />}
       </div>
 
       <OrderLines order={order} />
 
-      {ACTIVE.includes(s) && <p className="mt-4 text-center text-sm text-muted">{dict.order.keepPage}</p>}
+      {ACTIVE.includes(s) && (
+        <div className="mt-4 space-y-2 text-center">
+          <p className="text-sm text-muted">{s === 'ready' ? dict.order.keepPage : dict.order.alertSound}</p>
+          {s !== 'ready' && ready.permission === 'default' && (
+            <button
+              type="button"
+              onClick={() => void ready.requestPermission()}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-bold transition hover:border-accent hover:text-accent"
+            >
+              <Bell className="size-4" aria-hidden />
+              {dict.order.alertEnable}
+            </button>
+          )}
+          {s !== 'ready' && ready.permission === 'granted' && (
+            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-ok">
+              <Bell className="size-4" aria-hidden />
+              {dict.order.alertOn}
+            </p>
+          )}
+          {s !== 'ready' && ready.permission === 'denied' && <p className="text-sm text-muted">{dict.order.alertDenied}</p>}
+        </div>
+      )}
+
+      <CancelBox order={order} token={token} onDone={refetch} />
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         {order.tenant.phone && (
@@ -128,11 +174,98 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
             {dict.order.callUs}
           </a>
         )}
+        <ReorderButton token={token} slug={order.tenant.slug} />
         <Link href={href('#menu')} className={buttonClasses('primary', 'lg', true)}>
           <ShoppingBag className="size-4" aria-hidden />
           {dict.order.newOrder}
         </Link>
       </div>
+    </div>
+  );
+}
+
+/** « Recommander » : remet les choix de CETTE commande dans le panier (si elle a été passée depuis cet appareil). */
+function ReorderButton({ token, slug }: { token: string; slug: string }) {
+  const { dict } = useSite();
+  const history = useSyncExternalStore(
+    historyStore.subscribe,
+    () => historyStore.get(slug),
+    () => [] as HistoryEntry[],
+  );
+  const { run, message, disabled } = useReorder();
+  const entry = history.find((e) => e.token === token);
+  if (!entry) return null;
+  return (
+    <div className="flex flex-col gap-2 sm:contents">
+      <button type="button" disabled={disabled} onClick={() => run(entry)} className={cn(buttonClasses('secondary', 'lg', true), 'disabled:opacity-45')}>
+        <RotateCcw className="size-4" aria-hidden />
+        {dict.order.reorder}
+      </button>
+      {message && (
+        <p role="status" className={cn('rounded-[10px] px-3.5 py-2.5 text-sm font-semibold sm:col-span-full', message.tone === 'ok' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Annulation par le client : seulement tant que c'est encore possible (le serveur revérifie), avec remboursement automatique si payée en ligne. */
+function CancelBox({ order, token, onDone }: { order: PublicOrder; token: string; onDone: () => Promise<void> | void }) {
+  const { dict } = useSite();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; tone: 'ok' | 'danger' } | null>(null);
+  const paid = order.paymentStatus === 'paid';
+
+  if (!order.canCancel && !result) return null;
+
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      const res = await cancelMyOrder(token);
+      if (res.ok) {
+        setResult({ text: res.refunded ? dict.order.cancelDoneRefund : dict.order.cancelDone, tone: 'ok' });
+      } else {
+        setResult({
+          text: res.error === 'too_late' ? dict.order.cancelTooLate : res.error === 'refund_failed' ? dict.order.cancelRefundFailed : dict.order.cancelError,
+          tone: 'danger',
+        });
+      }
+    } catch {
+      setResult({ text: dict.order.cancelError, tone: 'danger' });
+    }
+    setBusy(false);
+    setAsking(false);
+    await onDone();
+  };
+
+  return (
+    <div className="mt-4 text-center" aria-live="polite">
+      {result && (
+        <p role="status" className={cn('rounded-[10px] px-3.5 py-2.5 text-sm font-semibold', result.tone === 'ok' ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger')}>
+          {result.text}
+        </p>
+      )}
+      {order.canCancel && !result && (
+        asking ? (
+          <div className="mx-auto max-w-sm rounded-card border border-line bg-surface p-4">
+            <p className="font-bold">{paid ? dict.order.cancelAskPaid : dict.order.cancelAsk}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" disabled={busy} onClick={() => void confirm()} className="h-11 flex-1 rounded-full bg-danger px-4 text-sm font-bold text-white disabled:opacity-50">
+                {dict.order.cancelYes}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setAsking(false)} className="h-11 flex-1 rounded-full border border-line px-4 text-sm font-bold hover:border-ink/30">
+                {dict.order.cancelNo}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setAsking(true)} className="rounded-full px-4 py-2 text-sm font-bold text-muted underline-offset-4 transition hover:text-danger hover:underline">
+            {dict.order.cancelCta}
+          </button>
+        )
+      )}
     </div>
   );
 }

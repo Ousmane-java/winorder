@@ -25,6 +25,12 @@ export function asLocalized(value: unknown, fallback = ''): Localized {
   return { fr: fallback };
 }
 
+/** Origine saisie par le gérant ({ fr, en }) : null si vide. */
+export function asOrigin(value: unknown): Localized | null {
+  const l = asLocalized(value);
+  return l.fr.trim() || l.en ? l : null;
+}
+
 function asIngredients(value: unknown): Ingredient[] {
   if (!Array.isArray(value)) return [];
   const out: Ingredient[] = [];
@@ -93,6 +99,7 @@ export function buildCatalog(rows: CatalogRows): Catalog {
           isAvailable: o.is_available,
           imageUrl: o.image_url,
           visual: resolveVisual({ name: asLocalized(o.name), of: 'option', parent: asLocalized(g.name), explicit: o.visual }),
+          origin: asOrigin(o.origin),
         })),
     };
   }
@@ -147,6 +154,7 @@ export function buildCatalog(rows: CatalogRows): Catalog {
           parent: asLocalized(rows.categories.find((c) => c.id === p.category_id)?.name),
           explicit: p.visual,
         }),
+        origin: asOrigin(p.origin),
         allergens: p.allergens,
         isAvailable: p.is_available,
         isFeatured: p.is_featured,

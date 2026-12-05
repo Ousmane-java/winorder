@@ -11,11 +11,12 @@ import { centsToInput, cn, parseEuroToCents } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input, Switch } from '@/components/ui/field';
 import { resolveVisual } from '@/lib/visuals';
+import { isMeatGroupName } from '@/lib/legal/meat';
 import { ThumbUpload } from './image-upload';
 import { Card } from './ui';
 import { useToast } from './toast';
 
-type DraftOption = { id?: string; fr: string; en: string; price: string; isDefault: boolean; isAvailable: boolean; imageUrl: string | null };
+type DraftOption = { id?: string; fr: string; en: string; price: string; isDefault: boolean; isAvailable: boolean; imageUrl: string | null; originFr: string; originEn: string };
 
 export function GroupsEditor({ slug, groups }: { slug: string; groups: AdminGroup[] }) {
   const [creating, setCreating] = useState(false);
@@ -52,7 +53,7 @@ function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string;
   const [free, setFree] = useState(group?.freeCount ?? 0);
   const [repeat, setRepeat] = useState(group?.allowRepeat ?? false);
   const [options, setOptions] = useState<DraftOption[]>(
-    group?.options.map((o) => ({ id: o.id, fr: o.name.fr, en: o.name.en ?? '', price: centsToInput(o.priceCents), isDefault: o.isDefault, isAvailable: o.isAvailable, imageUrl: o.imageUrl })) ?? [],
+    group?.options.map((o) => ({ id: o.id, fr: o.name.fr, en: o.name.en ?? '', price: centsToInput(o.priceCents), isDefault: o.isDefault, isAvailable: o.isAvailable, imageUrl: o.imageUrl, originFr: o.origin.fr, originEn: o.origin.en ?? '' })) ?? [],
   );
 
   const setOpt = (i: number, change: Partial<DraftOption>) => setOptions((l) => l.map((o, j) => (j === i ? { ...o, ...change } : o)));
@@ -65,7 +66,7 @@ function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string;
       const cents = parseEuroToCents(o.price || '0');
       if (!o.fr.trim()) return toast('Chaque option doit avoir un nom.', 'error');
       if (cents === null) return toast(`Prix invalide pour « ${o.fr} ».`, 'error');
-      parsed.push({ id: o.id, name: { fr: o.fr.trim(), en: o.en.trim() || undefined }, priceCents: cents, isDefault: o.isDefault, isAvailable: o.isAvailable, imageUrl: o.imageUrl });
+      parsed.push({ id: o.id, name: { fr: o.fr.trim(), en: o.en.trim() || undefined }, priceCents: cents, isDefault: o.isDefault, isAvailable: o.isAvailable, imageUrl: o.imageUrl, origin: { fr: o.originFr.trim(), en: o.originEn.trim() || undefined } });
     }
     start(async () => {
       const res = await saveGroup(slug, {
@@ -181,10 +182,16 @@ function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string;
                   <button type="button" aria-label="Supprimer l’option" onClick={() => setOptions((l) => l.filter((_, j) => j !== i))} className="grid size-10 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
                     <Trash2 className="size-4" aria-hidden />
                   </button>
+                  {isMeatGroupName(fr) && (
+                    <div className="grid gap-3 sm:grid-cols-2 xl:col-span-full xl:pl-[3.75rem]">
+                      <Input aria-label={`Origine de ${o.fr || 'cette viande'} (français)`} placeholder="Origine (obligatoire) : ex. Bœuf : France" value={o.originFr} onChange={(e) => setOpt(i, { originFr: e.target.value })} maxLength={100} />
+                      <Input aria-label={`Origine de ${o.fr || 'cette viande'} (anglais)`} placeholder="Origin (English, optional): e.g. Beef: France" value={o.originEn} onChange={(e) => setOpt(i, { originEn: e.target.value })} maxLength={100} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setOptions((l) => [...l, { fr: '', en: '', price: '0,00', isDefault: false, isAvailable: true, imageUrl: null }])} className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold text-accent hover:bg-accent-soft">
+            <button type="button" onClick={() => setOptions((l) => [...l, { fr: '', en: '', price: '0,00', isDefault: false, isAvailable: true, imageUrl: null, originFr: '', originEn: '' }])} className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-bold text-accent hover:bg-accent-soft">
               <Plus className="size-4" aria-hidden />
               Ajouter une option
             </button>

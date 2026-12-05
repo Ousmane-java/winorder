@@ -1,3 +1,4 @@
+import { stateLabel } from '@/lib/onboarding/states';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -51,7 +52,7 @@ async function Picker() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{s.name}</span>
                   <span className="mt-0.5 flex items-center gap-2">
-                    <Badge tone={s.status === 'live' ? 'ok' : 'warn'}>{s.status === 'live' ? 'En ligne' : s.status === 'draft' ? 'Brouillon' : s.status}</Badge>
+                    <Badge tone={s.status === 'live' ? 'ok' : 'warn'}>{stateLabel(s.status)}</Badge>
                     <span className="text-xs text-muted">{s.role === 'manager' ? 'Gérant' : 'Équipe'}</span>
                   </span>
                 </span>

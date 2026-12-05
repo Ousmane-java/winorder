@@ -132,6 +132,42 @@ export function estimateReady(input: EstimateInput): { readyAt: Date; minutes: n
   return { readyAt, minutes: Math.round((readyAt.getTime() - input.now.getTime()) / 60_000) };
 }
 
+export type KitchenEstimateInput = EstimateInput & {
+  /** temps de préparation moyen réellement observé ces dernières heures (minutes), s'il y a assez de commandes */
+  observedMinutes: number | null;
+};
+
+export type KitchenEstimate = {
+  readyAt: Date;
+  minutes: number;
+  /** fourchette annoncée (arrondie aux 5 minutes) */
+  from: Date;
+  to: Date;
+  /** vrai quand la cuisine est chargée : on annonce « entre 12h15 et 12h30 » plutôt qu'une heure unique */
+  showRange: boolean;
+};
+
+const roundUp5 = (ms: number) => Math.ceil(ms / (5 * 60_000)) * 5 * 60_000;
+
+/**
+ * Estimation selon la CHARGE de la cuisine : délai de base (mélangé avec le temps réellement observé, sans jamais
+ * être trop optimiste), plus un supplément par commande en préparation, plus le coup de feu réglé par l'équipe.
+ */
+export function estimateKitchen(input: KitchenEstimateInput): KitchenEstimate {
+  const prep = Math.max(0, input.prepMinutes);
+  const observed = input.observedMinutes;
+  const base = observed === null ? prep : Math.round(Math.min(Math.max(0.6 * observed + 0.4 * prep, 0.75 * prep), 2 * prep));
+  const minutes = base + input.extraMinutesPerOrder * input.queueCount + input.rushExtraMinutes;
+  const target = input.now.getTime() + minutes * 60_000;
+  const readyAt = new Date(roundUp5(target));
+  const spread = Math.max(5, Math.round(minutes * 0.2));
+  const from = new Date(Math.max(roundUp5(input.now.getTime() + (minutes - spread) * 60_000), input.now.getTime()));
+  let to = new Date(roundUp5(target + spread * 60_000));
+  if (to.getTime() <= from.getTime()) to = new Date(from.getTime() + 5 * 60_000);
+  const showRange = input.queueCount > 0 || input.rushExtraMinutes > 0;
+  return { readyAt, minutes: Math.round((readyAt.getTime() - input.now.getTime()) / 60_000), from, to, showRange };
+}
+
 export function formatClock(date: Date, timeZone: string, locale: 'fr' | 'en'): string {
   const text = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', {
     timeZone,

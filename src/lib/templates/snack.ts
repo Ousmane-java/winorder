@@ -13,7 +13,7 @@ type L = { fr: string; en: string };
 const l = (fr: string, en: string = fr): L => ({ fr, en });
 const c = (euros: number) => Math.round(euros * 100);
 
-type OptionSeed = { name: L; price?: number; isDefault?: boolean };
+type OptionSeed = { name: L; price?: number; isDefault?: boolean; /** origine de la viande (obligation d'information) */ origin?: L };
 type GroupSeed = {
   key: string;
   name: L;
@@ -47,18 +47,18 @@ const GROUPS: GroupSeed[] = [
     max: 4,
     repeat: true,
     options: [
-      { name: l('Brochette poulet', 'Chicken skewer') },
-      { name: l('Kebab') },
-      { name: l('Viande hachée', 'Minced beef') },
-      { name: l('Tenders') },
-      { name: l('Steak') },
-      { name: l('Nuggets') },
-      { name: l('Cordon bleu') },
-      { name: l('Merguez') },
-      { name: l('Saucisse turc', 'Turkish sausage') },
-      { name: l('Poulet pané', 'Breaded chicken') },
-      { name: l('Kofte') },
-      { name: l('Galettes de pomme de terre', 'Potato patties') },
+      { name: l('Brochette poulet', 'Chicken skewer'), origin: l('Volaille : France', 'Poultry: France') },
+      { name: l('Kebab'), origin: l('Dinde et veau : France', 'Turkey and veal: France') },
+      { name: l('Viande hachée', 'Minced beef'), origin: l('Bœuf : France', 'Beef: France') },
+      { name: l('Tenders'), origin: l('Volaille : France', 'Poultry: France') },
+      { name: l('Steak'), origin: l('Bœuf : France', 'Beef: France') },
+      { name: l('Nuggets'), origin: l('Volaille : France', 'Poultry: France') },
+      { name: l('Cordon bleu'), origin: l('Volaille et porc : France', 'Poultry and pork: France') },
+      { name: l('Merguez'), origin: l('Agneau et bœuf : UE', 'Lamb and beef: EU') },
+      { name: l('Saucisse turc', 'Turkish sausage'), origin: l('Bœuf : France', 'Beef: France') },
+      { name: l('Poulet pané', 'Breaded chicken'), origin: l('Volaille : France', 'Poultry: France') },
+      { name: l('Kofte'), origin: l('Bœuf : France', 'Beef: France') },
+      { name: l('Galettes de pomme de terre', 'Potato patties'), origin: l('Sans viande', 'No meat') },
     ],
   },
   {
@@ -130,6 +130,31 @@ const GROUPS: GroupSeed[] = [
 ];
 
 type LinkSeed = { group: string; menuOnly?: boolean; min?: number; max?: number; free?: number };
+/** Origine de la viande des produits à viande fixe (valeurs de DÉMONSTRATION), par nom français. */
+const PRODUCT_ORIGINS: Record<string, L> = {
+  'Burger Kebab': l('Bœuf et dinde-veau : France', 'Beef and turkey-veal: France'),
+  Hamburger: l('Bœuf : France', 'Beef: France'),
+  'Big Burger': l('Bœuf : France', 'Beef: France'),
+  'Triple Burger': l('Bœuf : France', 'Beef: France'),
+  Chicken: l('Volaille : France', 'Poultry: France'),
+  'Chicken Double': l('Volaille : France', 'Poultry: France'),
+  Country: l('Bœuf : France', 'Beef: France'),
+  'Country Double': l('Bœuf : France', 'Beef: France'),
+  'Cordon Bleu': l('Volaille et porc : France', 'Poultry and pork: France'),
+  Blueburger: l('Bœuf et volaille : France', 'Beef and poultry: France'),
+  Gourmand: l('Bœuf et volaille : France', 'Beef and poultry: France'),
+  Kebab: l('Dinde et veau : France', 'Turkey and veal: France'),
+  'Brochette poulet': l('Volaille : France', 'Poultry: France'),
+  Kofte: l('Bœuf : France', 'Beef: France'),
+  'Saucisse turc': l('Bœuf : France', 'Beef: France'),
+  Merguez: l('Agneau et bœuf : UE', 'Lamb and beef: EU'),
+  'Galette Kebab': l('Dinde et veau : France', 'Turkey and veal: France'),
+  'Galette Tenders': l('Volaille : France', 'Poultry: France'),
+  'Galette Big Burger': l('Bœuf : France', 'Beef: France'),
+  'Galette Mini': l('Dinde et veau : France', 'Turkey and veal: France'),
+  'Salade Tenders': l('Volaille : France', 'Poultry: France'),
+};
+
 type ProductSeed = {
   cat: string;
   name: L;
@@ -346,6 +371,7 @@ export async function applySnackTemplate(db: Db, tenantId: string): Promise<{ pr
       name: o.name,
       price_cents: o.price ?? 0,
       is_default: o.isDefault ?? false,
+      origin: o.origin ?? {},
       sort_order: i,
     })),
   );
@@ -365,6 +391,7 @@ export async function applySnackTemplate(db: Db, tenantId: string): Promise<{ pr
       price_cents: p.price,
       menu_extra_cents: p.menu ?? null,
       allergens: p.allergens ?? [],
+      origin: PRODUCT_ORIGINS[p.name.fr] ?? {},
       is_featured: p.featured ?? false,
       sort_order: order,
     };

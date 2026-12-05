@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, Banknote, Bike, CheckCircle2, Clock, CreditCard
 import { placeOrder, type PlaceOrderResult } from '@/app/actions/orders';
 import { checkPromoCode } from '@/app/actions/promo';
 import { getDeviceId } from '@/lib/device';
+import { rememberOrder, tableStore } from '@/lib/order-history';
 import { computeDiscount, type PromoRule } from '@/lib/promo';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
@@ -17,6 +18,7 @@ import { Button, buttonClasses } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { CartMessage } from './cart-message';
 import { DeliveryPlatforms } from './order-mode';
+import { SchedulePicker, type When } from './schedule-picker';
 import { OptionStack, ProductThumb, lineOptions } from './line-art';
 import { useSite } from './site-context';
 
@@ -36,6 +38,11 @@ export function CheckoutForm() {
   const [wantsDelivery, setWantsDelivery] = useState(false);
   const [pay, setPay] = useState<Pay>(tenant.payOnlineEnabled ? 'online' : 'counter');
   const [note, setNote] = useState('');
+  // commander pour plus tard (créneau choisi) et numéro de table
+  const [when, setWhen] = useState<When>('asap');
+  const [slot, setSlot] = useState<string | null>(null);
+  const [slotKey, setSlotKey] = useState(0);
+  const [table, setTable] = useState('');
   const [submitting, setSubmitting] = useState(false);
   // la commande est partie : le panier est vidé, mais on affiche « envoyée » (jamais « panier vide ») le temps d'arriver sur le suivi
   const [placed, setPlaced] = useState(false);
@@ -76,6 +83,13 @@ export function CheckoutForm() {
       /* ignoré */
     }
   }, []);
+
+  useEffect(() => {
+    // numéro de table venu d'un QR code (?table=12) ou saisi lors d'une commande précédente
+    const saved = tableStore.get(tenant.slug);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- prérempli une seule fois depuis le stockage local
+    if (saved) setTable(saved);
+  }, [tenant.slug]);
 
   if (!hydrated) {
     return <div className="mx-auto max-w-5xl animate-pulse px-4 py-12"><div className="h-64 rounded-card bg-ink/[0.07]" /></div>;
@@ -158,13 +172,20 @@ export function CheckoutForm() {
     rate_limited: dict.checkout.rateLimited,
     min_order: fmt(dict.checkout.minOrder, { price: formatPrice(tenant.minOrderCents, locale) }),
     promo: dict.checkout.promoGone,
+    slot: dict.checkout.slotInvalid,
+    slot_full: dict.checkout.slotFullError,
+    table: dict.checkout.tableRequired,
   };
+
+  const askTable = mode === 'dine_in' && tenant.tableMode !== 'off';
+  const tableMissing = askTable && tenant.tableMode === 'required' && table.trim().length === 0;
+  const slotMissing = tenant.scheduleEnabled && when === 'later' && !slot;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
     setError(null);
-    if (wantsDelivery || name.trim().length === 0 || belowMin || blockedMessage || submitting) return;
+    if (wantsDelivery || name.trim().length === 0 || belowMin || blockedMessage || submitting || tableMissing || slotMissing) return;
     setSubmitting(true);
     setBadLines(new Set());
     clientRef.current ??= crypto.randomUUID();
@@ -181,6 +202,8 @@ export function CheckoutForm() {
         paymentMethod: pay,
         note: note.trim(),
         promoCode: activePromo?.code,
+        scheduledFor: tenant.scheduleEnabled && when === 'later' && slot ? slot : undefined,
+        tableLabel: askTable && table.trim() ? table.trim() : undefined,
         lines: lines.map((l) => l.config),
       });
     } catch {
@@ -192,6 +215,9 @@ export function CheckoutForm() {
       } catch {
         /* ignoré */
       }
+      // historique local pour « Recommander » (prénom, date et choix du panier : rien d'autre)
+      rememberOrder(tenant.slug, { token: result.token, name: name.trim(), at: new Date().toISOString(), lines: lines.map((l) => l.config) });
+      if (askTable && table.trim()) tableStore.update(tenant.slug, () => table.trim());
       // cette commande est terminée : la suivante aura sa propre référence (sinon le serveur renverrait l'ancienne commande)
       clientRef.current = null;
       setPromo(null);
@@ -208,14 +234,28 @@ export function CheckoutForm() {
     if (result.error !== 'generic') clientRef.current = null;
     if (result.error === 'invalid' && result.badLines) setBadLines(new Set(result.badLines));
     if (result.error === 'promo') setPromo(null);
+    // créneau refusé (complet entre-temps, ou plus valable) : on recharge la liste et le client en choisit un autre
+    if (result.error === 'slot' || result.error === 'slot_full') {
+      setSlot(null);
+      setSlotKey((k) => k + 1);
+    }
     setError(errorMessages[result.error] ?? dict.checkout.generic);
   };
 
+  const clock = (iso: string) => formatClock(new Date(iso), tenant.timezone, locale);
+  const asapEstimate =
+    service && state === 'open'
+      ? service.showRange
+        ? fmt(dict.checkout.pickupRange, { from: clock(service.readyFrom), to: clock(service.readyTo) })
+        : fmt(dict.checkout.pickupEstimate, { time: clock(service.readyAt) })
+      : null;
   const estimate =
     service && state === 'open'
-      ? pay === 'counter'
-        ? fmt(dict.checkout.afterPayment, { min: service.minutes })
-        : fmt(dict.checkout.pickupEstimate, { time: formatClock(new Date(service.readyAt), tenant.timezone, locale) })
+      ? tenant.scheduleEnabled && when === 'later' && slot
+        ? fmt(dict.checkout.scheduledEstimate, { time: clock(slot) })
+        : pay === 'counter'
+          ? fmt(dict.checkout.afterPayment, { min: service.minutes })
+          : asapEstimate
       : null;
 
   return (
@@ -274,6 +314,33 @@ export function CheckoutForm() {
             <section className="anim-fade rounded-card border-2 border-accent/40 bg-accent-soft/40 p-5 md:p-6" aria-live="polite">
               <DeliveryPlatforms embedded />
             </section>
+          )}
+
+          {!wantsDelivery && askTable && (
+            <section className="rounded-card border border-line bg-surface p-5 md:p-6">
+              <Field
+                label={dict.checkout.tableTitle}
+                hint={tenant.tableMode === 'required' ? dict.checkout.tableHintRequired : dict.checkout.tableHintOptional}
+                error={touched && tableMissing ? dict.checkout.tableRequired : null}
+                htmlFor="c-table"
+              >
+                <Input
+                  id="c-table"
+                  value={table}
+                  onChange={(e) => setTable(e.target.value.replace(/[^A-Za-z0-9 -]/g, '').slice(0, 10))}
+                  placeholder={dict.checkout.tablePlaceholder}
+                  inputMode="text"
+                  autoComplete="off"
+                  maxLength={10}
+                  aria-invalid={touched && tableMissing}
+                  className={cn('h-12 w-40 text-base', touched && tableMissing && 'border-danger')}
+                />
+              </Field>
+            </section>
+          )}
+
+          {!wantsDelivery && tenant.scheduleEnabled && (
+            <SchedulePicker when={when} onWhen={setWhen} slot={slot} onSlot={setSlot} asapHint={asapEstimate} reloadKey={slotKey} invalid={touched && slotMissing} />
           )}
 
           {!wantsDelivery && (

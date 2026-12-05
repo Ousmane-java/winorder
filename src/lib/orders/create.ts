@@ -6,7 +6,10 @@ import type { LineConfig } from '@/lib/catalog/types';
 import { fetchCatalog } from '@/lib/data/catalog';
 import { toPublicTenant } from '@/lib/data/tenant';
 import { paymentsMode } from '@/lib/payments/config';
-import { activeClosure, businessDate, estimateReady, openStatus, todayIn } from '@/lib/service';
+import { activeClosure, businessDate, estimateKitchen, openStatus, todayIn } from '@/lib/service';
+import { cleanTableLabel, findSlot } from '@/lib/schedule';
+import { getKitchenLoad } from '@/lib/data/kitchen-load';
+import { getSlots } from '@/lib/data/schedule';
 import { getPlatformSettings } from '@/lib/data/platform';
 import { findPromo } from '@/lib/data/promo';
 import { computeDiscount, judgePromo } from '@/lib/promo';
@@ -43,6 +46,10 @@ export const orderSchema = z.object({
   note: z.string().trim().max(300).optional(),
   /** code promo saisi par le client (facultatif) : le serveur le revérifie et recalcule la remise */
   promoCode: z.string().trim().max(40).optional(),
+  /** début du créneau choisi (ISO) pour une commande « pour plus tard » ; absent = dès que possible */
+  scheduledFor: z.string().datetime().optional(),
+  /** numéro de table (sur place) */
+  tableLabel: z.string().trim().max(20).optional(),
   lines: z.array(lineSchema).min(1).max(40),
 });
 
@@ -50,7 +57,7 @@ export type PlaceOrderResult =
   | { ok: true; token: string; online: boolean }
   | {
       ok: false;
-      error: 'invalid' | 'closed' | 'paused' | 'rate_limited' | 'min_order' | 'mode' | 'payment' | 'promo' | 'not_found' | 'generic';
+      error: 'invalid' | 'closed' | 'paused' | 'rate_limited' | 'min_order' | 'mode' | 'payment' | 'promo' | 'not_found' | 'slot' | 'slot_full' | 'table' | 'generic';
       /** Positions des lignes du panier qui ne sont plus valables (produit retiré, option épuisée…). */
       badLines?: number[];
     };
@@ -89,6 +96,23 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
 
     if (order.diningMode === 'takeaway' && !tenant.settings.acceptTakeaway) return { ok: false, error: 'mode' };
     if (order.diningMode === 'dine_in' && !tenant.settings.acceptDineIn) return { ok: false, error: 'mode' };
+
+    // numéro de table : seulement pour « sur place », obligatoire si le snack l'exige
+    let tableLabel: string | null = null;
+    if (order.diningMode === 'dine_in' && tenant.settings.tableMode !== 'off') {
+      tableLabel = cleanTableLabel(order.tableLabel);
+      if (tenant.settings.tableMode === 'required' && !tableLabel) return { ok: false, error: 'table' };
+    }
+
+    // commande pour plus tard : le créneau doit faire partie de ceux que le serveur propose MAINTENANT (horaires, délai, capacité)
+    let scheduledFor: Date | null = null;
+    if (order.scheduledFor) {
+      if (!tenant.settings.scheduleEnabled) return { ok: false, error: 'slot' };
+      const slot = findSlot(await getSlots(tenant, now), order.scheduledFor);
+      if (!slot) return { ok: false, error: 'slot' };
+      if (slot.full) return { ok: false, error: 'slot_full' };
+      scheduledFor = new Date(slot.start);
+    }
 
     const mode = paymentsMode();
     let provider: 'stripe' | 'demo' | null = null;
@@ -171,20 +195,21 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     // Stripe refuse les paiements sous 0,50 €
     if (order.paymentMethod === 'online' && total < 50) return { ok: false, error: 'min_order' };
 
-    const { count: queueCount } = await admin
-      .from('orders')
-      .select('id', { count: 'exact', head: true })
-      .eq('tenant_id', row.id)
-      .eq('status', 'preparing');
-    const { readyAt } = estimateReady({
-      now,
-      prepMinutes: tenant.settings.prepMinutes,
-      extraMinutesPerOrder: tenant.settings.extraMinutesPerOrder,
-      rushExtraMinutes: tenant.settings.rushExtraMinutes,
-      queueCount: queueCount ?? 0,
-    });
+    // heure annoncée : celle du créneau choisi, ou l'estimation selon la charge de la cuisine
+    const load = await getKitchenLoad(row.id, tenant.settings.scheduleReleaseMinutes);
+    const readyAt =
+      scheduledFor ??
+      estimateKitchen({
+        now,
+        prepMinutes: tenant.settings.prepMinutes,
+        extraMinutesPerOrder: tenant.settings.extraMinutesPerOrder,
+        rushExtraMinutes: tenant.settings.rushExtraMinutes,
+        queueCount: load.queueCount,
+        observedMinutes: load.observedMinutes,
+      }).readyAt;
 
-    const { data, error } = await admin.rpc('create_order', {
+    // la fonction réserve le créneau de façon atomique (jamais plus de commandes que la capacité, même simultanées)
+    const { data, error } = await admin.rpc('create_order_flow', {
       p_tenant: row.id,
       p_business_date: businessDate(now, tenant.timezone),
       p_order: {
@@ -205,6 +230,9 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
         net_hash: netHash,
         client_ref: order.clientRef,
       },
+      p_scheduled_for: scheduledFor ? scheduledFor.toISOString() : (null as unknown as string),
+      p_capacity: tenant.settings.scheduleCapacity,
+      p_table: tableLabel ?? (null as unknown as string),
       p_items: snapshots.map((s) => ({
         product_id: s.product_id,
         product_name: s.product_name,
@@ -220,6 +248,8 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     const created = data?.[0];
     // dernier passage d'un code pris par quelqu'un d'autre entre-temps : le client est prévenu, rien n'est créé
     if (error?.message?.includes('promo_unavailable')) return { ok: false, error: 'promo' };
+    // le dernier créneau a été pris par quelqu'un d'autre entre-temps : le client en choisit un autre, rien n'est créé
+    if (error?.message?.includes('slot_full')) return { ok: false, error: 'slot_full' };
     if (error || !created) {
       console.error('create_order failed', error?.message);
       return { ok: false, error: 'generic' };

@@ -1,0 +1,46 @@
+import { createPersistedStore } from '@/lib/persisted-store';
+
+/** Les 14 allergènes à déclaration obligatoire (règlement UE 1169/2011), dans l'ordre d'affichage. */
+export const ALLERGEN_KEYS = [
+  'gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
+] as const;
+export type AllergenKey = (typeof ALLERGEN_KEYS)[number];
+
+const KNOWN = new Set<string>(ALLERGEN_KEYS);
+
+/** Ne garde que les allergènes réglementaires, sans doublon, dans l'ordre officiel. */
+export function cleanAllergens(list: readonly string[]): AllergenKey[] {
+  const set = new Set(list);
+  return ALLERGEN_KEYS.filter((k) => set.has(k));
+}
+
+/** Allergènes réglementaires d'un produit (les clés inconnues sont ignorées). */
+export function productAllergens(product: { allergens: readonly string[] }): AllergenKey[] {
+  return cleanAllergens(product.allergens.filter((a) => KNOWN.has(a)));
+}
+
+/** Le produit contient-il l'un des allergènes exclus ? (le filtre CACHE ces produits) */
+export function containsExcluded(product: { allergens: readonly string[] }, excluded: readonly string[]): boolean {
+  if (excluded.length === 0) return false;
+  return product.allergens.some((a) => excluded.includes(a));
+}
+
+const EMPTY: AllergenKey[] = [];
+
+/** Filtre « allergènes à éviter » mémorisé sur l'appareil, par snack (jamais envoyé au serveur). */
+export const allergenFilterStore = createPersistedStore<AllergenKey[]>({
+  key: (slug) => `winorder:allergen-filter:${slug}`,
+  empty: EMPTY,
+  parse: (raw) => {
+    if (!raw) return EMPTY;
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (!Array.isArray(value)) return EMPTY;
+      const clean = cleanAllergens(value.filter((v): v is string => typeof v === 'string'));
+      return clean.length === 0 ? EMPTY : clean;
+    } catch {
+      return EMPTY;
+    }
+  },
+  serialize: (value) => JSON.stringify(value),
+});

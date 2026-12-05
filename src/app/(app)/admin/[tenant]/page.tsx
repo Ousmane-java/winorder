@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlertTriangle, ArrowRight, MonitorSmartphone, PauseCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ClipboardList, MonitorSmartphone, PauseCircle } from 'lucide-react';
 import { requireOperational } from '@/lib/auth';
 import { loc } from '@/i18n/config';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
@@ -54,10 +54,16 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
         title="Vue d’ensemble"
         description="Les chiffres du jour et de la semaine, en un coup d’œil."
         actions={
-          <Link href={`/service/${slug}`} className={buttonClasses('primary', 'md')}>
-            <MonitorSmartphone className="size-4" aria-hidden />
-            Ouvrir l’écran de service
-          </Link>
+          <>
+            <Link href={`/admin/${slug}/service-report`} className={buttonClasses('secondary', 'md')}>
+              <ClipboardList className="size-4" aria-hidden />
+              Bilan du service
+            </Link>
+            <Link href={`/service/${slug}`} className={buttonClasses('primary', 'md')}>
+              <MonitorSmartphone className="size-4" aria-hidden />
+              Ouvrir l’écran de service
+            </Link>
+          </>
         }
       />
 
@@ -91,8 +97,8 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
       )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Chiffre d’affaires du jour" value={euro(today.revenue)} hint={trend(revenueDelta)} tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'} />
-        <Stat label="Commandes du jour" value={String(today.orders)} hint={trend(ordersDelta)} tone={ordersDelta === null ? 'neutral' : ordersDelta >= 0 ? 'up' : 'down'} />
+        <Stat label="Encaissé aujourd’hui" value={euro(today.revenue)} hint={trend(revenueDelta)} tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'} />
+        <Stat label="Commandes encaissées aujourd’hui" value={String(today.orders)} hint={trend(ordersDelta)} tone={ordersDelta === null ? 'neutral' : ordersDelta >= 0 ? 'up' : 'down'} />
         <Stat label="Panier moyen" value={euro(todayAverage)} hint={stats.totals.average ? `${euro(stats.totals.average)} sur 7 jours` : undefined} />
         <Link href={`/service/${slug}`} className="rounded-card border border-line bg-surface p-5 transition hover:border-ink/30">
           <p className="text-sm font-semibold text-muted">En cours maintenant</p>
@@ -106,7 +112,7 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card title="Chiffre d’affaires, 7 derniers jours" description={`Total : ${euro(stats.totals.revenue)} · ${stats.totals.orders} commande${stats.totals.orders > 1 ? 's' : ''}`}>
+        <Card title="Encaissé, 7 derniers jours" description={`Total : ${euro(stats.totals.revenue)} · ${stats.totals.orders} commande${stats.totals.orders > 1 ? 's' : ''}`}>
           <BarChart
             data={stats.days.map((d) => ({ label: label(d), value: d.revenue, sub: new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) }))}
             format={(v) => euro(v)}

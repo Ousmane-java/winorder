@@ -1,5 +1,6 @@
 import 'server-only';
 import { paymentsMode } from '@/lib/payments/config';
+import { runGoLiveChecks } from '@/lib/golive';
 import { businessDate } from '@/lib/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { addDays } from './stats';
@@ -165,7 +166,7 @@ export async function loadOverview(): Promise<Overview> {
   if (platform.orderingPaused) attention.push({ tone: 'danger', text: 'L’interrupteur général est ACTIVÉ : aucune commande ne peut être passée sur la plateforme.', href: '/console/system' });
   if ((leads.count ?? 0) > 0) attention.push({ tone: 'warn', text: `${leads.count} demande${(leads.count ?? 0) > 1 ? 's' : ''} de démo à traiter (réponse promise sous 24 h).`, href: '/console/demandes' });
   for (const t of tenants.filter((x) => x.status === 'pending_review')) attention.push({ tone: 'warn', text: `« ${t.name} » attend ta validation avant la mise en ligne.`, href: `/console/snacks/${t.slug}` });
-  for (const t of tenants.filter((x) => x.status === 'draft' && !x.isDemo)) attention.push({ tone: 'info', text: `« ${t.name} » est encore en brouillon.`, href: `/console/snacks/${t.slug}` });
+  for (const t of tenants.filter((x) => (x.status === 'draft' || x.status === 'configuring') && !x.isDemo)) attention.push({ tone: 'info', text: `« ${t.name} » est encore ${t.status === 'draft' ? 'en brouillon' : 'en configuration'}.`, href: `/console/snacks/${t.slug}` });
   for (const t of live.filter((x) => x.payOnlineEnabled && paymentsMode() === 'stripe' && !x.chargesEnabled)) attention.push({ tone: 'danger', text: `« ${t.name} » propose le paiement en ligne mais son compte Stripe n’est pas prêt.`, href: '/console/payments' });
   for (const t of live.filter((x) => !x.lastOrderAt || new Date(x.lastOrderAt).getTime() < week)) attention.push({ tone: 'info', text: `« ${t.name} » n’a reçu aucune commande depuis 7 jours.`, href: `/console/snacks/${t.slug}` });
   for (const t of live.filter((x) => !x.orderingEnabled)) attention.push({ tone: 'info', text: `« ${t.name} » a mis ses commandes en pause.`, href: `/console/snacks/${t.slug}` });
@@ -598,44 +599,13 @@ export async function activeAnnouncementsFor(tenantId: string): Promise<Pick<Ann
 
 export type CheckItem = { key: string; label: string; ok: boolean; blocking: boolean; detail: string };
 
-/** Liste de contrôle avant mise en ligne d'un snack (les points « bloquants » empêchent la publication sans confirmation). */
+/**
+ * Liste de contrôle avant mise en ligne d'un snack (les points « bloquants » empêchent la publication sans forçage).
+ * Les contrôles eux-mêmes vivent dans le registre `src/lib/golive` : on ne les déclare plus ici.
+ */
 export async function loadChecklist(tenantId: string): Promise<CheckItem[]> {
-  const [tRes, prods, cats, opts, mgrs, pay] = await Promise.all([
-    admin().from('tenants').select('*').eq('id', tenantId).maybeSingle(),
-    admin().from('products').select('price_cents, image_url, is_available').eq('tenant_id', tenantId),
-    admin().from('categories').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('is_active', true),
-    admin().from('options').select('image_url').eq('tenant_id', tenantId),
-    admin().from('tenant_members').select('user_id').eq('tenant_id', tenantId).eq('role', 'manager'),
-    admin().from('tenant_payments').select('stripe_account_id, charges_enabled').eq('tenant_id', tenantId).maybeSingle(),
-  ]);
-  const t = tRes.data;
-  if (!t) return [];
-  const products = prods.data ?? [];
-  const options = opts.data ?? [];
-  const hours = t.opening_hours && typeof t.opening_hours === 'object' ? Object.values(t.opening_hours as Record<string, unknown>) : [];
-  const hasHours = hours.some((d) => Array.isArray(d) && d.length > 0);
-  const mode = paymentsMode();
-  const photoTotal = products.length + options.length;
-  const photoDone = products.filter((p) => p.image_url).length + options.filter((o) => o.image_url).length;
-  const pct = photoTotal ? Math.round((photoDone / photoTotal) * 100) : 0;
-
-  return [
-    { key: 'catalog', label: 'Carte', ok: products.filter((p) => p.is_available).length >= 3 && (cats.count ?? 0) >= 1, blocking: true, detail: `${products.length} produit(s), ${cats.count ?? 0} catégorie(s) active(s).` },
-    { key: 'prices', label: 'Prix renseignés', ok: products.length > 0 && products.every((p) => p.price_cents > 0), blocking: true, detail: products.some((p) => p.price_cents === 0) ? 'Au moins un produit est à 0 €.' : 'Tous les produits ont un prix.' },
-    { key: 'hours', label: 'Horaires d’ouverture', ok: hasHours, blocking: true, detail: hasHours ? 'Définis.' : 'Aucun horaire : le site afficherait « Fermé ».' },
-    { key: 'modes', label: 'Modes et paiements', ok: (t.accept_takeaway || t.accept_dine_in) && (t.pay_counter_enabled || t.pay_online_enabled), blocking: true, detail: 'Au moins un mode de retrait et un moyen de paiement.' },
-    { key: 'manager', label: 'Compte du gérant', ok: (mgrs.data ?? []).length >= 1, blocking: true, detail: (mgrs.data ?? []).length >= 1 ? `${mgrs.data!.length} gérant(s).` : 'Aucun gérant : personne ne pourra gérer ce snack.' },
-    { key: 'contact', label: 'Contact', ok: Boolean(t.phone && t.address), blocking: false, detail: t.phone && t.address ? 'Téléphone et adresse renseignés.' : 'Téléphone ou adresse manquant.' },
-    {
-      key: 'payments',
-      label: 'Paiement en ligne',
-      ok: !t.pay_online_enabled || mode === 'demo' || (mode === 'stripe' && Boolean(pay.data?.charges_enabled)),
-      blocking: true,
-      detail: !t.pay_online_enabled ? 'Non proposé (paiement au comptoir seulement).' : mode === 'stripe' ? (pay.data?.charges_enabled ? 'Compte Stripe prêt.' : 'Compte Stripe non prêt.') : 'Mode démonstration.',
-    },
-    { key: 'photos', label: 'Photos', ok: pct >= 80, blocking: false, detail: `${pct} % de la carte a sa vraie photo (illustration sinon).` },
-    { key: 'brand', label: 'Logo', ok: Boolean((t.theme as { logoUrl?: string } | null)?.logoUrl), blocking: false, detail: (t.theme as { logoUrl?: string } | null)?.logoUrl ? 'Logo envoyé.' : 'Pas de logo (initiale affichée).' },
-  ];
+  const results = await runGoLiveChecks(admin(), tenantId);
+  return results.map((r) => ({ key: r.key, label: r.label, ok: r.ok, blocking: r.level === 'blocking', detail: r.detail }));
 }
 
 /* ------------------------------------------------------------------ commandes de toute la plateforme */

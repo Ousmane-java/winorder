@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { assertOperator } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { expireStaleOrders } from '@/lib/data/board';
-import { loadChecklist } from '@/lib/data/platform';
+import { transitionTenant } from '@/lib/onboarding/service';
 import { expireStaleOnlineOrders, refundOnlineOrder } from '@/lib/payments/orders';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -37,24 +37,17 @@ export async function setPlatformPause(paused: boolean, message: string): Promis
   return { ok: true };
 }
 
-const statusSchema = z.enum(['draft', 'pending_review', 'live', 'suspended']);
-
-/** Statut d'un snack : brouillon, en validation, en ligne, suspendu. Publier avec des points bloquants demande une confirmation explicite. */
-export async function setTenantStatusConsole(slug: string, status: string, force = false): Promise<Result<{ blockers?: string[] }>> {
+/**
+ * Statut d'un snack depuis la console. Ancienne entrée conservée : elle passe maintenant par la machine à états
+ * (src/lib/onboarding/states.ts) : transitions autorisées seulement, raison obligatoire pour pause/suspension/archivage,
+ * mise en ligne refusée avec des points bloquants sauf forçage avec raison.
+ */
+export async function setTenantStatusConsole(slug: string, status: string, force = false, reason?: string): Promise<Result<{ blockers?: string[] }>> {
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
-  const parsed = statusSchema.safeParse(status);
-  if (!parsed.success || !/^[a-z0-9-]{2,60}$/.test(slug)) return fail('Requête invalide.');
-  const { data: tenant } = await admin().from('tenants').select('id, status').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
-
-  if (parsed.data === 'live' && !force) {
-    const blockers = (await loadChecklist(tenant.id)).filter((c) => c.blocking && !c.ok).map((c) => `${c.label} : ${c.detail}`);
-    if (blockers.length > 0) return { ok: false, error: 'Ce snack n’est pas prêt : ' + blockers.join(' · ') };
-  }
-  const { error } = await admin().from('tenants').update({ status: parsed.data }).eq('id', tenant.id);
-  if (error) return fail('Enregistrement impossible.');
-  await audit({ actorId: op.id, actorEmail: op.email, tenantId: tenant.id, tenantSlug: slug, action: 'tenant.status', details: { from: tenant.status, to: parsed.data, forced: force } });
+  if (!/^[a-z0-9-]{2,60}$/.test(slug)) return fail('Requête invalide.');
+  const res = await transitionTenant(admin(), { id: op.id, email: op.email ?? null }, { slug, to: status, force, reason });
+  if (!res.ok) return { ok: false, error: res.error };
   updateTag(`tenant:${slug}`);
   updateTag('tenants');
   return { ok: true };

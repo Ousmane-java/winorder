@@ -5,6 +5,13 @@ import { cookies } from 'next/headers';
 import type { Database } from './database.types';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+
+/**
+ * Réglages de sécurité ajoutés aux cookies de session : « Secure » (jamais envoyés en clair) en production, « SameSite=Lax »
+ * (pas envoyés lors d'une requête déclenchée par un autre site). Ils ne sont pas « HttpOnly » : l'écran de service lit la session
+ * dans le navigateur pour recevoir les commandes en direct (voir docs/SECURITE.md, risque connu).
+ */
+export const COOKIE_SECURITY = { secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/' };
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 /**
@@ -20,7 +27,7 @@ export async function createSupabaseServerClient() {
       },
       setAll(cookiesToSet) {
         try {
-          for (const { name, value, options } of cookiesToSet) cookieStore.set(name, value, options);
+          for (const { name, value, options } of cookiesToSet) cookieStore.set(name, value, { ...options, ...COOKIE_SECURITY });
         } catch {
           // Appelé depuis un Server Component : le proxy rafraîchit déjà la session.
         }

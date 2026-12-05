@@ -2,6 +2,7 @@ import type { Database } from '@/lib/supabase/database.types';
 import type { Locale, Localized } from '@/i18n/config';
 import { DAY_KEYS, parseClosures, type Closure, type OpeningHours } from '@/lib/service';
 import { parseTheme, type Theme } from '@/lib/theme';
+import { resolveTemplate, type TemplateKey } from '@/lib/design/templates';
 import { paymentsMode } from '@/lib/payments/config';
 import { asLocalized } from './catalog';
 import { parseContent, type SiteContent } from './content';
@@ -22,6 +23,18 @@ export type TenantSettings = {
   rushExtraMinutes: number;
   counterExpiryMinutes: number;
   minOrderCents: number;
+  /** commander pour plus tard (créneaux) */
+  scheduleEnabled: boolean;
+  scheduleSlotMinutes: number;
+  scheduleMinLeadMinutes: number;
+  /** commandes maximum par créneau ; 0 = illimité */
+  scheduleCapacity: number;
+  scheduleReleaseMinutes: number;
+  /** numéro de table pour « sur place » : off / optional / required */
+  tableMode: 'off' | 'optional' | 'required';
+  tableCount: number;
+  /** minutes pendant lesquelles le client peut annuler une commande payée en ligne (0 = jamais) */
+  customerCancelWindowMinutes: number;
 };
 
 /** Ce que le public (et le navigateur) a le droit de voir d'un snack. */
@@ -34,6 +47,8 @@ export type PublicTenant = {
   defaultLocale: Locale;
   timezone: string;
   theme: Theme;
+  /** gabarit d'affichage (jamais inconnu : « default » et les valeurs inconnues donnent « moderne ») */
+  template: TemplateKey;
   content: SiteContent;
   phone: string | null;
   address: string | null;
@@ -74,6 +89,7 @@ export function toPublicTenant(row: TenantRow): PublicTenant {
     defaultLocale: row.default_locale === 'en' ? 'en' : 'fr',
     timezone: row.timezone,
     theme: parseTheme(row.theme),
+    template: resolveTemplate(row.theme_template),
     content: parseContent(row.content, row.name),
     phone: row.phone,
     address: row.address,
@@ -95,6 +111,14 @@ export function toPublicTenant(row: TenantRow): PublicTenant {
       rushExtraMinutes: row.rush_extra_minutes,
       counterExpiryMinutes: row.counter_expiry_minutes,
       minOrderCents: row.min_order_cents,
+      scheduleEnabled: row.schedule_enabled,
+      scheduleSlotMinutes: row.schedule_slot_minutes,
+      scheduleMinLeadMinutes: row.schedule_min_lead_minutes,
+      scheduleCapacity: row.schedule_capacity,
+      scheduleReleaseMinutes: row.schedule_release_minutes,
+      tableMode: row.table_mode === 'required' || row.table_mode === 'optional' ? row.table_mode : 'off',
+      tableCount: row.table_count,
+      customerCancelWindowMinutes: row.customer_cancel_window_minutes,
     },
   };
 }

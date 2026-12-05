@@ -35,6 +35,7 @@ const GROUPS: [string, string][] = [
   ['support', 'Support'],
   ['stripe', 'Stripe'],
   ['platform', 'Plateforme'],
+  ['csp', 'Politique de sécurité du navigateur (CSP)'],
 ];
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';

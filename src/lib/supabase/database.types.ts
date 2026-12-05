@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "announcements": {
+            "alert_incidents": {
+                  Row: {
+                    "detail": NonNullable<Json>,"id": string,"kind": string,"last_notified_at": string | null,"last_seen_at": string,"notified_count": number,"opened_at": string,"resolved_at": string | null,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "detail"?: NonNullable<Json>,"id"?: string,"kind": string,"last_notified_at"?: string | null,"last_seen_at"?: string,"notified_count"?: number,"opened_at"?: string,"resolved_at"?: string | null,"tenant_id": string
+                  }
+                  Update: {
+                    "detail"?: NonNullable<Json>,"id"?: string,"kind"?: string,"last_notified_at"?: string | null,"last_seen_at"?: string,"notified_count"?: number,"opened_at"?: string,"resolved_at"?: string | null,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "alert_incidents_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"announcements": {
                   Row: {
                     "active": boolean,"body": string | null,"created_at": string,"created_by": string | null,"expires_at": string | null,"id": string,"level": string,"tenant_id": string | null,"title": string
                   }
@@ -45,14 +65,14 @@ isOneToOne: false
                   ]
                 },"audit_log": {
                   Row: {
-                    "action": string,"actor_email": string | null,"actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"id": string,"tenant_id": string | null,"tenant_slug": string | null
+                    "action": string,"actor_email": string | null,"actor_id": string | null,"created_at": string,"details": NonNullable<Json>,"id": string,"ip_hash": string | null,"tenant_id": string | null,"tenant_slug": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"tenant_id"?: string | null,"tenant_slug"?: string | null
+                    "action": string,"actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"ip_hash"?: string | null,"tenant_id"?: string | null,"tenant_slug"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"tenant_id"?: string | null,"tenant_slug"?: string | null
+                    "action"?: string,"actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"details"?: NonNullable<Json>,"id"?: string,"ip_hash"?: string | null,"tenant_id"?: string | null,"tenant_slug"?: string | null
                   }
                   Relationships: [
                     {
@@ -131,6 +151,106 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"domain_checks": {
+                  Row: {
+                    "at": string,"detail": string | null,"domain_id": string,"id": number,"ok": boolean,"routing_state": string,"tenant_id": string,"txt_state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"detail"?: string | null,"domain_id": string,"id"?: never,"ok": boolean,"routing_state": string,"tenant_id": string,"txt_state": string
+                  }
+                  Update: {
+                    "at"?: string,"detail"?: string | null,"domain_id"?: string,"id"?: never,"ok"?: boolean,"routing_state"?: string,"tenant_id"?: string,"txt_state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "domain_checks_domain_id_fkey"
+      columns: ["domain_id"]
+isOneToOne: false
+      referencedRelation: "tenant_domains"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "domain_checks_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"email_outbox": {
+                  Row: {
+                    "attempts": number,"created_at": string,"dedupe_key": string | null,"id": string,"kind": string,"last_error": string | null,"locale": string,"next_attempt_at": string,"payload": NonNullable<Json>,"preview": string | null,"provider_id": string | null,"recipient": string,"sent_at": string | null,"status": string,"subject": string,"tenant_id": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind": string,"last_error"?: string | null,"locale"?: string,"next_attempt_at"?: string,"payload"?: NonNullable<Json>,"preview"?: string | null,"provider_id"?: string | null,"recipient": string,"sent_at"?: string | null,"status"?: string,"subject": string,"tenant_id"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind"?: string,"last_error"?: string | null,"locale"?: string,"next_attempt_at"?: string,"payload"?: NonNullable<Json>,"preview"?: string | null,"provider_id"?: string | null,"recipient"?: string,"sent_at"?: string | null,"status"?: string,"subject"?: string,"tenant_id"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "email_outbox_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"email_suppressions": {
+                  Row: {
+                    "created_at": string,"email": string,"reason": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"reason": string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"reason"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"menu_imports": {
+                  Row: {
+                    "actor_email": string | null,"actor_id": string | null,"categories": number,"created_at": string,"file_bytes": number | null,"file_name": string | null,"groups": number,"id": string,"mode": string,"options": number,"products": number,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"categories"?: number,"created_at"?: string,"file_bytes"?: number | null,"file_name"?: string | null,"groups"?: number,"id"?: string,"mode": string,"options"?: number,"products"?: number,"tenant_id": string
+                  }
+                  Update: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"categories"?: number,"created_at"?: string,"file_bytes"?: number | null,"file_name"?: string | null,"groups"?: number,"id"?: string,"mode"?: string,"options"?: number,"products"?: number,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "menu_imports_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notification_preferences": {
+                  Row: {
+                    "enabled": boolean,"kind": string,"tenant_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enabled": boolean,"kind": string,"tenant_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "enabled"?: boolean,"kind"?: string,"tenant_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_preferences_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"option_groups": {
                   Row: {
                     "allow_repeat": boolean,"created_at": string,"free_count": number,"id": string,"max_select": number,"min_select": number,"name": NonNullable<Json>,"sort_order": number,"tenant_id": string
@@ -153,14 +273,14 @@ isOneToOne: false
                   ]
                 },"options": {
                   Row: {
-                    "group_id": string,"id": string,"image_url": string | null,"is_available": boolean,"is_default": boolean,"name": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"visual": string | null
+                    "group_id": string,"id": string,"image_url": string | null,"is_available": boolean,"is_default": boolean,"name": NonNullable<Json>,"origin": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"visual": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "group_id": string,"id"?: string,"image_url"?: string | null,"is_available"?: boolean,"is_default"?: boolean,"name": NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id": string,"visual"?: string | null
+                    "group_id": string,"id"?: string,"image_url"?: string | null,"is_available"?: boolean,"is_default"?: boolean,"name": NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id": string,"visual"?: string | null
                   }
                   Update: {
-                    "group_id"?: string,"id"?: string,"image_url"?: string | null,"is_available"?: boolean,"is_default"?: boolean,"name"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"visual"?: string | null
+                    "group_id"?: string,"id"?: string,"image_url"?: string | null,"is_available"?: boolean,"is_default"?: boolean,"name"?: NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"visual"?: string | null
                   }
                   Relationships: [
                     {
@@ -257,14 +377,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "business_date": string,"cancelled_at": string | null,"client_ref": string | null,"completed_at": string | null,"created_at": string,"customer_name": string,"customer_phone": string | null,"dining_mode": string,"discount_cents": number,"estimated_ready_at": string | null,"id": string,"ip_hash": string | null,"locale": string,"net_hash": string | null,"note": string | null,"number": number,"paid_at": string | null,"paid_cents": number | null,"payment_intent_id": string | null,"payment_method": string,"payment_provider": string | null,"payment_status": string,"promo_code": string | null,"public_token": string,"ready_at": string | null,"status": string,"subtotal_cents": number,"tenant_id": string,"total_cents": number
+                    "business_date": string,"cancelled_at": string | null,"cancelled_by": string | null,"client_ref": string | null,"completed_at": string | null,"created_at": string,"customer_name": string,"customer_phone": string | null,"dining_mode": string,"discount_cents": number,"estimated_ready_at": string | null,"id": string,"ip_hash": string | null,"locale": string,"net_hash": string | null,"note": string | null,"number": number,"paid_at": string | null,"paid_cents": number | null,"payment_intent_id": string | null,"payment_method": string,"payment_provider": string | null,"payment_status": string,"promo_code": string | null,"public_token": string,"ready_at": string | null,"scheduled_for": string | null,"status": string,"subtotal_cents": number,"table_label": string | null,"tenant_id": string,"total_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_date": string,"cancelled_at"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name": string,"customer_phone"?: string | null,"dining_mode": string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number": number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_intent_id"?: string | null,"payment_method": string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"status"?: string,"subtotal_cents": number,"tenant_id": string,"total_cents": number
+                    "business_date": string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name": string,"customer_phone"?: string | null,"dining_mode": string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number": number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_intent_id"?: string | null,"payment_method": string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents": number,"table_label"?: string | null,"tenant_id": string,"total_cents": number
                   }
                   Update: {
-                    "business_date"?: string,"cancelled_at"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name"?: string,"customer_phone"?: string | null,"dining_mode"?: string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number"?: number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_intent_id"?: string | null,"payment_method"?: string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"status"?: string,"subtotal_cents"?: number,"tenant_id"?: string,"total_cents"?: number
+                    "business_date"?: string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name"?: string,"customer_phone"?: string | null,"dining_mode"?: string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number"?: number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_intent_id"?: string | null,"payment_method"?: string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents"?: number,"table_label"?: string | null,"tenant_id"?: string,"total_cents"?: number
                   }
                   Relationships: [
                     {
@@ -383,14 +503,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "allergens": (string)[],"category_id": string,"created_at": string,"description": NonNullable<Json>,"id": string,"image_url": string | null,"ingredients": NonNullable<Json>,"is_available": boolean,"is_featured": boolean,"menu_extra_cents": number | null,"name": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"updated_at": string,"visual": string | null
+                    "allergens": (string)[],"category_id": string,"created_at": string,"description": NonNullable<Json>,"id": string,"image_url": string | null,"ingredients": NonNullable<Json>,"is_available": boolean,"is_featured": boolean,"menu_extra_cents": number | null,"name": NonNullable<Json>,"origin": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"updated_at": string,"visual": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allergens"?: (string)[],"category_id": string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name": NonNullable<Json>,"price_cents": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string,"visual"?: string | null
+                    "allergens"?: (string)[],"category_id": string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name": NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string,"visual"?: string | null
                   }
                   Update: {
-                    "allergens"?: (string)[],"category_id"?: string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string,"visual"?: string | null
+                    "allergens"?: (string)[],"category_id"?: string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name"?: NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string,"visual"?: string | null
                   }
                   Relationships: [
                     {
@@ -426,6 +546,20 @@ isOneToOne: false
       referencedRelation: "tenants"
       referencedColumns: ["id"]
     }
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "hits": number,"key": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "hits"?: number,"key": string,"window_start": string
+                  }
+                  Update: {
+                    "hits"?: number,"key"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"support_messages": {
                   Row: {
@@ -487,6 +621,46 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"tenant_domains": {
+                  Row: {
+                    "apple_pay_error": string | null,"apple_pay_state": string,"created_at": string,"domain": string,"hosting_error": string | null,"hosting_state": string,"id": string,"is_primary": boolean,"kind": string,"last_checked_at": string | null,"last_error": string | null,"status": string,"tenant_id": string,"updated_at": string,"verification_token": string,"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "apple_pay_error"?: string | null,"apple_pay_state"?: string,"created_at"?: string,"domain": string,"hosting_error"?: string | null,"hosting_state"?: string,"id"?: string,"is_primary"?: boolean,"kind": string,"last_checked_at"?: string | null,"last_error"?: string | null,"status"?: string,"tenant_id": string,"updated_at"?: string,"verification_token"?: string,"verified_at"?: string | null
+                  }
+                  Update: {
+                    "apple_pay_error"?: string | null,"apple_pay_state"?: string,"created_at"?: string,"domain"?: string,"hosting_error"?: string | null,"hosting_state"?: string,"id"?: string,"is_primary"?: boolean,"kind"?: string,"last_checked_at"?: string | null,"last_error"?: string | null,"status"?: string,"tenant_id"?: string,"updated_at"?: string,"verification_token"?: string,"verified_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_domains_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tenant_legal": {
+                  Row: {
+                    "allergens_confirmed_at": string | null,"cgv_custom": NonNullable<Json>,"company_name": string,"contact_email": string,"head_office_address": string,"host_details": string,"host_name": string,"legal_form": string,"mediator_address": string,"mediator_name": string,"mediator_website": string,"phone": string,"privacy_email": string,"publication_director": string,"review_confirmed_at": string | null,"siret": string,"tenant_id": string,"updated_at": string,"updated_by": string | null,"vat_number": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allergens_confirmed_at"?: string | null,"cgv_custom"?: NonNullable<Json>,"company_name"?: string,"contact_email"?: string,"head_office_address"?: string,"host_details"?: string,"host_name"?: string,"legal_form"?: string,"mediator_address"?: string,"mediator_name"?: string,"mediator_website"?: string,"phone"?: string,"privacy_email"?: string,"publication_director"?: string,"review_confirmed_at"?: string | null,"siret"?: string,"tenant_id": string,"updated_at"?: string,"updated_by"?: string | null,"vat_number"?: string
+                  }
+                  Update: {
+                    "allergens_confirmed_at"?: string | null,"cgv_custom"?: NonNullable<Json>,"company_name"?: string,"contact_email"?: string,"head_office_address"?: string,"host_details"?: string,"host_name"?: string,"legal_form"?: string,"mediator_address"?: string,"mediator_name"?: string,"mediator_website"?: string,"phone"?: string,"privacy_email"?: string,"publication_director"?: string,"review_confirmed_at"?: string | null,"siret"?: string,"tenant_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"vat_number"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_legal_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tenant_members": {
                   Row: {
                     "created_at": string,"role": string,"tenant_id": string,"user_id": string
@@ -503,6 +677,46 @@ isOneToOne: true
       foreignKeyName: "tenant_members_tenant_id_fkey"
       columns: ["tenant_id"]
 isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tenant_notification_settings": {
+                  Row: {
+                    "contact_email": string | null,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email"?: string | null,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "contact_email"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_notification_settings_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tenant_onboarding": {
+                  Row: {
+                    "completed_steps": (string)[],"created_at": string,"created_by": string | null,"current_step": string,"invitation_count": number,"invited_at": string | null,"manager_email": string | null,"menu_template": string | null,"tenant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_steps"?: (string)[],"created_at"?: string,"created_by"?: string | null,"current_step"?: string,"invitation_count"?: number,"invited_at"?: string | null,"manager_email"?: string | null,"menu_template"?: string | null,"tenant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "completed_steps"?: (string)[],"created_at"?: string,"created_by"?: string | null,"current_step"?: string,"invitation_count"?: number,"invited_at"?: string | null,"manager_email"?: string | null,"menu_template"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_onboarding_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
       referencedRelation: "tenants"
       referencedColumns: ["id"]
     }
@@ -527,16 +741,36 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"tenants": {
+                },"tenant_status_history": {
                   Row: {
-                    "accept_dine_in": boolean,"accept_takeaway": boolean,"address": string | null,"closures": NonNullable<Json>,"content": NonNullable<Json>,"counter_expiry_minutes": number,"created_at": string,"default_locale": string,"delivery_links": NonNullable<Json>,"extra_minutes_per_order": number,"id": string,"instagram": string | null,"is_demo": boolean,"maps_url": string | null,"min_order_cents": number,"name": string,"opening_hours": NonNullable<Json>,"ordering_enabled": boolean,"pause_message": Json | null,"pay_counter_enabled": boolean,"pay_online_enabled": boolean,"phone": string | null,"prep_minutes": number,"rush_extra_minutes": number,"service_last_seen_at": string | null,"slug": string,"status": string,"theme": NonNullable<Json>,"timezone": string,"updated_at": string
+                    "actor_email": string | null,"actor_id": string | null,"created_at": string,"forced": boolean,"from_status": string | null,"id": string,"reason": string | null,"tenant_id": string,"to_status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accept_dine_in"?: boolean,"accept_takeaway"?: boolean,"address"?: string | null,"closures"?: NonNullable<Json>,"content"?: NonNullable<Json>,"counter_expiry_minutes"?: number,"created_at"?: string,"default_locale"?: string,"delivery_links"?: NonNullable<Json>,"extra_minutes_per_order"?: number,"id"?: string,"instagram"?: string | null,"is_demo"?: boolean,"maps_url"?: string | null,"min_order_cents"?: number,"name": string,"opening_hours"?: NonNullable<Json>,"ordering_enabled"?: boolean,"pause_message"?: Json | null,"pay_counter_enabled"?: boolean,"pay_online_enabled"?: boolean,"phone"?: string | null,"prep_minutes"?: number,"rush_extra_minutes"?: number,"service_last_seen_at"?: string | null,"slug": string,"status"?: string,"theme"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"forced"?: boolean,"from_status"?: string | null,"id"?: string,"reason"?: string | null,"tenant_id": string,"to_status": string
                   }
                   Update: {
-                    "accept_dine_in"?: boolean,"accept_takeaway"?: boolean,"address"?: string | null,"closures"?: NonNullable<Json>,"content"?: NonNullable<Json>,"counter_expiry_minutes"?: number,"created_at"?: string,"default_locale"?: string,"delivery_links"?: NonNullable<Json>,"extra_minutes_per_order"?: number,"id"?: string,"instagram"?: string | null,"is_demo"?: boolean,"maps_url"?: string | null,"min_order_cents"?: number,"name"?: string,"opening_hours"?: NonNullable<Json>,"ordering_enabled"?: boolean,"pause_message"?: Json | null,"pay_counter_enabled"?: boolean,"pay_online_enabled"?: boolean,"phone"?: string | null,"prep_minutes"?: number,"rush_extra_minutes"?: number,"service_last_seen_at"?: string | null,"slug"?: string,"status"?: string,"theme"?: NonNullable<Json>,"timezone"?: string,"updated_at"?: string
+                    "actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"forced"?: boolean,"from_status"?: string | null,"id"?: string,"reason"?: string | null,"tenant_id"?: string,"to_status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tenant_status_history_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tenants": {
+                  Row: {
+                    "accept_dine_in": boolean,"accept_takeaway": boolean,"address": string | null,"alert_orange_minutes": number,"alert_red_minutes": number,"closures": NonNullable<Json>,"content": NonNullable<Json>,"counter_expiry_minutes": number,"created_at": string,"customer_cancel_window_minutes": number,"default_locale": string,"delivery_links": NonNullable<Json>,"extra_minutes_per_order": number,"id": string,"instagram": string | null,"is_demo": boolean,"maps_url": string | null,"mfa_policy": string,"min_order_cents": number,"name": string,"opening_hours": NonNullable<Json>,"ordering_enabled": boolean,"pause_message": Json | null,"pay_counter_enabled": boolean,"pay_online_enabled": boolean,"phone": string | null,"prep_minutes": number,"rush_extra_minutes": number,"schedule_capacity": number,"schedule_enabled": boolean,"schedule_min_lead_minutes": number,"schedule_release_minutes": number,"schedule_slot_minutes": number,"service_last_seen_at": string | null,"slug": string,"status": string,"status_changed_at": string,"status_reason": string | null,"table_count": number,"table_mode": string,"theme": NonNullable<Json>,"theme_template": string,"timezone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accept_dine_in"?: boolean,"accept_takeaway"?: boolean,"address"?: string | null,"alert_orange_minutes"?: number,"alert_red_minutes"?: number,"closures"?: NonNullable<Json>,"content"?: NonNullable<Json>,"counter_expiry_minutes"?: number,"created_at"?: string,"customer_cancel_window_minutes"?: number,"default_locale"?: string,"delivery_links"?: NonNullable<Json>,"extra_minutes_per_order"?: number,"id"?: string,"instagram"?: string | null,"is_demo"?: boolean,"maps_url"?: string | null,"mfa_policy"?: string,"min_order_cents"?: number,"name": string,"opening_hours"?: NonNullable<Json>,"ordering_enabled"?: boolean,"pause_message"?: Json | null,"pay_counter_enabled"?: boolean,"pay_online_enabled"?: boolean,"phone"?: string | null,"prep_minutes"?: number,"rush_extra_minutes"?: number,"schedule_capacity"?: number,"schedule_enabled"?: boolean,"schedule_min_lead_minutes"?: number,"schedule_release_minutes"?: number,"schedule_slot_minutes"?: number,"service_last_seen_at"?: string | null,"slug": string,"status"?: string,"status_changed_at"?: string,"status_reason"?: string | null,"table_count"?: number,"table_mode"?: string,"theme"?: NonNullable<Json>,"theme_template"?: string,"timezone"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "accept_dine_in"?: boolean,"accept_takeaway"?: boolean,"address"?: string | null,"alert_orange_minutes"?: number,"alert_red_minutes"?: number,"closures"?: NonNullable<Json>,"content"?: NonNullable<Json>,"counter_expiry_minutes"?: number,"created_at"?: string,"customer_cancel_window_minutes"?: number,"default_locale"?: string,"delivery_links"?: NonNullable<Json>,"extra_minutes_per_order"?: number,"id"?: string,"instagram"?: string | null,"is_demo"?: boolean,"maps_url"?: string | null,"mfa_policy"?: string,"min_order_cents"?: number,"name"?: string,"opening_hours"?: NonNullable<Json>,"ordering_enabled"?: boolean,"pause_message"?: Json | null,"pay_counter_enabled"?: boolean,"pay_online_enabled"?: boolean,"phone"?: string | null,"prep_minutes"?: number,"rush_extra_minutes"?: number,"schedule_capacity"?: number,"schedule_enabled"?: boolean,"schedule_min_lead_minutes"?: number,"schedule_release_minutes"?: number,"schedule_slot_minutes"?: number,"service_last_seen_at"?: string | null,"slug"?: string,"status"?: string,"status_changed_at"?: string,"status_reason"?: string | null,"table_count"?: number,"table_mode"?: string,"theme"?: NonNullable<Json>,"theme_template"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -553,10 +787,44 @@ isOneToOne: true
 "can_read_tenant":
 { Args: { "tid": string }; Returns: boolean
                            },
+"claim_email_outbox":
+{ Args: { "p_limit"?: number }; Returns: {
+              "attempts": number,
+"created_at": string,
+"dedupe_key": string | null,
+"id": string,
+"kind": string,
+"last_error": string | null,
+"locale": string,
+"next_attempt_at": string,
+"payload": NonNullable<Json>,
+"preview": string | null,
+"provider_id": string | null,
+"recipient": string,
+"sent_at": string | null,
+"status": string,
+"subject": string,
+"tenant_id": string | null,
+"updated_at": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "email_outbox"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "create_order":
 { Args: { "p_business_date": string,"p_items": Json,"p_order": Json,"p_tenant": string }; Returns: {
               "order_id": string,"order_number": number,"token": string
             }[]
+                           },
+"create_order_flow":
+{ Args: { "p_business_date": string,"p_capacity": number,"p_items": Json,"p_order": Json,"p_scheduled_for": string,"p_table": string,"p_tenant": string }; Returns: {
+              "order_id": string,"order_number": number,"token": string
+            }[]
+                           },
+"import_menu_catalog":
+{ Args: { "p_payload": Json,"p_replace"?: boolean,"p_tenant": string }; Returns: Json
                            },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -577,6 +845,32 @@ isOneToOne: true
 "platform_tenant_stats":
 { Args: { "p_from": string,"p_to": string }; Returns: {
               "counter_revenue": number,"last_order_at": string,"online_orders": number,"online_revenue": number,"orders": number,"refunded_orders": number,"revenue": number,"tenant_id": string
+            }[]
+                           },
+"primary_domain":
+{ Args: { "p_slug": string }; Returns: string
+                           },
+"rate_limit_peek":
+{ Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: {
+              "allowed": boolean,"current_hits": number,"retry_after_seconds": number
+            }[]
+                           },
+"rate_limit_reset":
+{ Args: { "p_key": string }; Returns: undefined
+                           },
+"rate_limit_take":
+{ Args: { "p_cost"?: number,"p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: {
+              "allowed": boolean,"current_hits": number,"retry_after_seconds": number
+            }[]
+                           },
+"resolve_host":
+{ Args: { "p_host": string,"p_root"?: string }; Returns: {
+              "default_locale": string,"kind": string,"slug": string,"status": string
+            }[]
+                           },
+"security_housekeeping":
+{ Args: { "p_audit_days"?: number }; Returns: {
+              "audit_deleted": number,"rate_limits_deleted": number
             }[]
                            },
 "stats_breakdown":

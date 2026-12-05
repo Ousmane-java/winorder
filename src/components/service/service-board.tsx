@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BellRing, Check, ChefHat, Clock, Flame, History, LayoutDashboard, LifeBuoy, LogOut, PauseCircle, PlayCircle,
-  ShoppingBag, Utensils, Volume2, VolumeX, Wallet, WifiOff, Undo2, X,
+  ShoppingBag, Utensils, Volume2, VolumeX, Wallet, WifiOff, Undo2, X, CalendarClock, Moon, Sun, MonitorOff,
 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { advanceOrder, cancelOrder, loadBoard, revertOrder, setOrderingPaused, setRushMinutes } from '@/app/actions/service';
@@ -13,6 +13,8 @@ import { loc } from '@/i18n/config';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { cn, formatPrice } from '@/lib/utils';
 import { PAUSE_REASONS } from '@/lib/pause-reasons';
+import { isUpcoming } from '@/lib/schedule';
+import { formatClock } from '@/lib/service';
 import { Badge } from '@/components/ui/field';
 import { Sheet } from '@/components/ui/sheet';
 
@@ -25,11 +27,38 @@ const STEP_FOR: Partial<Record<OrderStatus, Step>> = {
   ready: 'complete',
 };
 const NEXT_STATUS: Record<Step, OrderStatus> = { pay: 'preparing', ready: 'ready', complete: 'completed' };
-const PREV_STEP_LABEL: Record<Step, string> = { pay: 'payée', ready: 'prête', complete: 'remise' };
+const PREV_STEP_LABEL: Record<Step, string> = { pay: 'encaissée', ready: 'prête', complete: 'remise' };
 
 function minutesSince(iso: string, now: number): number {
   return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
 }
+
+type Tone = 'normal' | 'orange' | 'red';
+
+/**
+ * Chronomètre d'une commande : depuis combien de temps le client attend (ou, pour une commande pour plus tard,
+ * de combien elle est en retard sur l'heure demandée), et la couleur d'alerte réglée par le gérant.
+ */
+function waitInfo(order: BoardOrder, now: number, orange: number, red: number): { tone: Tone; label: string } {
+  const scheduled = order.scheduledFor ? Date.parse(order.scheduledFor) : null;
+  if (scheduled !== null && scheduled > now) return { tone: 'normal', label: `dans ${Math.ceil((scheduled - now) / 60_000)} min` };
+  const minutes = scheduled !== null ? Math.floor((now - scheduled) / 60_000) : minutesSince(order.createdAt, now);
+  const tone: Tone = minutes >= red ? 'red' : minutes >= orange ? 'orange' : 'normal';
+  const label = scheduled !== null ? (minutes < 1 ? 'à l’heure' : `${minutes} min de retard`) : minutes < 1 ? 'à l’instant' : `${minutes} min`;
+  return { tone, label };
+}
+
+/** Mode sombre de la cuisine : mêmes couleurs de base, fond sombre et texte clair, lisibles de loin. */
+const DARK_VARS = {
+  '--c-bg': '#0E1116',
+  '--c-surface': '#171B22',
+  '--c-text': '#F2F4F7',
+  '--c-muted': '#9AA4B2',
+  '--c-line': '#2A313B',
+  '--c-accent': '#7AA7FF',
+  '--c-accent-text': '#0B1220',
+  '--c-accent-soft': '#7AA7FF26',
+} as React.CSSProperties;
 
 export function ServiceBoard({
   slug,
@@ -55,8 +84,15 @@ export function ServiceBoard({
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
+  // nouvelles commandes pas encore prises en compte : l'alarme sonne tant qu'il en reste (toucher une carte ou « Couper l'alarme »)
+  const [unacked, setUnacked] = useState<Set<string>>(new Set());
+  const [dark, setDark] = useState(false);
+  const [wake, setWake] = useState<'on' | 'off' | 'unsupported'>('off');
+  const [lastOk, setLastOk] = useState(() => Date.parse(initial.serverTime));
 
   const seen = useRef(new Set(initial.orders.map((o) => o.id)));
+  // commandes déjà signalées à l'équipe (nouvelles, ou « à venir » arrivées à leur heure de préparation)
+  const announced = useRef(new Set(initial.orders.map((o) => o.id)));
   const audio = useRef<AudioContext | null>(null);
   const soundRef = useRef(soundOn);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,12 +137,17 @@ export function ServiceBoard({
       return;
     }
     setConnection((c) => (c === 'offline' ? 'polling' : c));
+    setLastOk(Date.now());
     setBoard(next);
     setNow(Date.parse(next.serverTime));
     const incoming = next.orders.filter((o) => !seen.current.has(o.id));
     if (incoming.length > 0) {
       incoming.forEach((o) => seen.current.add(o.id));
       setFresh((prev) => new Set([...prev, ...incoming.map((o) => o.id)]));
+      // une commande « à venir » est signalée d'un seul bip ; l'alarme répétée ne vise que ce qui est À FAIRE maintenant
+      const actionable = incoming.filter((o) => (o.status === 'awaiting_payment' || o.status === 'preparing') && !isUpcoming(o.scheduledFor, Date.now(), next.ordering.releaseMinutes));
+      actionable.forEach((o) => announced.current.add(o.id));
+      if (actionable.length > 0) setUnacked((prev) => new Set([...prev, ...actionable.map((o) => o.id)]));
       ding('new');
       navigator.vibrate?.(200);
       setTimeout(() => setFresh((prev) => new Set([...prev].filter((id) => !incoming.some((o) => o.id === id)))), 8000);
@@ -140,15 +181,21 @@ export function ServiceBoard({
     };
   }, [tenantId, refresh]);
 
-  // écran allumé tant que le service est démarré
+  // écran allumé tant que le service est démarré (si l'appareil ne sait pas le faire, on le dit clairement)
   useEffect(() => {
     if (!started) return;
     let lock: WakeLockSentinel | null = null;
     const request = async () => {
+      if (!('wakeLock' in navigator)) {
+        setWake('unsupported');
+        return;
+      }
       try {
-        lock = (await navigator.wakeLock?.request('screen')) ?? null;
+        lock = await navigator.wakeLock.request('screen');
+        setWake('on');
+        lock.addEventListener('release', () => setWake('off'));
       } catch {
-        /* non supporté : la tablette doit être réglée pour ne jamais s'éteindre */
+        setWake('off');
       }
     };
     void request();
@@ -160,10 +207,70 @@ export function ServiceBoard({
     };
   }, [started]);
 
+  // thème de la cuisine (clair / sombre) mémorisé sur la tablette
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique du choix mémorisé
+      setDark(window.localStorage.getItem('winorder:service-theme') === 'dark');
+    } catch {
+      /* ignoré */
+    }
+  }, []);
+  const toggleDark = () =>
+    setDark((d) => {
+      try {
+        window.localStorage.setItem('winorder:service-theme', d ? 'light' : 'dark');
+      } catch {
+        /* ignoré */
+      }
+      return !d;
+    });
+
+  // dès que le réseau revient, on actualise tout de suite (sans attendre les 10 secondes)
+  useEffect(() => {
+    const online = () => void refresh();
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
+  }, [refresh]);
+
   const toCollect = board.orders.filter((o) => o.status === 'awaiting_payment');
   useEffect(() => {
     document.title = toCollect.length > 0 ? `(${toCollect.length}) À encaisser · ${tenantName}` : `Service · ${tenantName}`;
   }, [toCollect.length, tenantName]);
+
+  // une commande « à venir » arrive à son heure de préparation : elle rejoint les commandes à faire et l'équipe est prévenue
+  useEffect(() => {
+    const due = board.orders.filter(
+      (o) => (o.status === 'awaiting_payment' || o.status === 'preparing') && !announced.current.has(o.id) && !isUpcoming(o.scheduledFor, now, board.ordering.releaseMinutes),
+    );
+    if (due.length === 0) return;
+    due.forEach((o) => announced.current.add(o.id));
+    setUnacked((prev) => new Set([...prev, ...due.map((o) => o.id)]));
+    ding('new');
+  }, [board, now, ding]);
+
+  // l'alarme se répète toutes les 7 secondes tant qu'une commande n'a pas été prise en compte
+  // une commande terminée ou annulée ne fait plus sonner l'alarme : on ne compte que celles encore à l'écran
+  const pendingCount = board.orders.filter((o) => unacked.has(o.id)).length;
+  const alarmOn = started && soundOn && pendingCount > 0;
+  useEffect(() => {
+    if (!alarmOn) return;
+    const timer = setInterval(() => {
+      ding('new');
+      navigator.vibrate?.(150);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, [alarmOn, ding]);
+
+  const ack = (id?: string) =>
+    setUnacked((prev) => {
+      if (prev.size === 0) return prev;
+      if (!id) return new Set();
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
 
   const start = () => {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -180,6 +287,7 @@ export function ServiceBoard({
   };
 
   const act = async (order: BoardOrder, step: Step) => {
+    ack(order.id);
     // mise à jour immédiate à l'écran, puis confirmation par le serveur
     setBoard((b) => ({ ...b, orders: b.orders.map((o) => (o.id === order.id ? { ...o, status: NEXT_STATUS[step] } : o)) }));
     let res: Awaited<ReturnType<typeof advanceOrder>>;
@@ -261,6 +369,11 @@ export function ServiceBoard({
     await refresh();
   };
 
+  // commandes pour plus tard encore loin de leur heure : section « À venir » ; les autres sont dans les colonnes
+  const isFar = (o: BoardOrder) => (o.status === 'awaiting_payment' || o.status === 'preparing') && isUpcoming(o.scheduledFor, now, board.ordering.releaseMinutes);
+  const upcoming = board.orders.filter(isFar).sort((a, b) => Date.parse(a.scheduledFor!) - Date.parse(b.scheduledFor!));
+  const activeOrders = board.orders.filter((o) => !isFar(o));
+
   const columns: { key: OrderStatus; title: string; icon: React.ReactNode; tone: string; empty: string }[] = [
     { key: 'awaiting_payment', title: 'À encaisser', icon: <Wallet className="size-5" />, tone: 'text-warn', empty: 'Rien à encaisser' },
     { key: 'preparing', title: 'En préparation', icon: <ChefHat className="size-5" />, tone: 'text-accent', empty: 'Cuisine libre' },
@@ -268,7 +381,7 @@ export function ServiceBoard({
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div style={dark ? DARK_VARS : undefined} className="flex min-h-dvh flex-col bg-bg text-ink">
       {!started && <StartGate name={tenantName} onStart={start} />}
 
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
@@ -326,6 +439,15 @@ export function ServiceBoard({
             >
               {soundOn ? <Volume2 className="size-5" aria-hidden /> : <VolumeX className="size-5 text-danger" aria-hidden />}
             </button>
+            <button
+              type="button"
+              onClick={toggleDark}
+              aria-label={dark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              aria-pressed={dark}
+              className="grid size-11 place-items-center rounded-full border border-line bg-bg text-ink transition hover:border-ink/30"
+            >
+              {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
+            </button>
             <Link
               href={`/support/${slug}`}
               aria-label="Aide et support Winorder"
@@ -362,9 +484,63 @@ export function ServiceBoard({
         )}
       </header>
 
+      {connection === 'offline' && (
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-danger px-4 py-3 text-center text-base font-extrabold text-white">
+          <WifiOff className="size-5" aria-hidden />
+          Connexion perdue : les commandes ne se mettent plus à jour. Reprise automatique…
+          <span className="text-sm font-bold opacity-90">dernière mise à jour à {formatClock(new Date(lastOk), board.timezone, 'fr')}</span>
+        </div>
+      )}
+      {wake === 'unsupported' && started && (
+        <p className="flex items-center justify-center gap-2 bg-warn-soft px-4 py-2 text-center text-sm font-bold text-warn">
+          <MonitorOff className="size-4 shrink-0" aria-hidden />
+          Cet appareil ne peut pas garder l’écran allumé tout seul : règle la veille sur « jamais » dans les réglages de la tablette.
+        </p>
+      )}
+      {pendingCount > 0 && (
+        <button
+          type="button"
+          onClick={() => ack()}
+          className="anim-pulse flex w-full items-center justify-center gap-3 bg-accent px-4 py-4 text-center text-xl font-extrabold text-accent-fg"
+        >
+          <BellRing className="size-6" aria-hidden />
+          {pendingCount} nouvelle{pendingCount > 1 ? 's' : ''} commande{pendingCount > 1 ? 's' : ''} : touche ici pour couper l’alarme
+        </button>
+      )}
+
+      {upcoming.length > 0 && (
+        <section aria-label="Commandes à venir" className="px-4 pt-4">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-muted">
+            <CalendarClock className="size-5" aria-hidden />
+            À venir
+            <span className="ml-1 rounded-full bg-ink/[0.08] px-2 py-0.5 text-xs text-ink tabular-nums">{upcoming.length}</span>
+            <span className="ml-1 text-xs font-semibold normal-case tracking-normal">
+              elles passent en préparation {board.ordering.releaseMinutes} min avant l’heure demandée
+            </span>
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {upcoming.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                now={now}
+                isNew={fresh.has(order.id)}
+                canCancelPaid={role !== 'staff'}
+                orange={board.ordering.orangeMinutes}
+                red={board.ordering.redMinutes}
+                timezone={board.timezone}
+                onAck={() => ack(order.id)}
+                onStep={(step) => act(order, step)}
+                onCancel={() => cancel(order)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       <main className="grid flex-1 gap-4 p-4 pb-28 lg:grid-cols-3">
         {columns.map((col) => {
-          const orders = board.orders.filter((o) => o.status === col.key);
+          const orders = activeOrders.filter((o) => o.status === col.key);
           return (
             <section key={col.key} aria-label={col.title} className="min-w-0">
               <h2 className={cn('mb-3 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide', col.tone)}>
@@ -383,6 +559,10 @@ export function ServiceBoard({
                     now={now}
                     isNew={fresh.has(order.id)}
                     canCancelPaid={role !== 'staff'}
+                    orange={board.ordering.orangeMinutes}
+                    red={board.ordering.redMinutes}
+                    timezone={board.timezone}
+                    onAck={() => ack(order.id)}
                     onStep={(step) => act(order, step)}
                     onCancel={() => cancel(order)}
                   />
@@ -511,34 +691,40 @@ function StartGate({ name, onStart }: { name: string; onStart: () => void }) {
 }
 
 function OrderCard({
-  order, now, isNew, canCancelPaid, onStep, onCancel,
+  order, now, isNew, canCancelPaid, orange, red, timezone, onAck, onStep, onCancel,
 }: {
   order: BoardOrder;
   now: number;
   isNew: boolean;
   canCancelPaid: boolean;
+  /** seuils d'alerte (minutes) réglés par le gérant */
+  orange: number;
+  red: number;
+  timezone: string;
+  onAck: () => void;
   onStep: (step: Step) => void;
   onCancel: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const step = STEP_FOR[order.status];
-  const age = minutesSince(order.createdAt, now);
-  const late = order.status === 'preparing' && order.estimatedReadyAt && now > new Date(order.estimatedReadyAt).getTime() + 2 * 60_000;
+  const w = waitInfo(order, now, orange, red);
   const paid = order.status !== 'awaiting_payment';
   const canCancel = order.status === 'awaiting_payment' || canCancelPaid;
 
   const action = {
-    awaiting_payment: { label: 'Payé', hint: formatPrice(order.totalCents), cls: 'bg-warn text-white', icon: <Wallet className="size-6" aria-hidden /> },
+    awaiting_payment: { label: 'Encaisser', hint: formatPrice(order.totalCents), cls: 'bg-warn text-white', icon: <Wallet className="size-6" aria-hidden /> },
     preparing: { label: 'Prêt', hint: '', cls: 'bg-accent text-accent-fg', icon: <Check className="size-6" strokeWidth={3} aria-hidden /> },
     ready: { label: 'Remis', hint: '', cls: 'bg-ok text-white', icon: <Check className="size-6" strokeWidth={3} aria-hidden /> },
   }[order.status as 'awaiting_payment' | 'preparing' | 'ready'];
 
   return (
     <article
+      onPointerDown={onAck}
       className={cn(
         'overflow-hidden rounded-card border-2 bg-surface shadow-sm transition',
         order.status === 'awaiting_payment' && 'border-warn/60',
-        order.status === 'preparing' && (late ? 'border-danger' : 'border-accent/50'),
+        order.status === 'preparing' && (w.tone === 'red' ? 'border-danger bg-danger-soft/40' : w.tone === 'orange' ? 'border-warn' : 'border-accent/50'),
+        order.status !== 'preparing' && w.tone === 'red' && 'border-danger',
         order.status === 'ready' && 'border-ok/60',
         isNew && 'anim-pulse ring-4 ring-accent/30',
       )}
@@ -555,6 +741,22 @@ function OrderCard({
             )}
           </p>
           <h3 className="mt-0.5 truncate text-3xl font-extrabold leading-tight tracking-tight">{order.customerName}</h3>
+          {(order.tableLabel || order.scheduledFor) && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-lg font-extrabold">
+              {order.tableLabel && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-0.5 text-bg">
+                  <Utensils className="size-4" aria-hidden />
+                  Table {order.tableLabel}
+                </span>
+              )}
+              {order.scheduledFor && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-0.5 text-accent-fg">
+                  <CalendarClock className="size-4" aria-hidden />
+                  Pour {formatClock(new Date(order.scheduledFor), timezone, 'fr')}
+                </span>
+              )}
+            </p>
+          )}
           {order.discountCents > 0 && (
             <p className="mt-0.5 text-sm font-bold text-ok">
               Code {order.promoCode} · −{formatPrice(order.discountCents)}
@@ -568,25 +770,30 @@ function OrderCard({
             <Badge tone="ok" className="text-sm uppercase tracking-wide">Payé en ligne</Badge>
           ) : (
             <Badge tone={order.status === 'ready' ? 'ok' : 'accent'} className="text-sm uppercase tracking-wide">
-              {order.status === 'ready' ? 'Prête' : 'Payé'}
+              {order.status === 'ready' ? 'Prête' : 'Encaissé'}
             </Badge>
           )}
-          <span className={cn('inline-flex items-center gap-1 text-xs font-bold tabular-nums', late ? 'text-danger' : 'text-muted')}>
-            <Clock className="size-3.5" aria-hidden />
-            {age < 1 ? 'à l’instant' : `${age} min`}
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-base font-extrabold tabular-nums',
+              w.tone === 'red' ? 'bg-danger text-white' : w.tone === 'orange' ? 'bg-warn text-white' : 'bg-ink/[0.07] text-ink',
+            )}
+          >
+            <Clock className="size-4" aria-hidden />
+            {w.label}
           </span>
         </div>
       </div>
 
       <ul className="mt-3 space-y-2 px-4 pb-3">
         {order.items.map((item, i) => (
-          <li key={i} className="text-[15px] leading-snug">
+          <li key={i} className="text-lg leading-snug">
             <p className="font-extrabold">
               {item.quantity}× {loc(item.name, 'fr')}
               {item.isMenu && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs font-extrabold uppercase text-accent">Menu</span>}
             </p>
             {item.selections.length > 0 && (
-              <p className="text-sm text-ink/75">
+              <p className="text-base text-ink/80">
                 {item.selections.map((g) => g.options.map((o) => (o.qty > 1 ? `${o.qty}× ` : '') + loc(o.name, 'fr')).join(', ')).join(' · ')}
               </p>
             )}

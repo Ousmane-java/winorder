@@ -2,10 +2,11 @@
 
 import { z } from 'zod';
 import { ENGAGEMENT_ICONS } from '@/lib/data/content';
-import { parseTheme, type Theme } from '@/lib/theme';
+import { randomUUID } from 'node:crypto';
+import { validateDesign, type DesignInput } from '@/lib/design/validate';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Json } from '@/lib/supabase/database.types';
-import { fail, guard, invalidateSite, type ActionResult } from './shared';
+import { fail, guard, invalidateSite, isOwnImage, type ActionResult } from './shared';
 
 const loc = (max: number, required = false) =>
   z.object({ fr: required ? z.string().trim().min(1).max(max) : z.string().trim().max(max), en: z.string().trim().max(max).optional() });
@@ -44,16 +45,53 @@ export async function saveContent(slug: string, input: ContentInput): Promise<Ac
   return { ok: true };
 }
 
-/** Apparence (modifiable par le gérant) : tout est validé (couleurs #RRGGBB, polices dans une liste fermée, nombres bornés). */
-export async function saveTheme(slug: string, input: Theme): Promise<ActionResult> {
+/**
+ * Apparence (gabarit + kit de marque), réservée au gérant. Tout est revalidé ici : gabarit dans la liste blanche,
+ * couple de polices testé, couleurs en #RRGGBB avec palette lisible (contraste AA), médias du stockage du snack uniquement.
+ * Le texte des boutons est recalculé : il est toujours lisible.
+ */
+export async function saveDesign(slug: string, input: DesignInput): Promise<ActionResult<{ warnings: string[] }>> {
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
-  const theme = parseTheme(input);
+  const tenantId = g.access.tenant.id;
+  const result = validateDesign(input, (u) => isOwnImage(u, tenantId) || isOwnVideo(u, tenantId));
+  if (!result.ok) return fail(result.error);
   const admin = createSupabaseAdminClient();
-  const { error } = await admin.from('tenants').update({ theme: theme as unknown as NonNullable<Json> }).eq('id', g.access.tenant.id);
+  const { error } = await admin
+    .from('tenants')
+    .update({ theme: result.theme as unknown as NonNullable<Json>, theme_template: result.template })
+    .eq('id', tenantId);
   if (error) return fail('Enregistrement impossible.');
   invalidateSite(slug);
-  return { ok: true };
+  return { ok: true, warnings: result.warnings };
+}
+
+function isOwnVideo(url: string | null, tenantId: string): boolean {
+  if (!url) return true;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) return false;
+  return url.startsWith(`${base.replace(/\/$/, '')}/storage/v1/object/public/tenant-assets/${tenantId}/`) && !url.includes('..') && /\.(mp4|webm)$/.test(url);
+}
+
+const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
+
+/** Vidéo de couverture : courte boucle muette (MP4 ou WebM, 8 Mo maximum), vérifiée sur ses premiers octets. */
+export async function uploadCoverVideo(slug: string, formData: FormData): Promise<ActionResult<{ url: string }>> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  const file = formData.get('file');
+  if (!(file instanceof File)) return fail('Aucun fichier reçu.');
+  if (file.size > MAX_VIDEO_BYTES) return fail('Vidéo trop lourde (8 Mo maximum) : une boucle de 5 à 10 secondes suffit.');
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const isMp4 = head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70; // « ftyp »
+  const isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  if (!isMp4 && !isWebm) return fail('Ce fichier n’est pas une vraie vidéo MP4 ou WebM.');
+  const ext = isMp4 ? 'mp4' : 'webm';
+  const admin = createSupabaseAdminClient();
+  const path = `${g.access.tenant.id}/${randomUUID()}.${ext}`;
+  const { error } = await admin.storage.from('tenant-assets').upload(path, file, { contentType: isMp4 ? 'video/mp4' : 'video/webm', cacheControl: '31536000' });
+  if (error) return fail('Envoi impossible.');
+  return { ok: true, url: admin.storage.from('tenant-assets').getPublicUrl(path).data.publicUrl };
 }
 
 export async function saveIdentity(slug: string, name: string): Promise<ActionResult> {

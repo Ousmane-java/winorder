@@ -3,66 +3,26 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Copy, ExternalLink } from 'lucide-react';
-import { saveContent, saveIdentity, saveTheme, type ContentInput } from '@/app/actions/admin/site';
+import { saveContent, saveDesign, saveIdentity, type ContentInput } from '@/app/actions/admin/site';
 import { setTenantStatus } from '@/app/actions/admin/settings';
-import { FONT_PAIRS, MODES, readableOn, type Theme } from '@/lib/theme';
+import { checkPalette } from '@/lib/design/contrast';
+import type { TemplateKey } from '@/lib/design/templates';
+import { readableOn, type Theme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Switch } from '@/components/ui/field';
 import { Card } from './ui';
-import { ImageUpload } from './image-upload';
+import { DesignTab } from './design-tab';
 import { ThemePreview } from './theme-preview';
 import { ContentCards } from './content-cards';
 import { useToast } from './toast';
-
-const ACCENTS = ['#D9381E', '#E2622A', '#F5B301', '#2F7A4F', '#2E5EAA', '#7A3FB5', '#D4608A', '#1B1B1B'];
-
-function Choice<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  label: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'rounded-[10px] border px-3.5 py-2 text-sm font-bold transition',
-            o.value === value ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface hover:border-ink/30',
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-muted">{title}</p>
-      {children}
-    </div>
-  );
-}
 
 export function SiteEditor({
   slug,
   name: initialName,
   status: initialStatus,
   theme: initialTheme,
+  template: initialTemplate,
   content: initialContent,
   isOperator,
 }: {
@@ -70,6 +30,7 @@ export function SiteEditor({
   name: string;
   status: string;
   theme: Theme;
+  template: TemplateKey;
   content: ContentInput;
   isOperator: boolean;
 }) {
@@ -78,6 +39,7 @@ export function SiteEditor({
   const [pending, start] = useTransition();
   const [tab, setTab] = useState<'look' | 'texts' | 'live'>('look');
   const [theme, setTheme] = useState(initialTheme);
+  const [template, setTemplate] = useState<TemplateKey>(initialTemplate);
   const [content, setContent] = useState(initialContent);
   const [name, setName] = useState(initialName);
   const [status, setStatus] = useState(initialStatus);
@@ -85,28 +47,40 @@ export function SiteEditor({
 
   const dirty = useMemo(
     () => ({
-      theme: JSON.stringify(theme) !== JSON.stringify(initialTheme),
+      theme: JSON.stringify(theme) !== JSON.stringify(initialTheme) || template !== initialTemplate,
       content: JSON.stringify(content) !== JSON.stringify(initialContent),
       name: name.trim() !== initialName,
     }),
-    [theme, content, name, initialTheme, initialContent, initialName],
+    [theme, template, content, name, initialTheme, initialTemplate, initialContent, initialName],
   );
   const anyDirty = dirty.theme || dirty.content || dirty.name;
 
   const hero = content.hero;
-  const setColors = (patch: Partial<Theme['colors']>) => setTheme((t) => ({ ...t, colors: { ...t.colors, ...patch } }));
-  const setAccent = (hex: string) => setColors({ accent: hex, accentText: readableOn(hex) });
+  const unreadable = checkPalette({ ...theme.colors, accentText: readableOn(theme.colors.accent) }).some((i) => i.level === 'error');
 
   const save = () =>
     start(async () => {
       const results = await Promise.all([
-        dirty.theme ? saveTheme(slug, theme) : null,
+        dirty.theme
+          ? saveDesign(slug, {
+              template,
+              theme: {
+                colors: { bg: theme.colors.bg, surface: theme.colors.surface, text: theme.colors.text, muted: theme.colors.muted, line: theme.colors.line, accent: theme.colors.accent },
+                fonts: theme.fonts,
+                logoUrl: theme.logoUrl,
+                heroImageUrl: theme.heroImageUrl,
+                heroVideoUrl: theme.heroVideoUrl,
+                tone: theme.tone,
+              },
+            })
+          : null,
         dirty.content ? saveContent(slug, content) : null,
         dirty.name ? saveIdentity(slug, name) : null,
       ]);
       const failed = results.find((r) => r && !r.ok);
       if (failed && !failed.ok) return toast(failed.error, 'error');
-      toast('Site enregistré — visible tout de suite');
+      const warn = results.some((r) => r && r.ok && 'warnings' in r && r.warnings.length > 0);
+      toast(warn ? 'Site enregistré — vérifie la lisibilité de tes couleurs' : 'Site enregistré — visible tout de suite');
       router.refresh();
     });
 
@@ -149,102 +123,16 @@ export function SiteEditor({
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="space-y-6">
           {tab === 'look' && (
-            <>
-              <Card title="Couleurs">
-                <div className="space-y-6">
-                  <Group title="Couleur principale">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      {ACCENTS.map((hex) => (
-                        <button
-                          key={hex}
-                          type="button"
-                          onClick={() => setAccent(hex)}
-                          aria-label={`Couleur ${hex}`}
-                          aria-pressed={theme.colors.accent.toLowerCase() === hex.toLowerCase()}
-                          style={{ background: hex }}
-                          className={cn('grid size-9 place-items-center rounded-full ring-offset-2 transition', theme.colors.accent.toLowerCase() === hex.toLowerCase() && 'ring-2 ring-ink')}
-                        >
-                          {theme.colors.accent.toLowerCase() === hex.toLowerCase() && <Check className="size-4" style={{ color: readableOn(hex) }} aria-hidden />}
-                        </button>
-                      ))}
-                      <label className="ml-1 flex items-center gap-2 text-sm font-semibold text-muted">
-                        <input
-                          type="color"
-                          value={theme.colors.accent}
-                          onChange={(e) => setAccent(e.target.value.toUpperCase())}
-                          className="size-9 cursor-pointer rounded-full border border-line bg-transparent p-0.5"
-                          aria-label="Couleur personnalisée"
-                        />
-                        Autre
-                      </label>
-                    </div>
-                  </Group>
-                  <Group title="Ambiance (fond et textes)">
-                    <div className="flex flex-wrap gap-2.5">
-                      {Object.entries(MODES).map(([key, m]) => {
-                        const active = theme.colors.bg === m.bg;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            aria-label={`Ambiance ${key}`}
-                            aria-pressed={active}
-                            onClick={() => setColors(m)}
-                            style={{ background: m.bg, color: m.text, borderColor: active ? 'var(--c-accent)' : m.line }}
-                            className={cn('grid h-11 w-16 place-items-center rounded-[10px] border-2 text-sm font-extrabold', active && 'ring-2 ring-accent/30')}
-                          >
-                            Aa
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Group>
-                </div>
-              </Card>
-
-              <Card title="Style">
-                <div className="space-y-6">
-                  <Group title="Typographie">
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {FONT_PAIRS.map((p) => {
-                        const active = theme.fonts.heading === p.heading && theme.headingUpper === p.upper;
-                        return (
-                          <button
-                            key={p.key}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => setTheme((t) => ({ ...t, fonts: { heading: p.heading, body: p.body }, headingUpper: p.upper }))}
-                            className={cn('rounded-[10px] border px-3.5 py-3 text-left transition', active ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-ink/30')}
-                          >
-                            <span className="block text-base font-extrabold">{p.label}</span>
-                            <span className="text-xs text-muted">{p.heading} + {p.body}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Group>
-                  <Group title="Boutons">
-                    <Choice label="Forme des boutons" value={theme.btnStyle} onChange={(v) => setTheme((t) => ({ ...t, btnStyle: v }))} options={[{ value: 'square', label: 'Carrés' }, { value: 'round', label: 'Arrondis' }, { value: 'pill', label: 'Pilules' }]} />
-                  </Group>
-                  <Group title="Arrondi des cartes et photos">
-                    <Choice label="Arrondi" value={theme.radius} onChange={(v) => setTheme((t) => ({ ...t, radius: v }))} options={[0, 6, 14, 28].map((n) => ({ value: n, label: n === 0 ? 'Aucun' : `${n} px` }))} />
-                  </Group>
-                  <Group title="En-tête de la page d’accueil">
-                    <Choice label="Style d’en-tête" value={theme.heroVariant} onChange={(v) => setTheme((t) => ({ ...t, heroVariant: v }))} options={[{ value: 'poster', label: 'Affiche' }, { value: 'center', label: 'Centré' }, { value: 'split', label: 'Dédoublé' }]} />
-                  </Group>
-                  <Group title="Présentation de la carte">
-                    <Choice label="Style de la carte" value={theme.menuVariant} onChange={(v) => setTheme((t) => ({ ...t, menuVariant: v }))} options={[{ value: 'grid', label: 'Grille de cartes' }, { value: 'list', label: 'Liste avec pointillés' }]} />
-                  </Group>
-                </div>
-              </Card>
-
-              <Card title="Images">
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <ImageUpload slug={slug} value={theme.logoUrl} onChange={(url) => setTheme((t) => ({ ...t, logoUrl: url }))} label="Logo" hint="Carré, fond transparent" aspect="aspect-square max-w-40" />
-                  <ImageUpload slug={slug} value={theme.heroImageUrl} onChange={(url) => setTheme((t) => ({ ...t, heroImageUrl: url }))} label="Visuel d’accueil" hint="Style « Dédoublé »" />
-                </div>
-              </Card>
-            </>
+            <DesignTab
+              slug={slug}
+              template={template}
+              setTemplate={setTemplate}
+              theme={theme}
+              setTheme={setTheme}
+              onSuggest={(eyebrow, subtitle) =>
+                setContent((cur) => ({ ...cur, hero: { ...cur.hero, eyebrow: { ...cur.hero.eyebrow, fr: eyebrow }, subtitle: { ...cur.hero.subtitle, fr: subtitle } } }))
+              }
+            />
           )}
 
           {tab === 'texts' && (
@@ -307,21 +195,15 @@ export function SiteEditor({
 
         <div className="xl:sticky xl:top-6 xl:self-start">
           <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-muted">Aperçu en direct</p>
-          <ThemePreview
-            theme={theme}
-            name={name || 'Mon snack'}
-            eyebrow={hero.eyebrow.fr}
-            title={hero.title.fr || name}
-            subtitle={hero.subtitle.fr}
-          />
+          <ThemePreview theme={theme} template={template} name={name || 'Mon snack'} title={hero.title.fr} eyebrow={hero.eyebrow.fr} />
           <p className="mt-3 text-sm text-muted">Les changements sont visibles sur le vrai site dès que tu enregistres.</p>
         </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-muted">{anyDirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</p>
-          <Button onClick={save} loading={pending} disabled={!anyDirty}>
+          <p className="text-sm font-semibold text-muted">{unreadable ? 'Couleurs illisibles : corrige-les pour enregistrer' : anyDirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</p>
+          <Button onClick={save} loading={pending} disabled={!anyDirty || unreadable}>
             Enregistrer
           </Button>
         </div>

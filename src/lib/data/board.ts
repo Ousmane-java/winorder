@@ -20,13 +20,28 @@ export type BoardOrder = {
   note: string | null;
   createdAt: string;
   estimatedReadyAt: string | null;
+  /** commande pour plus tard : l'heure demandée (ISO) */
+  scheduledFor: string | null;
+  /** numéro de table (sur place) */
+  tableLabel: string | null;
   items: PublicOrderItem[];
 };
 
 export type BoardState = {
+  /** fuseau horaire du snack (pour afficher les heures demandées) */
+  timezone: string;
   orders: BoardOrder[];
   recent: BoardOrder[];
-  ordering: { enabled: boolean; rushMinutes: number; expiryMinutes: number };
+  ordering: {
+    enabled: boolean;
+    rushMinutes: number;
+    expiryMinutes: number;
+    /** une commande « à venir » rejoint les commandes à préparer X minutes avant l'heure demandée */
+    releaseMinutes: number;
+    /** une commande en préparation passe à l'orange puis au rouge après ces minutes */
+    orangeMinutes: number;
+    redMinutes: number;
+  };
   serverTime: string;
 };
 
@@ -44,6 +59,8 @@ type OrderRow = {
   note: string | null;
   created_at: string;
   estimated_ready_at: string | null;
+  scheduled_for: string | null;
+  table_label: string | null;
   order_items: Parameters<typeof parseItem>[0][];
 };
 
@@ -62,6 +79,8 @@ export function toBoardOrder(o: OrderRow): BoardOrder {
     note: o.note,
     createdAt: o.created_at,
     estimatedReadyAt: o.estimated_ready_at,
+    scheduledFor: o.scheduled_for,
+    tableLabel: o.table_label,
     items: o.order_items.map((row) => parseItem(row)),
   };
 }
@@ -70,13 +89,16 @@ export function toBoardOrder(o: OrderRow): BoardOrder {
 export async function expireStaleOrders(tenantId: string, expiryMinutes: number) {
   const admin = createSupabaseAdminClient();
   const limit = new Date(Date.now() - expiryMinutes * 60_000).toISOString();
-  await admin
-    .from('orders')
-    .update({ status: 'expired', cancelled_at: new Date().toISOString() })
-    .eq('tenant_id', tenantId)
-    .eq('payment_method', 'counter')
-    .eq('status', 'awaiting_payment')
-    .lt('created_at', limit);
+  const expire = () =>
+    admin
+      .from('orders')
+      .update({ status: 'expired', cancelled_at: new Date().toISOString(), cancelled_by: 'system' })
+      .eq('tenant_id', tenantId)
+      .eq('payment_method', 'counter')
+      .eq('status', 'awaiting_payment');
+  // commande immédiate : le délai court depuis la commande ; commande pour plus tard : depuis l'heure demandée (elle n'est pas « oubliée » avant)
+  await expire().is('scheduled_for', null).lt('created_at', limit);
+  await expire().not('scheduled_for', 'is', null).lt('scheduled_for', limit);
   await expireStaleOnlineOrders(tenantId);
 }
 
@@ -85,6 +107,9 @@ export async function loadBoardState(tenant: {
   ordering_enabled: boolean;
   rush_extra_minutes: number;
   counter_expiry_minutes: number;
+  schedule_release_minutes: number;
+  alert_orange_minutes: number;
+  alert_red_minutes: number;
   timezone: string;
 }): Promise<BoardState> {
   const admin = createSupabaseAdminClient();
@@ -115,12 +140,16 @@ export async function loadBoardState(tenant: {
     o.payment_method === 'online' && o.payment_status === 'unpaid';
 
   return {
+    timezone: tenant.timezone,
     orders: (active.data ?? []).filter((o) => !unpaidOnline(o)).map((o) => toBoardOrder(o as unknown as OrderRow)),
     recent: (recent.data ?? []).filter((o) => !unpaidOnline(o)).map((o) => toBoardOrder(o as unknown as OrderRow)),
     ordering: {
       enabled: tenant.ordering_enabled,
       rushMinutes: tenant.rush_extra_minutes,
       expiryMinutes: tenant.counter_expiry_minutes,
+      releaseMinutes: tenant.schedule_release_minutes,
+      orangeMinutes: tenant.alert_orange_minutes,
+      redMinutes: tenant.alert_red_minutes,
     },
     serverTime: new Date().toISOString(),
   };
