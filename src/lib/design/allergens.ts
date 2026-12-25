@@ -19,9 +19,17 @@ export function productAllergens(product: { allergens: readonly string[] }): All
   return cleanAllergens(product.allergens.filter((a) => KNOWN.has(a)));
 }
 
-/** Le produit contient-il l'un des allergènes exclus ? (le filtre CACHE ces produits) */
-export function containsExcluded(product: { allergens: readonly string[] }, excluded: readonly string[]): boolean {
+type Declared = { allergens: readonly string[]; allergensDeclared?: boolean };
+
+/** Le snack a-t-il renseigné ce produit ? Une liste vide sans déclaration veut dire « on ne sait pas ». */
+export function allergensKnown(product: Declared): boolean {
+  return product.allergensDeclared === true || productAllergens(product).length > 0;
+}
+
+/** Faut-il cacher le produit ? Oui s'il contient un allergène exclu, ou si on ne sait pas ce qu'il contient. */
+export function containsExcluded(product: Declared, excluded: readonly string[]): boolean {
   if (excluded.length === 0) return false;
+  if (!allergensKnown(product)) return true;
   return product.allergens.some((a) => excluded.includes(a));
 }
 

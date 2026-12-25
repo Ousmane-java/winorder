@@ -24,7 +24,7 @@ type TenantRow = Database['public']['Tables']['tenants']['Row'];
 export type GoLiveContext = {
   db: Db;
   tenant: TenantRow;
-  products: { id: string; category_id: string; price_cents: number; image_url: string | null; is_available: boolean; allergens: string[] }[];
+  products: { id: string; category_id: string; price_cents: number; image_url: string | null; is_available: boolean; allergens: string[]; allergens_declared: boolean }[];
   options: { image_url: string | null }[];
   activeCategories: number;
   /** comptes gérants rattachés, avec leur dernière connexion (null = jamais connecté) */

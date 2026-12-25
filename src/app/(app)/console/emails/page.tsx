@@ -125,7 +125,8 @@ async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'sear
           {(rows ?? []).length === 0 && <li className="p-6 text-sm text-muted">Aucun e-mail pour ces critères.</li>}
           {(rows ?? []).map((r) => {
             const s = STATUS[r.status] ?? { label: r.status, tone: 'neutral' as const };
-            const retryable = r.status === 'failed' || r.status === 'bounced' || r.status === 'cancelled';
+            // une invitation contient un lien secret non enregistré : on la refait depuis la fiche du snack
+            const retryable = r.kind !== 'manager_invite' && (r.status === 'failed' || r.status === 'bounced' || r.status === 'cancelled');
             return (
               <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3 text-sm">
                 <span className="w-28 shrink-0 text-muted" title={new Date(r.created_at).toLocaleString('fr-FR')}>

@@ -28,6 +28,7 @@ export type ImportProduct = {
   price_cents: number;
   menu_extra_cents: number | null;
   allergens: string[];
+  allergens_declared: boolean;
   origin: Localized | Record<string, never>;
   is_available: boolean;
   is_featured: boolean;
@@ -301,13 +302,21 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
 
       // allergènes
       const allergens: string[] = [];
+      // « aucun » : le snack déclare qu'il n'y en a pas ; une case vide veut dire « non renseigné »
+      let declaredNone = false;
       for (const token of row.get('allergenes').split(/[,|/;]/)) {
         const t = token.trim();
         if (!t) continue;
+        if (['aucun', 'none'].includes(norm(t))) {
+          declaredNone = true;
+          continue;
+        }
         const code = ALLERGEN_LOOKUP.get(norm(t));
         if (!code) err(row.line, `Allergène inconnu : « ${t} ». Valeurs possibles : ${ALLERGEN_CODES.map((c) => getDict('fr').allergens[c]).join(', ')}.`, COLUMN_LABEL.allergenes);
         else if (!allergens.includes(code)) allergens.push(code);
       }
+
+      if (declaredNone && allergens.length > 0) err(row.line, '« aucun » ne peut pas être accompagné d’un allergène.', COLUMN_LABEL.allergenes);
 
       // ingrédients retirables : « Oignon:Onion | Salade »
       const ingredients: ImportProduct['ingredients'] = [];
@@ -350,6 +359,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
           price_cents: price,
           menu_extra_cents: menuExtra,
           allergens,
+          allergens_declared: declaredNone || allergens.length > 0,
           origin: originFr || originEn ? localized(originFr, originEn) : {},
           is_available: available,
           is_featured: featured,
@@ -491,7 +501,7 @@ export function buildMenuTemplateCsv(): string {
     comment('type = produit, groupe ou option. L’ordre des lignes n’a pas d’importance.'),
     comment('groupe : un choix réutilisable (min = nombre obligatoire, max = maximum, inclus = nombre compris dans le prix, repetition = oui si on peut reprendre la même option).'),
     comment('option : une option d’un groupe (colonne groupe) avec son prix : prix de l’option AU-DELÀ des choix inclus.'),
-    comment('produit : colonne choix = groupes reliés, ex. Sauces(min=2,max=4,inclus=2) | Frites(menu=oui). Allergènes : gluten, lait, œufs… séparés par des virgules.'),
+    comment('produit : colonne choix = groupes reliés, ex. Sauces(min=2,max=4,inclus=2) | Frites(menu=oui). Allergènes : gluten, lait, œufs… séparés par des virgules. « aucun » = aucun des 14 ; case vide = non renseigné.'),
     comment('Prix : 6,50 ou 6.5 (en euros). Disponible, vedette, defaut, repetition : oui ou non. Ne commence jamais un texte par = + - ou @.'),
     TEMPLATE_COLUMNS.join(';'),
     col({ type: 'groupe', nom: 'Sauces', nom_en: 'Sauces', min: '1', max: '3', inclus: '1', repetition: 'oui' }),

@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Database, Json } from '@/lib/supabase/database.types';
 import { buildFrom, maskEmail, parseEmail, sanitizeSubject } from './address';
@@ -75,7 +76,7 @@ function renderContext(tm: TenantMail | null, locale: 'fr' | 'en'): RenderContex
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /** Plafonds par type pour les e-mails que n'importe quel membre peut déclencher à la main. */
-const PER_RECIPIENT_PER_DAY: Partial<Record<EmailKind, number>> = { test: 5, team_invite: 10, password_reset_notice: 10 };
+const PER_RECIPIENT_PER_DAY: Partial<Record<EmailKind, number>> = { test: 5, manager_invite: 10, team_invite: 10, password_reset_notice: 10 };
 
 /* ------------------------------------------------------------------ mise en file */
 
@@ -245,6 +246,76 @@ export async function processOutbox(limit = 20, deps: Deps = {}): Promise<Proces
   return summary;
 }
 
+/**
+ * E-mail qui contient un secret (lien à usage unique) : envoyé TOUT DE SUITE, et le journal n'en garde qu'une version sans le
+ * secret. Il n'est jamais remis en file ni relancé : on fabrique un nouveau lien à la place.
+ * `stored` = les mêmes données, secret remplacé par un texte neutre.
+ */
+export async function sendSecretEmail<K extends EmailKind>(
+  input: { kind: K; to: string; tenantId: string; data: EmailData[K]; stored: EmailData[K] },
+  deps: Deps = {},
+): Promise<'sent' | 'logged' | 'failed' | 'suppressed' | 'rate_limited'> {
+  const now = deps.now ?? new Date();
+  const to = parseEmail(input.to);
+  if (!to) return 'failed';
+  const admin = createSupabaseAdminClient();
+  const tm = await tenantMail(input.tenantId);
+  const context = renderContext(tm, tm?.locale ?? 'fr');
+  const kept = renderEmail(input.kind, input.stored, context);
+
+  const log = async (status: 'sent' | 'logged' | 'failed' | 'suppressed' | 'cancelled', extra: { last_error?: string; provider_id?: string } = {}) => {
+    const { error } = await admin.from('email_outbox').insert({
+      tenant_id: tm?.id ?? null,
+      kind: input.kind,
+      recipient: to,
+      locale: context.locale,
+      subject: sanitizeSubject(kept.subject),
+      preview: kept.text.slice(0, 600),
+      payload: {},
+      status,
+      attempts: 1,
+      sent_at: status === 'sent' || status === 'logged' ? now.toISOString() : null,
+      ...extra,
+    });
+    if (error) console.error('email journal', input.kind, error.message);
+  };
+
+  const { data: suppressed } = await admin.from('email_suppressions').select('email').eq('email', to).maybeSingle();
+  if (suppressed) {
+    await log('suppressed', { last_error: 'adresse rebondie ou signalée' });
+    return 'suppressed';
+  }
+  const { count } = await admin.from('email_outbox').select('id', { count: 'exact', head: true }).eq('recipient', to).eq('kind', input.kind).gte('created_at', iso(now.getTime() - 86_400_000)).neq('status', 'cancelled');
+  if ((count ?? 0) >= (PER_RECIPIENT_PER_DAY[input.kind] ?? LIMITS.perRecipientPerDay)) {
+    await log('cancelled', { last_error: 'limite par destinataire atteinte' });
+    return 'rate_limited';
+  }
+  if (emailMode() === 'log') {
+    await log('logged');
+    return 'logged';
+  }
+  const cfg = resendConfig();
+  const from = cfg ? buildFrom(cfg.from, null) : null;
+  if (!cfg || !from) {
+    await log('failed', { last_error: 'EMAIL_MODE=resend mais RESEND_API_KEY ou EMAIL_FROM manque ou est invalide' });
+    return 'failed';
+  }
+  const rendered = renderEmail(input.kind, input.data, context);
+  const result = await sendViaResend(
+    { apiKey: cfg.apiKey, from, to, subject: sanitizeSubject(rendered.subject), html: rendered.html, text: rendered.text, replyTo: null, idempotencyKey: randomUUID() },
+    deps.fetchImpl,
+  );
+  if (result.ok) {
+    await log('sent', { provider_id: result.id });
+    return 'sent';
+  }
+  await log('failed', { last_error: redactSecrets(sanitizeError(result.message, [cfg.apiKey])).slice(0, 380) });
+  return 'failed';
+}
+
+/** Les e-mails à lien secret ne se relancent pas : le journal ne contient pas le lien. */
+const NEVER_REQUEUE = '(manager_invite)';
+
 /** Remet un e-mail échoué dans la file (action de l'opérateur). */
 export async function requeueEmail(id: string): Promise<boolean> {
   const { data } = await createSupabaseAdminClient()
@@ -252,6 +323,7 @@ export async function requeueEmail(id: string): Promise<boolean> {
     .update({ status: 'queued', attempts: 0, next_attempt_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString() })
     .eq('id', id)
     .in('status', ['failed', 'bounced', 'cancelled'])
+    .not('kind', 'in', NEVER_REQUEUE)
     .select('id')
     .maybeSingle();
   return Boolean(data);

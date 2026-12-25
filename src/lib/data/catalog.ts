@@ -156,6 +156,7 @@ export function buildCatalog(rows: CatalogRows): Catalog {
         }),
         origin: asOrigin(p.origin),
         allergens: p.allergens,
+        allergensDeclared: p.allergens_declared,
         isAvailable: p.is_available,
         isFeatured: p.is_featured,
         orderable,

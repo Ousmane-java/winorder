@@ -291,6 +291,13 @@ async function invitation() {
   const { data: audits } = await db.from('audit_log').select('details').eq('tenant_id', tenant!.id).eq('action', 'tenant.manager_invited');
   assert.ok((audits ?? []).length >= 1);
   assert.ok(!JSON.stringify(audits).includes('token_hash'), 'le lien ne doit jamais être dans le journal d’audit');
+  // l'invitation part par e-mail, mais le journal des e-mails ne garde ni le lien ni son jeton
+  const { data: mails } = await db.from('email_outbox').select('*').eq('tenant_id', tenant!.id).eq('kind', 'manager_invite');
+  assert.equal(mails?.length, 1);
+  assert.equal(mails?.[0]?.recipient, emailA);
+  assert.equal(mails?.[0]?.status, 'logged');
+  assert.equal(inv.emailed, false, 'en mode « log », rien ne part : l’opérateur doit le savoir');
+  assert.ok(!JSON.stringify(mails).includes('token_hash'), 'le lien ne doit jamais être dans le journal des e-mails');
   ok('le gérant est créé avec un mot de passe que personne ne connaît, rattaché au snack, et reçoit un lien à usage unique (jamais journalisé)');
 
   const ob = await getOnboarding(db, tenant!.id);
@@ -317,6 +324,10 @@ async function lifecycle() {
   console.log('Mise en ligne et états');
   const { data: tenant } = await db.from('tenants').select('id').eq('slug', slugA).single();
   const id = tenant!.id;
+
+  // un produit sans allergènes renseignés bloque la mise en ligne : le gérant les déclare tous
+  assert.ok((await runGoLiveChecks(db, id)).some((r) => r.key === 'allergens-confirmed' && !r.ok));
+  assert.equal((await db.from('products').update({ allergens_declared: true }).eq('tenant_id', id)).error, null);
 
   // les contrôles légaux sont bloquants : le snack du test a une fiche légale complète et ses allergènes confirmés
   const legalUp = await db.from('tenant_legal').upsert({

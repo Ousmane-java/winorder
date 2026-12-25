@@ -17,6 +17,7 @@ import { ItemImage } from './item-image';
 import { proposedStore } from '@/lib/cart-store';
 import { useSite, type UpsellOrigin } from './site-context';
 import { AllergenChips, OriginBadge, allergenText } from './templates/shared/compliance';
+import { allergensKnown } from '@/lib/design/allergens';
 import { useDesign } from './templates/shared/use-design';
 
 type StepKey = 'formula' | 'finish' | `g:${string}`;
@@ -38,7 +39,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?: string; origin?: UpsellOrigin }) {
   const { catalog, locale, dict, tenant, lines, addLine, updateLine, closeProduct, openCart } = useSite();
   const d = useDesign();
-  const allergenSummary = allergenText(product, dict.allergens, d.allergens.containsLabel);
+  const allergenSummary =
+    allergenText(product, dict.allergens, d.allergens.containsLabel) ??
+    (allergensKnown(product) ? `${d.allergens.contains} : ${d.allergens.noneDeclared.toLowerCase()}` : d.allergens.unknownShort);
   const editing = lineId ? lines.find((l) => l.id === lineId) : undefined;
 
   const [phase, setPhase] = useState<'build' | 'upsell'>('build');
@@ -275,20 +278,18 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
           <AllergenChips product={product} className="mt-4 rounded-card border border-line bg-bg p-3.5" />
         </div>
 
-        {(allergenSummary || loc(product.description, locale) || product.origin) && (
-          <details className="group border-b border-line bg-surface md:hidden">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
-              <Info className="size-4 shrink-0 text-muted" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{allergenSummary ?? d.allergens.contains + ' : ' + d.allergens.noneDeclared.toLowerCase()}</span>
-              <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-            </summary>
-            <div className="space-y-3 px-4 pb-4">
-              {loc(product.description, locale) && <p className="text-sm leading-snug text-ink/80">{loc(product.description, locale)}</p>}
-              <OriginBadge origin={product.origin} />
-              <AllergenChips product={product} />
-            </div>
-          </details>
-        )}
+        <details className="group border-b border-line bg-surface md:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+            <Info className="size-4 shrink-0 text-muted" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{allergenSummary}</span>
+            <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-3 px-4 pb-4">
+            {loc(product.description, locale) && <p className="text-sm leading-snug text-ink/80">{loc(product.description, locale)}</p>}
+            <OriginBadge origin={product.origin} />
+            <AllergenChips product={product} />
+          </div>
+        </details>
       </div>
 
       {/* ---------- étapes ---------- */}

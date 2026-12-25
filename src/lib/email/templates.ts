@@ -7,6 +7,8 @@ import { renderBlocks, type Block, type Rendered } from './layout';
 /** Données de chaque modèle. JAMAIS de mot de passe, de jeton ou de clé ici : ces données sont enregistrées dans le journal. */
 export type EmailData = {
   team_invite: { role: 'manager' | 'staff'; email: string; loginUrl: string; invitedBy?: string | null };
+  /** `link` est un secret à usage unique : jamais enregistré (voir sendSecretEmail). null = le compte existait déjà. */
+  manager_invite: { email: string; link: string | null; loginUrl: string; expiresInMinutes: number };
   password_reset_notice: { loginUrl: string; byName?: string | null };
   test: { settingsUrl: string };
   screen_offline: { minutes: number | null; serviceUrl: string; reminder: number; waiting?: number };
@@ -68,6 +70,29 @@ function spec<K extends EmailKind>(kind: K, d: EmailData[K], c: RenderContext): 
           { t: 'note', text: t('Tu ne connais pas ce snack ? Ignore simplement cet e-mail : personne ne peut entrer sans le mot de passe.', 'You do not know this shop? Simply ignore this email: nobody can sign in without the password.') },
         ],
         reason: t('Cet e-mail t’est envoyé parce qu’un compte vient d’être créé à ton nom sur Winorder.', 'This email is sent because an account has just been created in your name on Winorder.'),
+      };
+    }
+    case 'manager_invite': {
+      const x = data as EmailData['manager_invite'];
+      const minutes = Math.round(x.expiresInMinutes);
+      return {
+        subject: t(`Ton espace gérant — ${tenant}`, `Your manager account — ${tenant}`),
+        preheader: x.link ? t(`Choisis ton mot de passe (lien valable ${minutes} min).`, `Choose your password (link valid for ${minutes} min).`) : t('Connecte-toi avec ton mot de passe habituel.', 'Sign in with your usual password.'),
+        blocks: [
+          { t: 'h', text: t('Ton espace gérant est prêt', 'Your manager account is ready') },
+          { t: 'p', text: t(`Tu es le gérant de ${tenant} sur Winorder. Ton adresse de connexion : ${n(x.email, 120)}.`, `You are the manager of ${tenant} on Winorder. Your sign-in address: ${n(x.email, 120)}.`) },
+          ...(x.link
+            ? ([
+                { t: 'p', text: t(`Choisis ton mot de passe avec le bouton ci-dessous. Le lien est valable ${minutes} minutes et ne sert qu’une fois.`, `Choose your password with the button below. The link is valid for ${minutes} minutes and works once.`) },
+                { t: 'button', label: t('Choisir mon mot de passe', 'Choose my password'), url: x.link },
+                { t: 'note', text: t('Lien expiré ? Demande à Winorder de t’en envoyer un nouveau. Ne transfère cet e-mail à personne.', 'Link expired? Ask Winorder to send a new one. Do not forward this email to anyone.') },
+              ] satisfies Block[])
+            : ([
+                { t: 'p', text: t('Tu as déjà un compte : connecte-toi avec ton mot de passe habituel.', 'You already have an account: sign in with your usual password.') },
+                { t: 'button', label: t('Se connecter', 'Sign in'), url: x.loginUrl },
+              ] satisfies Block[])),
+        ],
+        reason: t('Cet e-mail t’est envoyé parce que Winorder t’a désigné gérant de ce snack.', 'This email is sent because Winorder named you manager of this shop.'),
       };
     }
     case 'password_reset_notice': {

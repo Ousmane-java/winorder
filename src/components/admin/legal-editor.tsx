@@ -36,7 +36,7 @@ function toInput(l: PublicLegal): LegalInput {
 }
 
 /** Fiche légale du snack : identité du vendeur, médiateur, hébergement, CGV, confirmations. */
-export function LegalEditor({ slug, legal, checks, retentionDays }: { slug: string; legal: PublicLegal; checks: CheckView[]; retentionDays: number }) {
+export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: { slug: string; legal: PublicLegal; checks: CheckView[]; retentionDays: number; undeclared: number }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
@@ -181,9 +181,17 @@ export function LegalEditor({ slug, legal, checks, retentionDays }: { slug: stri
           <label className="flex items-start justify-between gap-4">
             <span>
               <span className="block font-bold">J’ai vérifié les allergènes de tous mes produits</span>
-              <span className="text-sm text-muted">Les 14 allergènes réglementaires sont affichés sur ton site. Un produit sans allergène coché est présenté comme n’en contenant aucun.</span>
+              <span className="text-sm text-muted">Les 14 allergènes réglementaires sont affichés sur ton site.</span>
+              {undeclared > 0 && (
+                <span className="mt-1 block text-sm font-semibold text-warn">
+                  {undeclared} produit{undeclared > 1 ? 's' : ''} sans allergènes renseignés.{' '}
+                  <Link href={`/admin/${slug}/catalog`} className="underline underline-offset-4">
+                    Les compléter
+                  </Link>
+                </span>
+              )}
             </span>
-            <Switch label="Allergènes vérifiés" checked={v.allergensConfirmed} onChange={(c) => set('allergensConfirmed', c)} />
+            <Switch label="Allergènes vérifiés" checked={v.allergensConfirmed} disabled={undeclared > 0 && !v.allergensConfirmed} onChange={(c) => set('allergensConfirmed', c)} />
           </label>
           <label className="flex items-start justify-between gap-4">
             <span>

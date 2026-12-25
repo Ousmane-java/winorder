@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, MailPlus, RefreshCw } from 'lucide-react';
-import { InviteBox } from './invite-box';
+import { InviteBox, type Invite } from './invite-box';
 import { checkSlugAvailability, getGoLiveResults, inviteSnackManager, resendSnackManagerInvitation, saveSnackStep, startSnack } from '@/app/actions/console-onboarding';
 import { DAY_KEYS, type DayKey } from '@/lib/service';
 import { MENU_TEMPLATES, THEME_TEMPLATES } from '@/lib/onboarding/templates';
@@ -62,7 +62,7 @@ export function CreationWizard({ init }: { init: WizardInit }) {
   const [accept, setAccept] = useState(init.accept);
   // 5. gérant
   const [email, setEmail] = useState(init.managerEmail);
-  const [invite, setInvite] = useState<{ email: string; link: string | null; existing: boolean } | null>(null);
+  const [invite, setInvite] = useState<Invite | null>(null);
   // 6. vérification
   const [results, setResults] = useState<GoLiveResult[] | null>(null);
 
@@ -126,7 +126,7 @@ export function CreationWizard({ init }: { init: WizardInit }) {
       const res = resend ? await resendSnackManagerInvitation(slug!) : await inviteSnackManager(slug!, { email });
       if (!res.ok) return setError(res.error);
       markDone('manager');
-      setInvite({ email: res.email, link: res.link, existing: res.existingAccount });
+      setInvite({ email: res.email, link: res.link, existing: res.existingAccount, emailed: res.emailed });
       toast(res.existingAccount ? 'Compte existant rattaché au snack.' : 'Invitation créée.');
     });
 

@@ -246,7 +246,10 @@ section('Conformité visible : allergènes', () => {
   assert.equal(containsExcluded({ allergens: ['gluten', 'milk'] }, ['milk']), true);
   assert.equal(containsExcluded({ allergens: ['gluten'] }, ['milk', 'eggs']), false);
   assert.equal(containsExcluded({ allergens: ['gluten'] }, []), false);
-  assert.equal(containsExcluded({ allergens: [] }, ['milk']), false);
+  assert.equal(containsExcluded({ allergens: [], allergensDeclared: true }, ['milk']), false);
+  // non renseigné : jamais présenté comme sûr
+  assert.equal(containsExcluded({ allergens: [] }, ['milk']), true);
+  assert.equal(containsExcluded({ allergens: [] }, []), false);
   ok('le filtre exclut les produits contenant un allergène choisi, et seulement ceux-là');
   const mem = new Map<string, string>();
   const g = globalThis as unknown as { window?: unknown };

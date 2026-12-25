@@ -124,6 +124,7 @@ const productSchema = z.object({
   menuExtraCents: z.number().int().min(0).max(100_000).nullable(),
   imageUrl: imageField,
   allergens: z.array(text(30)).max(14),
+  allergensDeclared: z.boolean(),
   isFeatured: z.boolean(),
   isAvailable: z.boolean(),
   ingredients: z.array(z.object({ key: text(60).optional(), fr: text(40).min(1), en: text(40).optional() })).max(12),
@@ -161,6 +162,7 @@ export async function saveProduct(slug: string, input: ProductInput): Promise<Ac
     menu_extra_cents: v.menuExtraCents,
     image_url: v.imageUrl,
     allergens: v.allergens,
+    allergens_declared: v.allergens.length > 0 || v.allergensDeclared,
     is_featured: v.isFeatured,
     is_available: v.isAvailable,
     ingredients,
@@ -182,6 +184,23 @@ export async function saveProduct(slug: string, input: ProductInput): Promise<Ac
   if (error || !data) return fail('Création impossible.');
   invalidateSite(slug);
   return { ok: true, id: data.id };
+}
+
+/** Le gérant déclare qu'un produit (sans aucun allergène coché) ne contient aucun des 14 allergènes. */
+export async function declareNoAllergen(slug: string, id: string): Promise<ActionResult> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  if (!idSchema.safeParse(id).success) return fail('Produit invalide.');
+  const { data, error } = await createSupabaseAdminClient()
+    .from('products')
+    .update({ allergens_declared: true })
+    .eq('id', id)
+    .eq('tenant_id', g.access.tenant.id)
+    .filter('allergens', 'eq', '{}')
+    .select('id');
+  if (error || !data?.length) return fail('Enregistrement impossible : recharge la page.');
+  invalidateSite(slug);
+  return { ok: true };
 }
 
 /**
@@ -272,6 +291,7 @@ export async function duplicateProduct(slug: string, id: string): Promise<Action
       menu_extra_cents: src.menu_extra_cents,
       image_url: src.image_url,
       allergens: src.allergens,
+      allergens_declared: src.allergens_declared,
       origin: src.origin,
       is_available: src.is_available,
       is_featured: false,

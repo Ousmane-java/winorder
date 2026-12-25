@@ -62,17 +62,19 @@ export async function legalChecks(tenantId: string): Promise<LegalCheck[]> {
     href: legalHref,
   });
 
-  const noAllergens = catalog.products.filter((p) => p.allergens.length === 0).map((p) => p.name.fr);
-  const allergensOk = legal.allergensConfirmedAt !== null;
+  const undeclared = catalog.products.filter((p) => !p.allergensDeclared).map((p) => p.name.fr);
+  const allergensOk = legal.allergensConfirmedAt !== null && undeclared.length === 0;
   checks.push({
     id: 'allergens-confirmed',
     label: 'Allergènes vérifiés sur tous les produits',
     level: 'blocking',
     ok: allergensOk,
     hint: allergensOk
-      ? 'Le gérant a confirmé avoir vérifié les allergènes de tous ses produits.'
-      : `Vérifie les allergènes de chaque produit, puis confirme-le dans la fiche légale.${noAllergens.length ? ` ${noAllergens.length} produit(s) n’ont aucun allergène indiqué (${list(noAllergens)}) : assure-toi qu’ils n’en contiennent vraiment pas.` : ''}`,
-    href: allergensOk ? catalogHref : legalHref,
+      ? 'Tous les produits sont renseignés et le gérant a confirmé avoir vérifié les allergènes.'
+      : undeclared.length > 0
+        ? `${undeclared.length} produit(s) sans allergènes renseignés (${list(undeclared)}). Pour chacun, coche les allergènes ou « aucun des 14 », puis confirme dans la fiche légale.`
+        : 'Vérifie les allergènes de chaque produit, puis confirme-le dans la fiche légale.',
+    href: allergensOk || undeclared.length > 0 ? catalogHref : legalHref,
   });
 
   const meat = meatWithoutOrigin(catalog);

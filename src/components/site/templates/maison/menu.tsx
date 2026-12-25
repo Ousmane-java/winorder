@@ -7,7 +7,7 @@ import { fmt } from '@/i18n/dictionaries';
 import { getDesignDict } from '@/i18n/design';
 import { loc } from '@/i18n/config';
 import type { CatalogCategory, CatalogProduct } from '@/lib/catalog/types';
-import { ALLERGEN_KEYS, allergenFilterStore, containsExcluded, type AllergenKey } from '@/lib/design/allergens';
+import { ALLERGEN_KEYS, allergenFilterStore, allergensKnown, containsExcluded, type AllergenKey } from '@/lib/design/allergens';
 import { matchesQuery } from '@/lib/design/search';
 import { TEMPLATES } from '@/lib/design/templates';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,7 @@ export function MaisonMenu() {
 
   const visible = useMemo(() => catalog.products.filter((p) => !containsExcluded(p, excluded)), [catalog, excluded]);
   const hiddenCount = catalog.products.length - visible.length;
+  const unknownCount = excluded.length > 0 ? catalog.products.filter((p) => !allergensKnown(p)).length : 0;
 
   const sections = useMemo<Section[]>(() => {
     const out: Section[] = [];
@@ -172,6 +173,7 @@ export function MaisonMenu() {
           <p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-[13px] font-semibold text-warn">
             <ShieldAlert className="size-4 shrink-0" aria-hidden />
             {fmt(hiddenCount > 1 ? d.menu.filteredOutPlural : d.menu.filteredOut, { n: hiddenCount })}
+            {unknownCount > 0 && ` ${fmt(d.menu.filteredUnknown, { n: unknownCount })}`}
             <button type="button" onClick={clearFilter} className="ml-auto min-h-8 underline underline-offset-4">
               {d.allergens.filterClear}
             </button>

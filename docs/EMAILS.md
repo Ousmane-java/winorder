@@ -7,6 +7,7 @@ Ce document explique ce qui est envoyé, comment ça marche, et **ce que tu dois
 
 | E-mail | Pour qui | Quand | Désactivable ? |
 |---|---|---|---|
+| **Invitation du gérant** | le gérant d'un snack | à la création du snack ou « Nouveau lien d'invitation » : lien à usage unique (1 h) pour choisir son mot de passe | non (compte) |
 | **Invitation / bienvenue** | le nouveau membre | un compte est créé pour lui (jamais de mot de passe dans l'e-mail) | non (compte) |
 | **Mot de passe réinitialisé** | le membre concerné | son gérant réinitialise son mot de passe (jamais le mot de passe lui-même) | non (sécurité) |
 | **E-mail de test** | soi-même | bouton « M'envoyer un e-mail de test » (5 par jour au plus) | non |
@@ -30,6 +31,7 @@ action ou planificateur ─▶ enqueueEmail ─▶ table email_outbox ─▶ env
 
 - **Modèles** (`src/lib/email/templates.ts`, `layout.ts`) : une liste de « blocs » produit le HTML (adapté au mobile) et le texte. Tout est échappé ; seuls les liens `http(s)` sont acceptés. FR/EN selon la langue du snack.
 - **File et journal** (`email_outbox`) : un e-mail = une ligne (état, nombre d'essais, prochaine tentative, erreur, identifiant Resend). États : `queued`, `sending`, `sent`, `logged`, `failed`, `bounced`, `complained`, `cancelled` (limite atteinte), `suppressed` (adresse bloquée).
+- **Invitation du gérant (lien secret)** (`sendSecretEmail`) : envoyée immédiatement ; le journal n'en garde qu'une version sans le lien. Aucun réessai automatique et pas de bouton « Relancer » : on refait un lien depuis la fiche du snack. L'écran opérateur dit si l'e-mail est parti et garde le lien à copier en secours.
 - **Réessais** : échec temporaire (réseau, 429, 5xx) → nouvel essai après 1 min, 5 min, 30 min, 2 h, 12 h ; abandon après 6 tentatives (« Échec », relançable par l'opérateur). Échec définitif (adresse refusée, domaine non vérifié…) → pas de nouvel essai.
 - **Déduplication** : chaque e-mail programmé porte une clé unique (incident + numéro d'envoi + destinataire, ou jour + destinataire…). Deux planificateurs en même temps, un double clic, un rejeu : **jamais deux e-mails**.
 - **Incidents** (`alert_incidents`) : une alerte « écran éteint » = un incident avec ses rappels, résolu quand l'alerte du moteur disparaît. Détecté par le moteur d'alertes existant (`loadAlerts`).

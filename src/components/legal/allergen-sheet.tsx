@@ -13,6 +13,8 @@ const T = {
     product: 'Produit',
     contains: 'Contient',
     none: 'Aucun allergène déclaré',
+    unknown: 'Non renseigné : demandez au snack',
+    incomplete: 'Certains produits n’ont pas encore d’information sur les allergènes : demandez au snack avant de les commander.',
     options: 'Les sauces, suppléments et autres options peuvent eux aussi contenir des allergènes ou des traces : demandez au snack avant de commander.',
     cross: 'Les plats sont préparés dans une même cuisine : des traces d’allergènes ne peuvent pas être exclues.',
     confirmed: 'Informations vérifiées par le snack le',
@@ -26,6 +28,8 @@ const T = {
     product: 'Product',
     contains: 'Contains',
     none: 'No allergen declared',
+    unknown: 'Not provided: ask the shop',
+    incomplete: 'Some products have no allergen information yet: ask the shop before ordering them.',
     options: 'Sauces, extras and other options may also contain allergens or traces: ask the shop before ordering.',
     cross: 'All dishes are prepared in the same kitchen: traces of allergens cannot be ruled out.',
     confirmed: 'Information checked by the shop on',
@@ -65,7 +69,7 @@ export function AllergenSheetView({
       <h1 className="heading text-4xl md:text-5xl">{labels.allergens}</h1>
       <p className="mt-4 max-w-3xl text-[15px] leading-relaxed">{t.intro}</p>
       <p role="note" className="mt-4 max-w-3xl rounded-card border border-line bg-surface px-4 py-3 text-sm text-muted">
-        {date ? `${t.confirmed} ${date}.` : t.notConfirmed}
+        {sheet.undeclared > 0 ? t.incomplete : date ? `${t.confirmed} ${date}.` : t.notConfirmed}
       </p>
 
       {sheet.categories.map((c) => (
@@ -81,7 +85,7 @@ export function AllergenSheetView({
                 <p className="font-bold">
                   {p.name} {!p.available && <span className="text-xs font-semibold text-muted">{t.unavailable}</span>}
                 </p>
-                <p className="mt-1 text-sm text-muted">{p.allergens.length ? `${t.contains} : ${p.allergens.map(name).join(', ')}` : t.none}</p>
+                <p className="mt-1 text-sm text-muted">{p.allergens.length ? `${t.contains} : ${p.allergens.map(name).join(', ')}` : p.declared ? t.none : t.unknown}</p>
               </li>
             ))}
           </ul>
@@ -110,21 +114,27 @@ export function AllergenSheetView({
                     <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-semibold">
                       {p.name} {!p.available && <span className="text-xs font-normal text-muted">{t.unavailable}</span>}
                     </th>
-                    {ALLERGEN_KEYS.map((k) => {
-                      const has = p.allergens.includes(k);
-                      return (
-                        <td key={k} className="px-0 py-2.5 text-center">
-                          {has ? (
-                            <>
-                              <span aria-hidden className="text-accent">●</span>
-                              <span className="sr-only">{`${t.contains} : ${name(k)}`}</span>
-                            </>
-                          ) : (
-                            <span className="sr-only">—</span>
-                          )}
-                        </td>
-                      );
-                    })}
+                    {!p.declared ? (
+                      <td colSpan={ALLERGEN_KEYS.length} className="px-3 py-2.5 text-center text-xs font-semibold text-warn">
+                        {t.unknown}
+                      </td>
+                    ) : (
+                      ALLERGEN_KEYS.map((k) => {
+                        const has = p.allergens.includes(k);
+                        return (
+                          <td key={k} className="px-0 py-2.5 text-center">
+                            {has ? (
+                              <>
+                                <span aria-hidden className="text-accent">●</span>
+                                <span className="sr-only">{`${t.contains} : ${name(k)}`}</span>
+                              </>
+                            ) : (
+                              <span className="sr-only">—</span>
+                            )}
+                          </td>
+                        );
+                      })
+                    )}
                   </tr>
                 ))}
               </tbody>

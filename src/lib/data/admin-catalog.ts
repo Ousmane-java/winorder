@@ -13,6 +13,7 @@ export type AdminProductRow = {
   menuExtraCents: number | null;
   imageUrl: string | null;
   allergens: string[];
+  allergensDeclared: boolean;
   isAvailable: boolean;
   isFeatured: boolean;
   ingredients: { key: string; fr: string; en?: string }[];
@@ -68,6 +69,7 @@ function toAdminCatalog(rows: CatalogRows): AdminCatalog {
       menuExtraCents: p.menu_extra_cents,
       imageUrl: p.image_url,
       allergens: p.allergens,
+      allergensDeclared: p.allergens_declared,
       isAvailable: p.is_available,
       isFeatured: p.is_featured,
       ingredients: (Array.isArray(p.ingredients) ? p.ingredients : []).flatMap((i) => {

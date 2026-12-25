@@ -339,6 +339,7 @@ async function database() {
     for (const c of checks) assert.ok(c.hint.length > 10 && c.href.startsWith('/admin/'), c.id);
     ok('contrôles de mise en ligne : fiche, médiateur et allergènes bloquants ; origine et relecture en avertissement ; messages et liens fournis');
 
+    await admin.from('products').update({ allergens_declared: true }).eq('tenant_id', idC);
     await admin.from('tenant_legal').upsert({ ...fullRow(idC, 'Société C'), allergens_confirmed_at: new Date().toISOString(), review_confirmed_at: new Date().toISOString() }, { onConflict: 'tenant_id' });
     checks = await legalChecks(idC);
     assert.ok(checks.every((c) => c.ok), JSON.stringify(checks.filter((c) => !c.ok)));

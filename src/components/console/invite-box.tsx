@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { useToast } from '@/components/admin/toast';
 
-export type Invite = { email: string; link: string | null; existing: boolean };
+export type Invite = { email: string; link: string | null; existing: boolean; emailed: boolean };
 
 /** Sur la fiche d'un snack : le lien ne dure qu'une heure, l'opérateur doit pouvoir en refaire un après la création. */
 export function ResendInvite({ slug }: { slug: string }) {
@@ -25,7 +25,7 @@ export function ResendInvite({ slug }: { slug: string }) {
           const res = await resendSnackManagerInvitation(slug);
           setBusy(false);
           if (!res.ok) return toast(res.error, 'error');
-          setInvite({ email: res.email, link: res.link, existing: res.existingAccount });
+          setInvite({ email: res.email, link: res.link, existing: res.existingAccount, emailed: res.emailed });
         }}
       >
         <Send className="size-4" aria-hidden />
@@ -36,13 +36,17 @@ export function ResendInvite({ slug }: { slug: string }) {
   );
 }
 
-export function InviteBox({ invite }: { invite: { email: string; link: string | null; existing: boolean } }) {
+export function InviteBox({ invite }: { invite: Invite }) {
   const toast = useToast();
-  if (invite.existing) return <p className="mt-4 rounded-card bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">{invite.email} avait déjà un compte : il est rattaché à ce snack comme gérant, son mot de passe n’a pas changé.</p>;
+  if (invite.existing) return <p className="mt-4 rounded-card bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">{invite.email} avait déjà un compte : il est rattaché à ce snack comme gérant, son mot de passe n’a pas changé.{invite.emailed ? ' Un e-mail vient de l’en informer.' : ' Aucun e-mail n’est parti : préviens cette personne.'}</p>;
   return (
     <div className="mt-4 space-y-2 rounded-card border border-line bg-bg p-4">
-      <p className="text-sm font-bold">Lien d’invitation pour {invite.email}</p>
-      <p className="text-sm text-muted">Valable 1 heure, utilisable une seule fois. L’envoi automatique par e-mail arrive : en attendant, transmets-le par un canal sûr (message privé, pas un groupe).</p>
+      {invite.emailed ? (
+        <p role="status" className="text-sm font-bold text-ok">Invitation envoyée par e-mail à {invite.email}.</p>
+      ) : (
+        <p role="status" className="text-sm font-bold text-warn">L’e-mail n’est pas parti : transmets ce lien à {invite.email}.</p>
+      )}
+      <p className="text-sm text-muted">{invite.emailed ? 'En secours, voici le même lien. ' : ''}Valable 1 heure, utilisable une seule fois. Canal sûr uniquement (message privé, pas un groupe).</p>
       <div className="flex gap-2">
         <Input readOnly aria-label="Lien d’invitation" value={invite.link ?? ''} onFocus={(e) => e.currentTarget.select()} />
         <Button

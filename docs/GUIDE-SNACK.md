@@ -21,10 +21,11 @@ Les adresses ci-dessous utilisent `http://localhost:3210`. Une fois en ligne, re
 2. **Contact** : téléphone, Instagram, adresse.
 3. **Modèle** : design (Maison, Street ou Bistro) et carte de départ.
 4. **Horaires et services** : ouverture, sur place, à emporter.
-5. **Gérant** : son e-mail. Un **lien d'invitation** s'affiche.
+5. **Gérant** : son e-mail. L'**invitation part par e-mail** avec un lien pour choisir son mot de passe.
    - Valable **1 heure**, utilisable **une seule fois**.
-   - Il n'est **pas envoyé par e-mail** : copie-le et envoie-le toi-même en message privé.
-   - Expiré ? Fiche du snack → carte Équipe → **Nouveau lien d'invitation**.
+   - L'écran te dit si l'e-mail est parti. Le même lien reste affiché en secours.
+   - « L'e-mail n'est pas parti » (Resend pas encore branché, adresse refusée) : copie le lien et envoie-le en message privé.
+   - Expiré ? Fiche du snack → carte Équipe → **Nouveau lien d'invitation** (un nouvel e-mail part).
 6. **Vérification** : la liste de ce qui manque. Termine la création.
 
 ## 3. Compléter avant de publier
@@ -34,7 +35,7 @@ Obligatoire (bloque la mise en ligne) :
 - **Médiateur de la consommation**.
 - **Allergènes vérifiés**.
 
-> **Attention aux allergènes.** La carte de départ n'en a que très peu de remplis. Remplis-les **produit par produit avant** de cocher « J'ai vérifié ». Sinon le site affiche « aucun allergène majeur déclaré », même sur un burger : c'est un risque pour le client et pour le snack.
+> **Allergènes.** Dans **Catalogue**, chaque produit doit avoir ses allergènes cochés, ou la case « ne contient aucun de ces 14 allergènes ». Tant qu'un produit n'est pas rempli, le site affiche « Allergènes non renseignés » (jamais « aucun allergène »), il est masqué par le filtre allergènes, et la mise en ligne reste bloquée. Le bandeau « produits sans allergènes renseignés » permet de tous les passer en revue. La carte de départ est à remplir.
 
 Conseillé : vraies photos, logo, vrais prix, textes légaux relus par un professionnel.
 Dans « Hébergeur » (infos légales), mets le vrai hébergeur (ex. Vercel) une fois en ligne.
@@ -110,10 +111,10 @@ Deux rôles différents, sur **ton** domaine Winorder (les snacks n'ont rien à 
 - **Resend** = le robot qui envoie les e-mails automatiques.
 
 ### Ce qui est envoyé automatiquement
-Compte créé dans « Mon équipe », mot de passe réinitialisé, écran de service coupé (au gérant **et à toi**), paiement bloqué, remboursement échoué, résumé du soir, rappel des ruptures le matin, rappel de fermeture.
+Invitation du gérant à la création, compte créé dans « Mon équipe », mot de passe réinitialisé, écran de service coupé (au gérant **et à toi**), paiement bloqué, remboursement échoué, résumé du soir, rappel des ruptures le matin, rappel de fermeture.
 Expéditeur : « Nom du snack via Winorder ». Si on répond, la réponse va à l'e-mail de contact du snack.
 
-**Pas envoyé** : le lien d'invitation du gérant à la création (à copier à la main).
+L'invitation du gérant contient un lien secret : elle part tout de suite, le journal ne garde pas le lien, et elle ne se « relance » pas. Pour renvoyer : fiche du snack → **Nouveau lien d'invitation**.
 
 ### A. Zoho (boîte de réception)
 1. Crée le compte sur zoho.eu et ajoute ton domaine.

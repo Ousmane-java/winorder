@@ -4,7 +4,7 @@ import { Info, MapPin } from 'lucide-react';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import type { CatalogProduct } from '@/lib/catalog/types';
-import { productAllergens } from '@/lib/design/allergens';
+import { allergensKnown, productAllergens } from '@/lib/design/allergens';
 import { cn } from '@/lib/utils';
 import { useSite } from '../../site-context';
 import { useDesign } from './use-design';
@@ -35,10 +35,13 @@ export function AllergenChips({ product, className }: { product: CatalogProduct;
   const { dict } = useSite();
   const d = useDesign();
   const list = productAllergens(product);
+  const known = allergensKnown(product);
   return (
     <div className={className}>
-      <p className="text-xs font-bold uppercase tracking-wide text-muted">{d.allergens.contains}</p>
-      {list.length === 0 ? (
+      <p className="text-xs font-bold uppercase tracking-wide text-muted">{known ? d.allergens.contains : d.allergens.title}</p>
+      {!known ? (
+        <p className="mt-1 text-sm font-semibold text-warn">{d.allergens.unknown}</p>
+      ) : list.length === 0 ? (
         <p className="mt-1 text-sm text-muted">{d.allergens.noneDeclared}</p>
       ) : (
         <ul className="mt-1.5 flex flex-wrap gap-1.5">

@@ -89,6 +89,12 @@ export async function saveLegal(slug: string, input: LegalInput): Promise<Action
     }
   }
 
+  // « Allergènes vérifiés » : impossible à cocher tant qu'un produit n'est pas renseigné
+  if (v.allergensConfirmed && !existing.allergensConfirmedAt) {
+    const { count } = await admin.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('allergens_declared', false);
+    if (count) return fail(`${count} produit(s) sans allergènes renseignés : complète-les dans « Carte » avant de confirmer.`);
+  }
+
   const now = new Date().toISOString();
   const reviewAt = v.reviewConfirmed ? existing.reviewConfirmedAt ?? now : null;
   const allergensAt = v.allergensConfirmed ? existing.allergensConfirmedAt ?? now : null;

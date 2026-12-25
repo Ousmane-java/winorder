@@ -222,7 +222,7 @@ async function findUserByEmail(db: Db, email: string): Promise<string | null> {
 
 export const INVITATION_MINUTES = 60;
 
-export type InviteResult = { ok: true; email: string; existingAccount: boolean; link: string | null } | Fail;
+export type InviteResult = { ok: true; email: string; existingAccount: boolean; link: string | null; emailed: boolean } | Fail;
 
 /**
  * Invite le gérant principal : crée son compte avec un mot de passe aléatoire que PERSONNE ne connaît,
@@ -269,10 +269,10 @@ export async function inviteManager(db: Db, actor: Actor, slug: string, input: u
   if (ob) await db.from('tenant_onboarding').update(row).eq('tenant_id', tenant.id);
   else await db.from('tenant_onboarding').insert({ tenant_id: tenant.id, created_by: actor.id, ...row });
 
-  await notifyManagerInvitation({ to: email, tenantName: tenant.name, tenantSlug: tenant.slug, link, existingAccount: !created, expiresInMinutes: INVITATION_MINUTES });
+  const mail = await notifyManagerInvitation({ to: email, tenantId: tenant.id, tenantName: tenant.name, tenantSlug: tenant.slug, link, existingAccount: !created, expiresInMinutes: INVITATION_MINUTES });
   // jamais le lien ni un mot de passe dans le journal d'audit
   await audit({ actorId: actor.id, actorEmail: actor.email, tenantId: tenant.id, tenantSlug: tenant.slug, action: 'tenant.manager_invited', details: { email, existingAccount: !created } });
-  return { ok: true, email, existingAccount: !created, link };
+  return { ok: true, email, existingAccount: !created, link, emailed: mail.sent };
 }
 
 /** Renvoie une invitation : nouveau lien à usage unique pour un gérant qui n'a pas encore choisi son mot de passe. */
@@ -291,9 +291,9 @@ export async function resendManagerInvitation(db: Db, actor: Actor, slug: string
   if (!hashed) return fail('Impossible de fabriquer un nouveau lien.');
   const link = `${siteUrl.replace(/\/$/, '')}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=recovery`;
   await db.from('tenant_onboarding').update({ invited_at: new Date().toISOString(), invitation_count: (ob?.invitation_count ?? 0) + 1 }).eq('tenant_id', tenant.id);
-  await notifyManagerInvitation({ to: email, tenantName: tenant.name, tenantSlug: tenant.slug, link, existingAccount: false, expiresInMinutes: INVITATION_MINUTES });
+  const mail = await notifyManagerInvitation({ to: email, tenantId: tenant.id, tenantName: tenant.name, tenantSlug: tenant.slug, link, existingAccount: false, expiresInMinutes: INVITATION_MINUTES });
   await audit({ actorId: actor.id, actorEmail: actor.email, tenantId: tenant.id, tenantSlug: tenant.slug, action: 'tenant.manager_invitation_resent', details: { email } });
-  return { ok: true, email, existingAccount: false, link };
+  return { ok: true, email, existingAccount: false, link, emailed: mail.sent };
 }
 
 /* ------------------------------------------------------------------ changement d'état */
@@ -324,7 +324,14 @@ export async function transitionTenant(
 
   let forced = false;
   if (verdict.checksRequired) {
-    const summary = summarizeGoLive(await runGoLiveChecks(db, tenant.id));
+    let results = await runGoLiveChecks(db, tenant.id);
+    // Reprise après une pause : un produit ajouté depuis sans allergènes renseignés ne doit pas empêcher de rouvrir en plein
+    // service (le site l'affiche « non renseigné »). La première mise en ligne, elle, l'exige.
+    if (from === 'paused') {
+      const { data: legal } = await db.from('tenant_legal').select('allergens_confirmed_at').eq('tenant_id', tenant.id).maybeSingle();
+      if (legal?.allergens_confirmed_at) results = results.filter((r) => r.key !== 'allergens-confirmed');
+    }
+    const summary = summarizeGoLive(results);
     if (!summary.ready) {
       if (to === 'pending_review' || !wantsForce) {
         return { ok: false, error: `Ce snack n’est pas prêt : ${summary.blockers.map((b) => `${b.label} (${b.detail})`).join(' · ')}`, blockers: summary.blockers };

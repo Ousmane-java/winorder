@@ -1,6 +1,7 @@
 /** Les types d'e-mails automatiques destinés aux gérants et à l'équipe (jamais aux clients, jamais de marketing). */
 export type EmailKind =
   | 'team_invite'
+  | 'manager_invite'
   | 'password_reset_notice'
   | 'test'
   | 'screen_offline'
@@ -31,6 +32,7 @@ export type KindInfo = {
 
 export const KINDS: Record<EmailKind, KindInfo> = {
   team_invite: { kind: 'team_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation et bienvenue', description: 'Quand un compte est créé pour toi sur un snack.' },
+  manager_invite: { kind: 'manager_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation du gérant', description: 'Le lien pour choisir son mot de passe quand un snack est créé.' },
   password_reset_notice: { kind: 'password_reset_notice', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Mot de passe réinitialisé', description: 'Quand ton gérant réinitialise ton mot de passe.' },
   test: { kind: 'test', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'E-mail de test', description: 'Envoyé à ta demande pour vérifier la réception.' },
   screen_offline: { kind: 'screen_offline', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Écran de cuisine éteint pendant le service', description: 'Le snack est ouvert mais aucun écran de service n’est connecté : les commandes arriveraient dans le vide.' },

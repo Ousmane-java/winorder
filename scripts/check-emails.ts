@@ -14,7 +14,7 @@ import { esc, safeUrl } from '../src/lib/email/escape';
 import { notifyManagers, notifyTeamInvite } from '../src/lib/email/events';
 import { detectIncidents, notificationDue, runEmailMaintenance, runScheduledMails, syncIncidents } from '../src/lib/email/jobs';
 import { KINDS, OPTIONAL_KINDS, isEnabled, type EmailKind } from '../src/lib/email/kinds';
-import { enqueueEmail, processOutbox, redactSecrets, requeueEmail, safePayload } from '../src/lib/email/outbox';
+import { enqueueEmail, processOutbox, redactSecrets, requeueEmail, safePayload, sendSecretEmail } from '../src/lib/email/outbox';
 import { sanitizeError } from '../src/lib/email/resend';
 import { closureRemindersDue, digestsDue, localToInstant, morningDue, serviceWindow } from '../src/lib/email/schedule';
 import { renderEmail, type EmailData } from '../src/lib/email/templates';
@@ -57,6 +57,8 @@ const EVIL = '<script>alert(1)</script> "><img src=x onerror=alert(1)>';
 
 function sampleData(kind: EmailKind): EmailData[EmailKind] {
   switch (kind) {
+    case 'manager_invite':
+      return { email: 'marie@example.test', link: 'https://winorder.test/auth/confirm?token_hash=abc&type=recovery', loginUrl: 'https://winorder.test/login', expiresInMinutes: 60 };
     case 'team_invite':
       return { role: 'staff', email: 'marie@example.test', loginUrl: 'https://winorder.test/login', invitedBy: EVIL };
     case 'password_reset_notice':
@@ -100,7 +102,7 @@ function templates() {
     }
     assert.equal(subjects.size, 2, `${kind} : objets FR et EN différents`);
   }
-  ok('les 12 modèles, en FR et en EN : objet sur une ligne, HTML mobile, version texte, aucune balise injectée par un nom de snack, de produit ou de personne');
+  ok('les 13 modèles, en FR et en EN : objet sur une ligne, HTML mobile, version texte, aucune balise injectée par un nom de snack, de produit ou de personne');
 
   const danger = renderEmail('daily_digest', sampleData('daily_digest') as never, { locale: 'fr', tenantName: 'Test', settingsUrl: 'javascript:alert(1)' });
   assert.ok(danger.html.includes('&lt;script&gt;'), 'le nom du produit est affiché, échappé');
@@ -359,6 +361,23 @@ async function database() {
     assert.equal(sentRows.length, 1);
     assert.equal(sentRows[0]!.provider_id, 'resend-id-1');
     ok('envoi simulé : « Nom du snack via Winorder », Reply-To = contact du snack, clé d’idempotence, identifiant du fournisseur conservé');
+
+    // lien secret (invitation du gérant) : envoyé avec le lien, jamais gardé dans le journal, jamais relancé
+    const secretCalls: Call[] = [];
+    const secretData = { email: m1.email, link: 'https://winorder.test/auth/confirm?token_hash=JETON-SECRET-123456&type=recovery', loginUrl: 'https://winorder.test/login', expiresInMinutes: 60 };
+    const stored = { ...secretData, link: 'https://winorder.test/auth/confirm?lien-non-enregistre' };
+    const status = await sendSecretEmail({ kind: 'manager_invite', to: m1.email, tenantId: tenant.id, data: secretData, stored }, { fetchImpl: fakeFetch([json(200, { id: 'resend-secret-1' })], secretCalls) });
+    assert.equal(status, 'sent');
+    assert.ok(String(secretCalls[0]!.init.body).includes('JETON-SECRET-123456'), 'l’e-mail envoyé contient bien le lien');
+    const [kept] = await rows({ kind: 'manager_invite', recipient: m1.email });
+    assert.ok(kept && kept.status === 'sent' && kept.provider_id === 'resend-secret-1');
+    assert.ok(!JSON.stringify(kept).includes('JETON-SECRET'), 'le journal ne contient jamais le jeton');
+    const failed = await sendSecretEmail({ kind: 'manager_invite', to: m2.email, tenantId: tenant.id, data: secretData, stored }, { fetchImpl: fakeFetch([json(500, { message: 'panne' })], []) });
+    assert.equal(failed, 'failed');
+    const [lost] = await rows({ kind: 'manager_invite', recipient: m2.email });
+    assert.equal(await requeueEmail(lost!.id), false, 'sans le lien, on ne relance pas : on refait une invitation');
+    await admin.from('email_outbox').delete().in('id', [kept.id, lost!.id]);
+    ok('invitation du gérant : envoyée avec son lien, qui n’est ni enregistré ni relancé');
 
     // échec temporaire → nouvel essai avec attente croissante
     const calls2: Call[] = [];

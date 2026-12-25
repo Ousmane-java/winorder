@@ -48,6 +48,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
   const [featured, setFeatured] = useState(product?.isFeatured ?? false);
   const [available, setAvailable] = useState(product?.isAvailable ?? true);
   const [allergens, setAllergens] = useState<string[]>(product?.allergens ?? []);
+  const [noAllergen, setNoAllergen] = useState((product?.allergensDeclared ?? false) && (product?.allergens.length ?? 0) === 0);
   const [ingredients, setIngredients] = useState(product?.ingredients ?? []);
   const [links, setLinks] = useState<AdminLink[]>(initialLinks);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +75,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
         menuExtraCents: extra,
         imageUrl,
         allergens,
+        allergensDeclared: allergens.length > 0 || noAllergen,
         isFeatured: featured,
         isAvailable: available,
         ingredients: ingredients.filter((i) => i.fr.trim()).map((i) => ({ key: i.key, fr: i.fr.trim(), en: i.en?.trim() || undefined })),
@@ -298,7 +300,10 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
                     key={a}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setAllergens((l) => (on ? l.filter((x) => x !== a) : [...l, a]))}
+                    onClick={() => {
+                      setNoAllergen(false);
+                      setAllergens((l) => (on ? l.filter((x) => x !== a) : [...l, a]));
+                    }}
                     className={cn('rounded-full border px-3 py-1.5 text-sm font-semibold transition', on ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:border-ink/30')}
                   >
                     {dict.allergens[a]}
@@ -306,6 +311,23 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
                 );
               })}
             </div>
+            <label className="mt-4 flex items-start gap-3 border-t border-line pt-4">
+              <input
+                type="checkbox"
+                checked={noAllergen}
+                onChange={(e) => {
+                  setNoAllergen(e.target.checked);
+                  if (e.target.checked) setAllergens([]);
+                }}
+                className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]"
+              />
+              <span className="font-bold">Ce produit ne contient aucun de ces 14 allergènes</span>
+            </label>
+            {!noAllergen && allergens.length === 0 && (
+              <p role="status" className="mt-3 rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-semibold text-warn">
+                Non renseigné : ton site affiche « demande à l’équipe avant de commander ».
+              </p>
+            )}
           </Card>
         </div>
       </div>

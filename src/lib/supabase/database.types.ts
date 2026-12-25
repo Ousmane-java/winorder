@@ -503,14 +503,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "allergens": (string)[],"category_id": string,"created_at": string,"description": NonNullable<Json>,"id": string,"image_url": string | null,"ingredients": NonNullable<Json>,"is_available": boolean,"is_featured": boolean,"menu_extra_cents": number | null,"name": NonNullable<Json>,"origin": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"updated_at": string,"visual": string | null
+                    "allergens": (string)[],"allergens_declared": boolean,"category_id": string,"created_at": string,"description": NonNullable<Json>,"id": string,"image_url": string | null,"ingredients": NonNullable<Json>,"is_available": boolean,"is_featured": boolean,"menu_extra_cents": number | null,"name": NonNullable<Json>,"origin": NonNullable<Json>,"price_cents": number,"sort_order": number,"tenant_id": string,"updated_at": string,"visual": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allergens"?: (string)[],"category_id": string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name": NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string,"visual"?: string | null
+                    "allergens"?: (string)[],"allergens_declared"?: boolean,"category_id": string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name": NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents": number,"sort_order"?: number,"tenant_id": string,"updated_at"?: string,"visual"?: string | null
                   }
                   Update: {
-                    "allergens"?: (string)[],"category_id"?: string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name"?: NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string,"visual"?: string | null
+                    "allergens"?: (string)[],"allergens_declared"?: boolean,"category_id"?: string,"created_at"?: string,"description"?: NonNullable<Json>,"id"?: string,"image_url"?: string | null,"ingredients"?: NonNullable<Json>,"is_available"?: boolean,"is_featured"?: boolean,"menu_extra_cents"?: number | null,"name"?: NonNullable<Json>,"origin"?: NonNullable<Json>,"price_cents"?: number,"sort_order"?: number,"tenant_id"?: string,"updated_at"?: string,"visual"?: string | null
                   }
                   Relationships: [
                     {

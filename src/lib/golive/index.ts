@@ -22,7 +22,7 @@ export function registerGoLiveCheck(check: GoLiveCheck): void {
 export async function loadGoLiveContext(db: Db, tenantId: string): Promise<GoLiveContext | null> {
   const [tenant, products, options, categories, members, payments] = await Promise.all([
     db.from('tenants').select('*').eq('id', tenantId).maybeSingle(),
-    db.from('products').select('id, category_id, price_cents, image_url, is_available, allergens').eq('tenant_id', tenantId),
+    db.from('products').select('id, category_id, price_cents, image_url, is_available, allergens, allergens_declared').eq('tenant_id', tenantId),
     db.from('options').select('image_url').eq('tenant_id', tenantId),
     db.from('categories').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('is_active', true),
     db.from('tenant_members').select('user_id').eq('tenant_id', tenantId).eq('role', 'manager'),

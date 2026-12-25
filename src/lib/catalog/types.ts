@@ -50,6 +50,8 @@ export type CatalogProduct = {
   /** origine de la viande du produit (ex. « Bœuf : France »), null si non renseignée */
   origin: Localized | null;
   allergens: string[];
+  /** false : le snack n'a rien renseigné (à ne JAMAIS présenter comme « sans allergène ») */
+  allergensDeclared: boolean;
   isAvailable: boolean;
   isFeatured: boolean;
   /** Peut-on commander ce produit seul ? (indisponible si un groupe obligatoire est épuisé) */

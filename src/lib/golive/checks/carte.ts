@@ -39,19 +39,18 @@ export const prixCheck: GoLiveCheck = {
   },
 };
 
-/** Allergènes : il n'existe pas de case « aucun allergène vérifié » ; on regarde donc la part de produits qui en déclarent au moins un. */
+/** Allergènes : chaque produit doit dire ce qu'il contient, ou qu'il ne contient aucun des 14. */
 export const allergenesCheck: GoLiveCheck = {
   key: 'allergens',
   label: 'Allergènes',
   level: 'warning',
   group: 'carte',
   run: ({ tenant, products }) => {
-    const withAllergens = products.filter((p) => p.allergens.length > 0).length;
-    const share = pct(withAllergens, products.length);
-    const ok = products.length > 0 && share >= 50;
+    const unknown = products.filter((p) => !p.allergens_declared).length;
+    const ok = products.length > 0 && unknown === 0;
     return {
       ok,
-      detail: products.length === 0 ? 'Aucun produit.' : `${share} % des produits ont leurs allergènes renseignés. Ils sont à afficher avant l’achat : vérifie chaque produit (les boissons peuvent légitimement n’en avoir aucun).`,
+      detail: products.length === 0 ? 'Aucun produit.' : ok ? 'Tous les produits sont renseignés.' : `${unknown} produit(s) sur ${products.length} sans allergènes renseignés.`,
       href: ok ? undefined : `/admin/${tenant.slug}/catalog`,
     };
   },

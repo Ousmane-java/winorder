@@ -3,13 +3,13 @@ import type { Catalog } from '@/lib/catalog/types';
 import { ALLERGEN_KEYS } from './platform';
 import { isMeatGroupName } from './meat';
 
-export type AllergenRow = { id: string; name: string; allergens: string[]; origin: string | null; available: boolean };
+export type AllergenRow = { id: string; name: string; allergens: string[]; declared: boolean; origin: string | null; available: boolean };
 export type AllergenSheet = {
   categories: { id: string; name: string; products: AllergenRow[] }[];
   /** viandes (produits ou options) dont l'origine est renseignée */
   origins: { group: string | null; name: string; origin: string }[];
-  /** nombre de produits sans aucun allergène indiqué */
-  withoutAllergens: number;
+  /** nombre de produits dont le snack n'a rien renseigné */
+  undeclared: number;
 };
 
 const KNOWN = new Set<string>(ALLERGEN_KEYS);
@@ -26,6 +26,7 @@ export function buildAllergenSheet(catalog: Catalog, locale: Locale): AllergenSh
           id: p.id,
           name: loc(p.name, locale),
           allergens: ALLERGEN_KEYS.filter((k) => p.allergens.includes(k)) as string[],
+          declared: p.allergensDeclared || p.allergens.some((a) => KNOWN.has(a)),
           origin: p.origin ? loc(p.origin, locale) || null : null,
           available: p.isAvailable,
         })),
@@ -39,6 +40,6 @@ export function buildAllergenSheet(catalog: Catalog, locale: Locale): AllergenSh
   }
   for (const p of catalog.products) if (p.origin) origins.push({ group: null, name: loc(p.name, locale), origin: loc(p.origin, locale) });
 
-  const withoutAllergens = catalog.products.filter((p) => !p.allergens.some((a) => KNOWN.has(a))).length;
-  return { categories, origins, withoutAllergens };
+  const undeclared = categories.reduce((n, c) => n + c.products.filter((p) => !p.declared).length, 0);
+  return { categories, origins, undeclared };
 }

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
-import { deleteProduct, duplicateProduct, moveProduct, setProductFlag, setProductPrice } from '@/app/actions/admin/catalog';
+import { declareNoAllergen, deleteProduct, duplicateProduct, moveProduct, setProductFlag, setProductPrice } from '@/app/actions/admin/catalog';
 import type { AdminCategory, AdminProductRow } from '@/lib/data/admin-catalog';
 import { loc } from '@/i18n/config';
 import { centsToInput, cn, formatPrice, parseEuroToCents } from '@/lib/utils';
@@ -30,12 +30,16 @@ export function ProductList({
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [onlyUnknown, setOnlyUnknown] = useState(false);
 
   const q = query.trim().toLowerCase();
-  const visible = useMemo(
-    () => (q ? products.filter((p) => loc(p.name, 'fr').toLowerCase().includes(q) || loc(p.name, 'en').toLowerCase().includes(q)) : products),
-    [products, q],
-  );
+  const unknown = products.filter((p) => !p.allergensDeclared).length;
+  const reviewing = onlyUnknown && unknown > 0;
+  const filtering = !!q || reviewing;
+  const visible = useMemo(() => {
+    const list = q ? products.filter((p) => loc(p.name, 'fr').toLowerCase().includes(q) || loc(p.name, 'en').toLowerCase().includes(q)) : products;
+    return reviewing ? list.filter((p) => !p.allergensDeclared) : list;
+  }, [products, q, reviewing]);
 
   const patch = (id: string, change: Partial<AdminProductRow>) =>
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, ...change } : p)));
@@ -69,6 +73,15 @@ export function ProductList({
       patch(p.id, { priceCents: before });
       toast(res.error, 'error');
     } else toast('Prix mis à jour');
+  };
+
+  const noAllergen = async (p: AdminProductRow) => {
+    patch(p.id, { allergensDeclared: true });
+    const res = await declareNoAllergen(slug, p.id);
+    if (!res.ok) {
+      patch(p.id, { allergensDeclared: false });
+      toast(res.error, 'error');
+    } else toast(`${loc(p.name, 'fr')} : aucun des 14 allergènes`);
   };
 
   const move = async (p: AdminProductRow, dir: 'up' | 'down') => {
@@ -110,13 +123,24 @@ export function ProductList({
         </Link>
       </div>
 
+      {unknown > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-warn/35 bg-warn-soft px-4 py-3">
+          <p className="min-w-0 flex-1 basis-60 text-sm font-semibold text-warn">
+            {unknown} produit{unknown > 1 ? 's' : ''} sans allergènes renseignés : tes clients voient « demande à l’équipe ».
+          </p>
+          <button type="button" aria-pressed={reviewing} onClick={() => setOnlyUnknown((v) => !v)} className={buttonClasses('secondary', 'sm')}>
+            {reviewing ? 'Voir toute la carte' : 'Les renseigner'}
+          </button>
+        </div>
+      )}
+
       {categories.length === 0 && (
         <EmptyState title="Aucune catégorie" text="Crée d’abord une catégorie (Tacos, Burgers, Boissons…) dans l’onglet Catégories." />
       )}
 
       {categories.map((cat) => {
         const rows = visible.filter((p) => p.categoryId === cat.id);
-        if (q && rows.length === 0) return null;
+        if (filtering && rows.length === 0) return null;
         return (
           <section key={cat.id} aria-label={loc(cat.name, 'fr')}>
             <div className="mb-3 flex items-center gap-3">
@@ -138,10 +162,10 @@ export function ProductList({
                 {rows.map((p, i) => (
                   <li key={p.id} className={cn('group flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3', !p.isAvailable && 'bg-ink/[0.025]')}>
                     <div className="flex flex-col opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 max-sm:hidden">
-                      <button type="button" aria-label="Monter" disabled={i === 0 || !!q} onClick={() => move(p, 'up')} className="grid size-5 place-items-center rounded text-muted hover:text-ink disabled:opacity-25">
+                      <button type="button" aria-label="Monter" disabled={i === 0 || filtering} onClick={() => move(p, 'up')} className="grid size-5 place-items-center rounded text-muted hover:text-ink disabled:opacity-25">
                         <ArrowUp className="size-3.5" aria-hidden />
                       </button>
-                      <button type="button" aria-label="Descendre" disabled={i === rows.length - 1 || !!q} onClick={() => move(p, 'down')} className="grid size-5 place-items-center rounded text-muted hover:text-ink disabled:opacity-25">
+                      <button type="button" aria-label="Descendre" disabled={i === rows.length - 1 || filtering} onClick={() => move(p, 'down')} className="grid size-5 place-items-center rounded text-muted hover:text-ink disabled:opacity-25">
                         <ArrowDown className="size-3.5" aria-hidden />
                       </button>
                     </div>
@@ -158,7 +182,18 @@ export function ProductList({
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
                         {p.menuExtraCents != null && <span>Menu +{formatPrice(p.menuExtraCents)}</span>}
                         {p.groupCount > 0 && <span>{p.groupCount} choix à faire</span>}
+                        {!p.allergensDeclared && <Badge tone="warn">Allergènes à renseigner</Badge>}
                       </p>
+                      {reviewing && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Link href={`/admin/${slug}/catalog/products/${p.id}`} className={buttonClasses('secondary', 'sm')}>
+                            Cocher les allergènes
+                          </Link>
+                          <button type="button" onClick={() => noAllergen(p)} className={buttonClasses('secondary', 'sm')}>
+                            Aucun des 14
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {editing === p.id ? (
