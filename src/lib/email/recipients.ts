@@ -37,3 +37,16 @@ export async function managersWanting(tenantId: string, kind: EmailKind): Promis
   const [managers, prefs] = await Promise.all([tenantMembers(tenantId, 'manager'), loadPreferences(tenantId)]);
   return managers.filter((m) => isEnabled(kind, prefs.get(m.userId)?.get(kind)));
 }
+
+/** Les opérateurs Winorder (alertes de la plateforme). */
+export async function platformOperators(): Promise<{ userId: string; email: string }[]> {
+  const admin = createSupabaseAdminClient();
+  const { data } = await admin.from('platform_admins').select('user_id');
+  const out: { userId: string; email: string }[] = [];
+  for (const a of data ?? []) {
+    const { data: u } = await admin.auth.admin.getUserById(a.user_id);
+    const email = parseEmail(u.user?.email ?? '');
+    if (email) out.push({ userId: a.user_id, email });
+  }
+  return out;
+}

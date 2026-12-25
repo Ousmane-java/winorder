@@ -42,7 +42,7 @@ async function Domains() {
     <>
       <PageHeader title="Domaines" description="Adresses de tous les snacks : domaines personnalisés, vérification DNS, activation chez l’hébergeur et Apple Pay." />
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <Stat label="Domaines personnalisés" value={String(custom.length)} />
         <Stat label="Vérifiés" value={String(custom.filter((d) => d.status === 'verified').length)} />
         <Stat label="En attente ou à corriger" value={String(custom.filter((d) => d.status !== 'verified').length)} />
@@ -78,7 +78,7 @@ async function Domains() {
                     <Td>{d.kind === 'generic' ? <span className="text-muted">—</span> : <>{hostingBadge(d.hosting_state, d.status === 'verified')}{d.hosting_error && <span className="mt-1 block max-w-xs text-xs text-danger">{d.hosting_error}</span>}</>}</Td>
                     <Td>{d.kind === 'generic' ? <span className="text-muted">—</span> : appleBadge(d.apple_pay_state, d.status === 'verified')}</Td>
                     <Td className="whitespace-nowrap text-sm text-muted">{d.kind === 'generic' ? '—' : d.last_checked_at ? ago(d.last_checked_at) : 'jamais'}</Td>
-                    <Td>{d.kind === 'custom' && <DomainActions id={d.id} domain={d.domain} verified={d.status === 'verified'} hostingManual={hosting.mode === 'manual'} applePayEnabled={applePay} />}</Td>
+                    <Td>{d.kind === 'custom' && <DomainActions id={d.id} domain={d.domain} verified={d.status === 'verified'} hosted={d.hosting_state === 'ok'} hostingManual={hosting.mode === 'manual'} applePayEnabled={applePay} />}</Td>
                   </tr>
                 ))}
               </tbody>

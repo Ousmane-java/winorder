@@ -15,10 +15,10 @@ const slugSchema = z.string().min(2).max(60);
 const idSchema = z.string().uuid();
 
 /** Rafraîchit l'écran de service : fait expirer les commandes oubliées puis renvoie l'état à jour. */
-export async function loadBoard(slug: string): Promise<BoardState | null> {
+export async function loadBoard(slug: string, started = false): Promise<BoardState | null> {
   try {
     const access = await assertOperational(slugSchema.parse(slug), 'staff');
-    return await loadBoardState(access.tenant);
+    return await loadBoardState(access.tenant, { alive: started === true });
   } catch {
     return null;
   }

@@ -186,3 +186,7 @@ export function formatTimeString(hhmm: string, locale: 'fr' | 'en'): string {
 export function todayIn(timeZone: string): string {
   return businessDate(new Date(), timeZone);
 }
+
+/** Au-delà de ce silence, l’écran de service est considéré comme coupé (il donne un signe de vie toutes les 10 s,
+ *  et au moins une fois par minute même quand l’onglet est en arrière-plan). */
+export const SCREEN_SILENCE_MS = 2 * 60_000;

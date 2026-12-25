@@ -38,14 +38,32 @@ async function Payments() {
           {mode === 'demo' ? 'Serveur en mode démonstration : fausse carte, aucun vrai débit.' : 'Le paiement en ligne n’est pas configuré sur ce serveur.'}
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <Stat label="Encaissé en ligne" value={euro(total.online)} hint="30 derniers jours" />
         <Stat label="Encaissé au comptoir" value={euro(total.counter)} hint="30 derniers jours" />
         <Stat label="Commission estimée" value={euro(total.fees)} hint="taux de chaque snack × paiements en ligne" />
       </div>
 
       <Card title="Snack par snack" className="mt-6" padded={false}>
-        <div className="overflow-x-auto">
+        <ul className="divide-y divide-line lg:hidden">
+          {rows.length === 0 && <li className="p-5 text-sm text-muted">Aucun snack.</li>}
+          {rows.map((t) => (
+            <li key={t.id} className="px-4 py-3.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 font-bold">{t.name}</p>
+                <Link href={`/admin/${t.slug}/settings`} className="shrink-0 font-bold text-accent hover:underline">Configurer</Link>
+              </div>
+              <p className="mt-1 text-muted">
+                Stripe : {t.stripeAccount ? (t.chargesEnabled ? 'prêt' : 'incomplet') : 'aucun'} · en ligne {t.payOnlineEnabled ? 'activé' : 'non activé'} · commission {(t.feeBps / 100).toFixed(1)} %
+              </p>
+              <p className="mt-1 tabular-nums">
+                En ligne <strong>{euro(t.onlineRevenue)}</strong> · comptoir <strong>{euro(t.counterRevenue)}</strong> · ma part <strong>{euro(t.feeCents)}</strong>
+                {t.refunded > 0 && ` · ${t.refunded} remboursée(s)`}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[860px]">
             <thead className="border-b border-line bg-bg/60">
               <tr><Th>Snack</Th><Th>Compte Stripe</Th><Th>Option activée</Th><Th className="text-right">Commission</Th><Th className="text-right">En ligne</Th><Th className="text-right">Comptoir</Th><Th className="text-right">Ma part</Th><Th className="text-right">Remboursées</Th><Th /></tr>
@@ -74,10 +92,10 @@ async function Payments() {
           <ul className="divide-y divide-line">
             {refunds.length === 0 && <li className="p-5 text-sm text-muted">Aucun remboursement.</li>}
             {refunds.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-5 py-3 text-[14.5px]">
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[14.5px]">
                 <span className="w-12 font-bold tabular-nums">#{r.number}</span>
-                <span className="min-w-0 flex-1 truncate">{r.customer} <span className="text-muted">· {r.tenantName}</span></span>
-                <span className="font-semibold tabular-nums">{euro(r.totalCents)}</span>
+                <span className="min-w-0 flex-1 basis-[calc(100%-4rem)] truncate sm:basis-0">{r.customer} <span className="text-muted">· {r.tenantName}</span></span>
+                <span className="ml-auto font-semibold tabular-nums sm:ml-0">{euro(r.totalCents)}</span>
                 <span className="w-24 text-right text-xs text-muted">{ago(r.createdAt)}</span>
               </li>
             ))}

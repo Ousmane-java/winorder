@@ -45,8 +45,8 @@ async function Orders({ searchParams }: Pick<PageProps<'/console/orders'>, 'sear
           </a>
         }
       />
-      <form method="get" className="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <input name="q" defaultValue={f.q} placeholder="N° ou prénom du client" aria-label="Recherche" className="h-11 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] lg:col-span-2" />
+      <form method="get" className="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 grid-cols-2 lg:grid-cols-7">
+        <input name="q" defaultValue={f.q} placeholder="N° ou prénom du client" aria-label="Recherche" className="h-11 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] col-span-2" />
         <Select name="tenant" defaultValue={f.tenant} aria-label="Snack">
           <option value="">Tous les snacks</option>
           {(tenants.data ?? []).map((t) => (
@@ -73,7 +73,7 @@ async function Orders({ searchParams }: Pick<PageProps<'/console/orders'>, 'sear
           <option value="online">En ligne</option>
           <option value="counter">Comptoir</option>
         </Select>
-        <button type="submit" className={buttonClasses('primary', 'md') + ' sm:col-span-2 lg:col-span-6'}>
+        <button type="submit" className={buttonClasses('primary', 'md') + ' col-span-2 lg:col-span-1'}>
           Filtrer
         </button>
       </form>
@@ -90,7 +90,7 @@ async function Orders({ searchParams }: Pick<PageProps<'/console/orders'>, 'sear
               <li key={o.id} className="space-y-2 px-5 py-3.5">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14.5px]">
                   <span className="w-12 font-bold tabular-nums">#{o.number}</span>
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-0">
                     <strong>{o.customer}</strong>{' '}
                     <span className="text-muted">
                       ·{' '}
@@ -103,10 +103,10 @@ async function Orders({ searchParams }: Pick<PageProps<'/console/orders'>, 'sear
                   <Badge tone={o.method === 'online' ? 'accent' : 'neutral'}>{o.method === 'online' ? 'En ligne' : 'Comptoir'}</Badge>
                   {o.paymentStatus === 'refunded' && <Badge tone="warn">Remboursée</Badge>}
                   <Badge tone={st.tone}>{st.label}</Badge>
-                  <strong className="w-20 text-right tabular-nums">{euro(o.totalCents)}</strong>
+                  <strong className="ml-auto w-20 text-right tabular-nums sm:ml-0">{euro(o.totalCents)}</strong>
                   <span className="w-24 text-right text-xs text-muted">{ago(o.createdAt)}</span>
                 </div>
-                {o.summary && <p className="truncate text-sm text-muted">{o.summary}</p>}
+                {o.summary && <p className="line-clamp-2 text-sm text-muted sm:line-clamp-1">{o.summary}</p>}
                 <OrderRowActions id={o.id} slug={o.tenantSlug} active={active} paid={o.paymentStatus === 'paid'} online={o.method === 'online'} hasDevice={o.hasDevice} />
               </li>
             );

@@ -1,0 +1,332 @@
+[
+  {
+    "file": "tacos-1-viande.jpg",
+    "products": [
+      "Tacos 1 viande",
+      "Tacos 4 viandes"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "tacos-2-viandes.jpg",
+    "products": [
+      "Tacos 2 viandes"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "tacos-3-viandes.jpg",
+    "products": [
+      "Tacos 3 viandes",
+      "Galette Big Burger"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "burger-kebab.jpg",
+    "products": [
+      "Burger Kebab"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "hamburger.jpg",
+    "products": [
+      "Hamburger"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "big-burger.jpg",
+    "products": [
+      "Big Burger"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "triple-burger.jpg",
+    "products": [
+      "Triple Burger"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "chicken.jpg",
+    "products": [
+      "Chicken"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "chicken-double.jpg",
+    "products": [
+      "Chicken Double"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "country.jpg",
+    "products": [
+      "Country"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "country-double.jpg",
+    "products": [
+      "Country Double"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "cordon-bleu.jpg",
+    "products": [
+      "Cordon Bleu"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "blueburger.jpg",
+    "products": [
+      "Blueburger"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "gourmand.jpg",
+    "products": [
+      "Gourmand"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "vegetarien.jpg",
+    "products": [
+      "Végétarien"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "sandwich-kebab.jpg",
+    "products": [
+      "Kebab"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "brochette-poulet.jpg",
+    "products": [
+      "Brochette poulet"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "kofte.jpg",
+    "products": [
+      "Kofte"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "saucisse-turc.jpg",
+    "products": [
+      "Saucisse turc"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "merguez.jpg",
+    "products": [
+      "Merguez"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "galette-kebab.jpg",
+    "products": [
+      "Galette Kebab"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "galette-tenders.jpg",
+    "products": [
+      "Galette Tenders"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "galette-mini.jpg",
+    "products": [
+      "Galette Mini"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "salade-fromagere.jpg",
+    "products": [
+      "Salade Fromagère"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "salade-tenders.jpg",
+    "products": [
+      "Salade Tenders"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "frites.jpg",
+    "products": [
+      "Frites"
+    ],
+    "options": [
+      "Frites"
+    ],
+    "cover": false
+  },
+  {
+    "file": "frites-cheddar.jpg",
+    "products": [
+      "Frites cheddar"
+    ],
+    "options": [
+      "Frites cheddar"
+    ],
+    "cover": false
+  },
+  {
+    "file": "oasis-tropical-33cl.jpg",
+    "products": [
+      "Oasis Tropical 33cl"
+    ],
+    "options": [
+      "Oasis Tropical 33cl"
+    ],
+    "cover": false
+  },
+  {
+    "file": "oasis-pcf-33cl.jpg",
+    "products": [
+      "Oasis Pomme Cassis Framboise 33cl"
+    ],
+    "options": [
+      "Oasis Pomme Cassis Framboise 33cl"
+    ],
+    "cover": false
+  },
+  {
+    "file": "oasis-tropical-50cl.jpg",
+    "products": [
+      "Oasis Tropical 50cl"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "oasis-pcf-50cl.jpg",
+    "products": [
+      "Oasis Pomme Cassis Framboise 50cl"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "coca-cola-33cl.jpg",
+    "products": [],
+    "options": [
+      "Coca-Cola 33cl"
+    ],
+    "cover": false
+  },
+  {
+    "file": "eau-50cl.jpg",
+    "products": [
+      "Eau 50cl"
+    ],
+    "options": [
+      "Eau 50cl"
+    ],
+    "cover": false
+  },
+  {
+    "file": "tarte-au-daim.jpg",
+    "products": [
+      "Tarte au Daim"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "tiramisu.jpg",
+    "products": [
+      "Tiramisu"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "supplement-cheddar.jpg",
+    "products": [
+      "Supplément cheddar"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "supplement-gruyere.jpg",
+    "products": [
+      "Supplément gruyère"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "supplement-fromage-blanc.jpg",
+    "products": [
+      "Supplément fromage blanc"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "sauce-en-plus.jpg",
+    "products": [
+      "Sauce en plus"
+    ],
+    "options": [],
+    "cover": false
+  },
+  {
+    "file": "couverture.jpg",
+    "products": [],
+    "options": [],
+    "cover": true
+  }
+]

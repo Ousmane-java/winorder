@@ -30,7 +30,7 @@ const STATUS: Record<string, { label: string; tone: 'neutral' | 'ok' | 'warn' | 
 const fmtDay = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const selectCls =
-  'h-11 appearance-none rounded-[10px] border border-line bg-surface px-3.5 pr-9 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15';
+  'h-11 w-full min-w-0 appearance-none rounded-[10px] sm:w-auto border border-line bg-surface px-3.5 pr-9 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15';
 
 export default function OrdersPage(props: PageProps<'/admin/[tenant]/orders'>) {
   return (
@@ -78,13 +78,13 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
         }
       />
 
-      <form method="get" className="mb-5 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
+      <form method="get" className="mb-4 grid grid-cols-2 items-center gap-2 rounded-card border border-line bg-surface p-3 sm:flex sm:flex-wrap sm:gap-3 sm:p-4">
         <input
           name="q"
           defaultValue={f.q}
           placeholder="Prénom ou n° de commande"
           aria-label="Rechercher"
-          className="h-11 min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
+          className="col-span-2 h-11 min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
         />
         {f.range === 'custom' && (
           <>

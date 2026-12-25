@@ -7,6 +7,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
 import { applySnackTemplate } from '../src/lib/templates/snack';
+import { applyDemoPhotos } from './demo-photos';
 import { DEFAULT_THEME } from '../src/lib/theme';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -133,6 +134,8 @@ async function main() {
     { onConflict: 'tenant_id' },
   );
   if (legalError) throw new Error(`tenant_legal: ${legalError.message}`);
+
+  await applyDemoPhotos(admin);
 
   console.log(`\nSnack de démo prêt : ${products} produits.`);
   console.log('Site        : http://localhost:3210/fr/demo');

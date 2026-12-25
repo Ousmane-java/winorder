@@ -8,6 +8,8 @@ import { deleteProduct, duplicateProduct, moveProduct, setProductFlag, setProduc
 import type { AdminCategory, AdminProductRow } from '@/lib/data/admin-catalog';
 import { loc } from '@/i18n/config';
 import { centsToInput, cn, formatPrice, parseEuroToCents } from '@/lib/utils';
+import { resolveVisual } from '@/lib/visuals';
+import { ItemImage } from '@/components/site/item-image';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge, Switch } from '@/components/ui/field';
 import { EmptyState } from './ui';
@@ -144,13 +146,18 @@ export function ProductList({
                       </button>
                     </div>
 
-                    <div className="min-w-0 flex-1 basis-48">
+                    <ItemImage
+                      src={p.imageUrl}
+                      visual={resolveVisual({ name: p.name, of: 'product', parent: categories.find((c) => c.id === p.categoryId)?.name })}
+                      className="size-14 shrink-0 rounded-[10px]"
+                    />
+                    <div className="min-w-0 flex-1 basis-40">
                       <Link href={`/admin/${slug}/catalog/products/${p.id}`} className={cn('block truncate text-[15px] font-bold hover:text-accent', !p.isAvailable && 'text-muted line-through decoration-1')}>
                         {loc(p.name, 'fr')}
                       </Link>
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
                         {p.menuExtraCents != null && <span>Menu +{formatPrice(p.menuExtraCents)}</span>}
-                        {p.groupCount > 0 && <span>{p.groupCount} groupe{p.groupCount > 1 ? 's' : ''} d’options</span>}
+                        {p.groupCount > 0 && <span>{p.groupCount} choix à faire</span>}
                       </p>
                     </div>
 

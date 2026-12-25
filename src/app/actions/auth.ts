@@ -62,7 +62,9 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
 
 export async function signOut() {
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  // « local » : seulement cet appareil. Sinon le gérant qui se déconnecte sur son téléphone couperait la tablette de la cuisine
+  // (« Se déconnecter partout » reste disponible dans Mon compte).
+  await supabase.auth.signOut({ scope: 'local' });
   redirect('/login');
 }
 

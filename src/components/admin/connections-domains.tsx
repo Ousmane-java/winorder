@@ -120,8 +120,15 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
             {d.status === 'verified' ? (
               <div className="mt-3 space-y-3">
                 <p className="text-sm text-muted">
-                  Ton site répond sur <strong className="text-ink">https://{d.domain}</strong>.{' '}
-                  {d.hostingState !== 'ok' && 'L’équipe Winorder termine l’activation chez l’hébergeur (en général sous un jour ouvré) : le domaine peut mettre un moment à répondre.'}
+                  {d.hostingState === 'ok' ? (
+                    <>
+                      Ton site répond sur <strong className="text-ink">https://{d.domain}</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Ton domaine est vérifié. L’équipe Winorder termine l’activation chez l’hébergeur (en général sous un jour ouvré). En attendant, partage et imprime ton adresse actuelle : <strong className="text-ink">https://{d.domain}</strong> ne répond pas encore.
+                    </>
+                  )}
                 </p>
                 {d.hostingError && <p className="rounded-[10px] bg-warn-soft px-3 py-2 text-sm text-warn">{d.hostingError}</p>}
                 <div className="flex flex-wrap gap-2">

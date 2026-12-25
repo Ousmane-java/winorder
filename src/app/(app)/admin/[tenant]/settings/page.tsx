@@ -32,39 +32,20 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
   return (
     <>
       <PageHeader title="Réglages" description="Horaires, modes de commande, délais et contact." />
-      <section className="mb-6 rounded-card border border-line bg-surface p-5" aria-label="Accès de l’équipe Winorder">
-        <h2 className="text-base font-bold">Ce que l’équipe Winorder peut faire sur ton snack</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
-          <li>Configurer ta carte, ton site, tes réglages et tes comptes pour t’aider à démarrer, à ta demande.</li>
-          <li>Voir les chiffres d’ensemble, la liste des commandes (numéro, prénom, montant) et l’état de ton écran, pour la facturation, le support et la détection de pannes ou de fraude.</li>
-          <li>Ne voit jamais les téléphones de tes clients, n’ouvre pas ton écran de service ni ton espace d’exploitation, et n’agit pas à ta place.</li>
-          <li>Chaque action de l’équipe Winorder est inscrite dans un journal.</li>
-        </ul>
-      </section>
-      <PaymentsCard
-        slug={slug}
-        mode={mode}
-        isOperator={role === 'operator'}
-        stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: pay?.platform_fee_bps ?? 0 }}
-      />
-      <NotificationSettingsSection slug={slug} />
-      <div className="mb-6">
-        <OrderFlowSettings
-          slug={slug}
-          initial={{
-            scheduleEnabled: t.schedule_enabled,
-            scheduleSlotMinutes: t.schedule_slot_minutes,
-            scheduleMinLeadMinutes: t.schedule_min_lead_minutes,
-            scheduleCapacity: t.schedule_capacity,
-            scheduleReleaseMinutes: t.schedule_release_minutes,
-            tableMode: t.table_mode === 'required' || t.table_mode === 'optional' ? t.table_mode : 'off',
-            tableCount: t.table_count,
-            customerCancelWindowMinutes: t.customer_cancel_window_minutes,
-            alertOrangeMinutes: t.alert_orange_minutes,
-            alertRedMinutes: t.alert_red_minutes,
-          }}
-        />
-      </div>
+      <nav aria-label="Aller à" className="sticky top-[65px] z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-bg/95 px-4 py-2 backdrop-blur lg:top-0">
+        {[
+          ['horaires', 'Horaires'],
+          ['commandes', 'Commandes'],
+          ['creneaux', 'Créneaux et tables'],
+          ['paiements', 'Paiements'],
+          ['emails', 'E-mails'],
+          ['contact', 'Contact'],
+        ].map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-4 py-2 text-sm font-bold transition hover:border-ink/30">
+            {label}
+          </a>
+        ))}
+      </nav>
       <SettingsForm
         slug={slug}
         onlineReady={mode === 'demo' || (mode === 'stripe' && Boolean(pay?.charges_enabled))}
@@ -86,6 +67,45 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
           deliveryLinks: parseDeliveryLinks(t.delivery_links),
         }}
       />
+      <div className="mt-6 space-y-6 pb-24">
+        <div id="creneaux" className="scroll-mt-32">
+        <OrderFlowSettings
+          slug={slug}
+          initial={{
+            scheduleEnabled: t.schedule_enabled,
+            scheduleSlotMinutes: t.schedule_slot_minutes,
+            scheduleMinLeadMinutes: t.schedule_min_lead_minutes,
+            scheduleCapacity: t.schedule_capacity,
+            scheduleReleaseMinutes: t.schedule_release_minutes,
+            tableMode: t.table_mode === 'required' || t.table_mode === 'optional' ? t.table_mode : 'off',
+            tableCount: t.table_count,
+            customerCancelWindowMinutes: t.customer_cancel_window_minutes,
+            alertOrangeMinutes: t.alert_orange_minutes,
+            alertRedMinutes: t.alert_red_minutes,
+          }}
+        />
+        </div>
+        <div id="paiements" className="scroll-mt-32">
+      <PaymentsCard
+        slug={slug}
+        mode={mode}
+        isOperator={role === 'operator'}
+        stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: pay?.platform_fee_bps ?? 0 }}
+      />
+        </div>
+        <div id="emails" className="scroll-mt-32">
+          <NotificationSettingsSection slug={slug} />
+        </div>
+        <details className="rounded-card border border-line bg-surface px-5 py-4">
+          <summary className="cursor-pointer font-bold">Ce que l’équipe Winorder peut faire sur ton snack</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+            <li>Configurer ta carte, ton site, tes réglages et tes comptes pour t’aider à démarrer, à ta demande.</li>
+            <li>Voir les chiffres d’ensemble, la liste des commandes (numéro, prénom, montant) et l’état de ton écran, pour la facturation, le support et la détection de pannes ou de fraude.</li>
+            <li>Ne voit jamais les téléphones de tes clients, n’ouvre pas ton écran de service ni ton espace d’exploitation, et n’agit pas à ta place.</li>
+            <li>Chaque action de l’équipe Winorder est inscrite dans un journal.</li>
+          </ul>
+        </details>
+      </div>
     </>
   );
 }

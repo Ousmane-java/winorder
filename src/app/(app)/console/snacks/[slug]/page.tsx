@@ -8,7 +8,7 @@ import { emptyDaily, loadAlerts, loadAudit, loadTenantDaily, loadTenantDetail, l
 import { parseDeliveryLinks, platformName } from '@/lib/data/delivery';
 import { parseHours } from '@/lib/data/tenant';
 import { parseTheme } from '@/lib/theme';
-import { DAY_KEYS } from '@/lib/service';
+import { DAY_KEYS, SCREEN_SILENCE_MS } from '@/lib/service';
 import { loadStats } from '@/lib/data/stats';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { runGoLiveChecks, summarizeGoLive } from '@/lib/golive';
@@ -22,6 +22,7 @@ import { BarChart, ShareBar, euro } from '@/components/admin/charts';
 import { Card, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 import { LiveRefresh } from '@/components/console/live';
 import { SnackControls } from '@/components/console/snack-controls';
+import { ResendInvite } from '@/components/console/invite-box';
 import { AlertList, ORDER_STATUS, TenantStatus, ago, isRecent } from '@/components/console/ui';
 import { searchAllOrders } from '@/lib/data/platform';
 
@@ -65,7 +66,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
   const links = parseDeliveryLinks(row.delivery_links);
   const theme = parseTheme(row.theme);
   const pauseText = row.pause_message && typeof row.pause_message === 'object' ? ((row.pause_message as { fr?: string }).fr ?? null) : null;
-  const screenOk = isRecent(row.service_last_seen_at, 3 * 60_000);
+  const screenOk = isRecent(row.service_last_seen_at, SCREEN_SILENCE_MS);
   const goLiveSummary = summarizeGoLive(goLive);
   const resumable = (row.status === 'draft' || row.status === 'configuring') && onboarding && onboarding.currentStep !== 'done';
   const today = series[series.length - 1]!;
@@ -106,8 +107,8 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         </section>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Aujourd’hui" value={String(today.orders)} hint={`${euro(today.revenue)} · commandes`} />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Aujourd’hui" value={String(today.orders)} hint={`commandes · ${euro(today.revenue)}`} />
         <Stat label="7 derniers jours" value={String(week.orders)} hint={euro(week.revenue)} />
         <Stat label="30 jours" value={String(s.orders)} hint={`${euro(s.revenue)} · panier moyen ${euro(stats.totals.average)}`} />
         <Stat label="Paiements en ligne" value={euro(s.onlineRevenue)} hint={`${s.onlineOrders} commande(s) · ma part ${euro(s.feeCents)}`} />
@@ -230,6 +231,11 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
               </li>
             ))}
           </ul>
+          {detail.members.some((m) => m.role === 'manager' && !m.lastSignInAt && m.email === onboarding?.managerEmail) && (
+            <div className="border-t border-line px-5 py-3">
+              <ResendInvite slug={slug} />
+            </div>
+          )}
           <p className="border-t border-line px-5 py-3 text-sm"><Link href={'/admin/' + slug + '/team'} className="font-bold text-accent hover:underline">Gérer l’équipe</Link></p>
         </Card>
         <Card title="Facturation" actions={<Link href="/console/billing" className="text-sm font-bold text-accent hover:underline">Échéances</Link>}>

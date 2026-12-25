@@ -64,7 +64,9 @@ function sampleData(kind: EmailKind): EmailData[EmailKind] {
     case 'test':
       return { settingsUrl: 'https://winorder.test/admin/x/settings' };
     case 'screen_offline':
-      return { minutes: 12, serviceUrl: 'https://winorder.test/service/x', reminder: 1 };
+      return { minutes: 12, serviceUrl: 'https://winorder.test/service/x', reminder: 1, waiting: 3 };
+    case 'screen_offline_platform':
+      return { minutes: 12, waiting: 3, phone: EVIL, consoleUrl: 'https://winorder.test/console/snacks/x', reminder: 0 };
     case 'payment_blocked':
       return { reason: 'account_incomplete', settingsUrl: 'https://winorder.test/admin/x/settings' };
     case 'refund_failed':
@@ -245,12 +247,13 @@ function schedule() {
   const min = (n: number) => new Date(t0.getTime() + n * 60_000);
   assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: null, notifiedCount: 0 }, min(4)), false);
   assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: null, notifiedCount: 0 }, min(5)), true);
-  assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: min(5), notifiedCount: 1 }, min(64)), false);
-  assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: min(5), notifiedCount: 1 }, min(65)), true);
+  assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: null, notifiedCount: 0 }, t0, true), true);
+  assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: min(5), notifiedCount: 1 }, min(14)), false);
+  assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: min(5), notifiedCount: 1 }, min(15)), true);
   assert.equal(notificationDue('screen_offline', { openedAt: t0, lastNotifiedAt: min(300), notifiedCount: 4 }, min(9999)), false);
   assert.equal(notificationDue('refund_failed', { openedAt: t0, lastNotifiedAt: null, notifiedCount: 0 }, t0), true);
   assert.equal(notificationDue('refund_failed', { openedAt: t0, lastNotifiedAt: t0, notifiedCount: 1 }, min(9999)), false);
-  ok('alertes : seules les alertes d’écran, de paiement et de remboursement sont retenues ; premier e-mail après 5 min, rappels espacés et limités');
+  ok('alertes : seules les alertes d’écran, de paiement et de remboursement sont retenues ; immédiat en plein service (sinon 5 min), rappels espacés et limités');
 }
 
 /* ------------------------------------------------------------------ avec la base de données */
@@ -450,10 +453,10 @@ async function database() {
     assert.ok(acts.some((x) => x.action === 'notify' && x.number === 1));
     assert.equal(await countKind('screen_offline'), before + 2);
     await syncIncidents({ detected: det, now: min(6), tenantIds: [tenant.id], deps: { now: min(6) } });
-    await syncIncidents({ detected: det, now: min(30), tenantIds: [tenant.id], deps: { now: min(30) } });
+    await syncIncidents({ detected: det, now: min(12), tenantIds: [tenant.id], deps: { now: min(12) } });
     assert.equal(await countKind('screen_offline'), before + 2);
     ok('écran éteint : un incident, aucun e-mail avant 5 min, puis un seul e-mail par gérant, jamais en double même si le planificateur repasse');
-    acts = await syncIncidents({ detected: det, now: min(70), tenantIds: [tenant.id], deps: { now: min(70) } });
+    acts = await syncIncidents({ detected: det, now: min(20), tenantIds: [tenant.id], deps: { now: min(20) } });
     assert.ok(acts.some((x) => x.action === 'notify' && x.number === 2));
     assert.equal(await countKind('screen_offline'), before + 4);
     acts = await syncIncidents({ detected: [], now: min(80), tenantIds: [tenant.id], deps: { now: min(80) } });
@@ -465,7 +468,18 @@ async function database() {
     const incidents = (await admin.from('alert_incidents').select('resolved_at').eq('tenant_id', tenant.id)).data ?? [];
     assert.equal(incidents.length, 2);
     assert.equal(incidents.filter((i) => i.resolved_at === null).length, 1);
-    ok('rappel après 1 h si non résolu ; incident résolu quand l’alerte disparaît ; une nouvelle panne = un nouvel incident = un nouvel e-mail');
+
+    // ----- panne en plein service : immédiat, gérants ET opérateurs, avec les commandes en attente
+    await syncIncidents({ detected: [], now: min(130), tenantIds: [tenant.id], deps: { now: min(130) } });
+    await admin.from('tenants').update({ service_last_seen_at: new Date(min(197).getTime()).toISOString() }).eq('id', tenant.id);
+    const beforeOps = await countKind('screen_offline_platform');
+    const beforeMgr = await countKind('screen_offline');
+    const urgent = await syncIncidents({ detected: det, now: min(200), tenantIds: [tenant.id], deps: { now: min(200) } });
+    assert.deepEqual(urgent.map((x) => x.action), ['open', 'notify']);
+    assert.equal(await countKind('screen_offline'), beforeMgr + 2);
+    assert.ok((await countKind('screen_offline_platform')) > beforeOps, 'l’opérateur est prévenu aussi');
+    ok('écran coupé en plein service : e-mail immédiat aux gérants et à l’opérateur');
+    ok('rappel après 10 min si non résolu ; incident résolu quand l’alerte disparaît ; une nouvelle panne = un nouvel incident = un nouvel e-mail');
 
     // ----- e-mails programmés (soir, matin, fermetures) dans le fuseau du snack
     const scheduledCount = async (kind: string) => (await rows({ kind })).length;

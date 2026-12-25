@@ -4,7 +4,8 @@ import { audit } from '@/lib/audit';
 import { runGoLiveChecks, summarizeGoLive } from '@/lib/golive';
 import type { Db, GoLiveResult } from '@/lib/golive/types';
 import { applySnackTemplate } from '@/lib/templates/snack';
-import { DEFAULT_THEME } from '@/lib/theme';
+import { DEFAULT_THEME, parseTheme } from '@/lib/theme';
+import { FONT_PAIRS, isTemplateKey, TEMPLATES } from '@/lib/design/templates';
 import type { Json } from '@/lib/supabase/database.types';
 import { notifyManagerInvitation, notifyTenantStateChange } from './notify';
 import { canTransition, cleanReason, isTenantState, MIN_REASON_LENGTH, type TenantState } from './states';
@@ -165,7 +166,10 @@ export async function saveOnboardingStep(db: Db, actor: Actor, slug: string, ste
         }
       }
     }
-    await db.from('tenants').update({ theme_template: themeTemplate }).eq('id', tenant.id);
+    // le gabarit vient avec ses polices, comme quand on le choisit dans « Mon site »
+    const pair = isTemplateKey(themeTemplate) ? FONT_PAIRS.find((f) => f.key === TEMPLATES[themeTemplate].fontPairs[0]) : undefined;
+    const theme = pair ? { ...parseTheme(tenant.theme), fonts: { heading: pair.heading, body: pair.body }, headingUpper: pair.upper } : null;
+    await db.from('tenants').update({ theme_template: themeTemplate, ...(theme ? { theme: json(theme) } : {}) }).eq('id', tenant.id);
     await db.from('tenant_onboarding').update({ menu_template: menuTemplate }).eq('tenant_id', tenant.id);
   } else if (step === 'hours') {
     const parsed = hoursSchema.safeParse(input);

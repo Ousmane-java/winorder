@@ -396,7 +396,7 @@ export async function loadAlerts(): Promise<Alert[]> {
     add({ id: 'platform-paused', severity: 'critical', title: 'Interrupteur général activé', detail: 'Plus aucune commande ne peut être passée, sur aucun snack.', href: '/console/system' });
   }
 
-  const { openStatus, activeClosure, parseClosures } = await import('@/lib/service');
+  const { openStatus, activeClosure, parseClosures, SCREEN_SILENCE_MS } = await import('@/lib/service');
   const { parseHours } = await import('./tenant');
   const mode = paymentsMode();
 
@@ -405,7 +405,7 @@ export async function loadAlerts(): Promise<Alert[]> {
     const open = openStatus(parseHours(t.opening_hours), t.timezone, new Date(now)).isOpen && !activeClosure(parseClosures(t.closures), t.timezone, new Date(now));
     const seen = t.service_last_seen_at ? new Date(t.service_last_seen_at).getTime() : 0;
     // ouvert, commandes actives, mais personne ne regarde l'écran : les commandes arriveraient dans le vide
-    if (open && t.ordering_enabled && now - seen > 3 * 60_000) {
+    if (open && t.ordering_enabled && now - seen > SCREEN_SILENCE_MS) {
       add({
         id: `screen-${t.id}`,
         severity: 'critical',

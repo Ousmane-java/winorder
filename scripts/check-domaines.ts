@@ -440,10 +440,12 @@ async function baseDeDonnees() {
     assert.deepEqual(lk.data, [], 'un sous-domaine à deux niveaux n’est pas une adresse automatique');
     ok('résolution publique : domaine vérifié (insensible à la casse), adresse automatique d’un snack existant, rien d’autre');
 
+    assert.equal((await anon.rpc('primary_domain', { p_slug: a.slug })).data, null, 'vérifié mais pas encore actif chez l’hébergeur : pas encore donné aux clients');
+    await admin.from('tenant_domains').update({ hosting_state: 'ok' }).eq('tenant_id', a.id).eq('domain', domain);
     const pd = await anon.rpc('primary_domain', { p_slug: a.slug });
     assert.equal(pd.data, domain);
     assert.equal((await anon.rpc('primary_domain', { p_slug: b.slug })).data, null);
-    ok('domaine principal exposé seulement s’il est vérifié');
+    ok('domaine principal exposé seulement s’il est vérifié ET actif chez l’hébergeur');
 
     // confidentialité
     const peek = await anon.from('tenant_domains').select('*');

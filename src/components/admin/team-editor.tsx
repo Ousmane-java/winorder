@@ -57,7 +57,7 @@ export function TeamEditor({ slug, members, viewerRole, selfId }: { slug: string
           <ul className="divide-y divide-line">
             {members.map((m) => (
               <li key={m.userId} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                <span className="min-w-0 flex-1 truncate font-semibold">{m.email}</span>
+                <span className="min-w-0 flex-1 basis-full break-all font-semibold sm:basis-0">{m.email}</span>
                 {isOperator ? (
                   <Select
                     aria-label={`Rôle de ${m.email}`}

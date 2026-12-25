@@ -5,7 +5,7 @@ import { parseHours } from '@/lib/data/tenant';
 import { parseClosures } from '@/lib/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { LIMITS, siteUrl } from './config';
-import { notifyManagers } from './events';
+import { notifyManagers, notifyOperators } from './events';
 import { processOutbox, tenantMail, type Deps, type ProcessSummary } from './outbox';
 import { loadPreferences, tenantMembers } from './recipients';
 import { isEnabled, type EmailKind } from './kinds';
@@ -38,7 +38,8 @@ export function detectIncidents(alerts: { id: string }[]): DetectedIncident[] {
  * puis des rappels espacés, en nombre limité. `reminders[k]` = minutes d'attente avant le rappel n° k+1.
  */
 export const POLICY: Record<IncidentKind, { firstAfterMinutes: number; reminders: number[] }> = {
-  screen_offline: { firstAfterMinutes: 5, reminders: [60, 180, 180] },
+  // écran : immédiat s’il tombe en plein service (voir screenContext) ; 5 min de marge seulement à l’ouverture
+  screen_offline: { firstAfterMinutes: 5, reminders: [10, 30, 60] },
   payment_blocked: { firstAfterMinutes: 5, reminders: [240, 720] },
   refund_failed: { firstAfterMinutes: 0, reminders: [] },
 };
@@ -46,12 +47,33 @@ export const POLICY: Record<IncidentKind, { firstAfterMinutes: number; reminders
 type IncidentRow = { id: string; tenant_id: string; kind: string; opened_at: string; last_notified_at: string | null; notified_count: number };
 
 /** Faut-il (re)notifier cet incident à l'instant `now` ? Pure : testée sans base. */
-export function notificationDue(kind: IncidentKind, incident: { openedAt: Date; lastNotifiedAt: Date | null; notifiedCount: number }, now: Date): boolean {
+export function notificationDue(kind: IncidentKind, incident: { openedAt: Date; lastNotifiedAt: Date | null; notifiedCount: number }, now: Date, urgent = false): boolean {
   const p = POLICY[kind];
-  if (incident.notifiedCount === 0) return now.getTime() - incident.openedAt.getTime() >= p.firstAfterMinutes * 60_000;
+  if (incident.notifiedCount === 0) return urgent || now.getTime() - incident.openedAt.getTime() >= p.firstAfterMinutes * 60_000;
   const wait = p.reminders[incident.notifiedCount - 1];
   if (wait === undefined || !incident.lastNotifiedAt) return false;
   return now.getTime() - incident.lastNotifiedAt.getTime() >= wait * 60_000;
+}
+
+/** L’écran tombe « en plein service » s’il donnait signe de vie il y a peu, ou si des commandes attendent. */
+async function screenContext(tenantId: string, now: Date): Promise<{ seenMinutes: number | null; waiting: number; phone: string | null; urgent: boolean }> {
+  const admin = createSupabaseAdminClient();
+  const [{ data: t }, { count }] = await Promise.all([
+    admin.from('tenants').select('service_last_seen_at, phone').eq('id', tenantId).maybeSingle(),
+    admin
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .in('status', ['awaiting_payment', 'preparing'])
+      // une commande en ligne pas encore payée n’est pas à préparer
+      .or('payment_method.eq.counter,status.eq.preparing')
+      // une commande « pour plus tard » ne compte que lorsque son heure approche
+      .or(`scheduled_for.is.null,scheduled_for.lte.${new Date(now.getTime() + 20 * 60_000).toISOString()}`)
+      .gte('created_at', new Date(now.getTime() - 3 * 3_600_000).toISOString()),
+  ]);
+  const seenMinutes = t?.service_last_seen_at ? Math.max(1, Math.round((now.getTime() - new Date(t.service_last_seen_at).getTime()) / 60_000)) : null;
+  const waiting = count ?? 0;
+  return { seenMinutes, waiting, phone: t?.phone || null, urgent: waiting > 0 || (seenMinutes !== null && seenMinutes <= 30) };
 }
 
 export type IncidentAction = { tenantId: string; kind: IncidentKind; action: 'open' | 'notify' | 'resolve'; number?: number };
@@ -94,7 +116,8 @@ export async function syncIncidents(opts: { detected: DetectedIncident[]; now: D
       await admin.from('alert_incidents').update({ last_seen_at: now.toISOString() }).eq('id', row.id);
     }
 
-    const due = notificationDue(d.kind, { openedAt: new Date(row.opened_at), lastNotifiedAt: row.last_notified_at ? new Date(row.last_notified_at) : null, notifiedCount: row.notified_count }, now);
+    const screen = d.kind === 'screen_offline' ? await screenContext(d.tenantId, now) : null;
+    const due = notificationDue(d.kind, { openedAt: new Date(row.opened_at), lastNotifiedAt: row.last_notified_at ? new Date(row.last_notified_at) : null, notifiedCount: row.notified_count }, now, screen?.urgent);
     if (!due) continue;
     const number = row.notified_count + 1;
     actions.push({ tenantId: d.tenantId, kind: d.kind, action: 'notify', number });
@@ -102,10 +125,12 @@ export async function syncIncidents(opts: { detected: DetectedIncident[]; now: D
 
     const base = `${siteUrl()}/admin/${tm.slug}`;
     const dedupe = (r: { userId: string }) => `incident:${row!.id}:n${number}:${r.userId}`;
-    if (d.kind === 'screen_offline') {
-      const { data: t } = await admin.from('tenants').select('service_last_seen_at').eq('id', d.tenantId).maybeSingle();
-      const seen = t?.service_last_seen_at ? new Date(t.service_last_seen_at).getTime() : null;
-      await notifyManagers({ tenantId: d.tenantId, kind: 'screen_offline', data: { minutes: seen ? Math.max(1, Math.round((now.getTime() - seen) / 60_000)) : null, serviceUrl: `${siteUrl()}/service/${tm.slug}`, reminder: number - 1 }, dedupe }, opts.deps);
+    if (screen) {
+      await notifyManagers({ tenantId: d.tenantId, kind: 'screen_offline', data: { minutes: screen.seenMinutes, waiting: screen.waiting, serviceUrl: `${siteUrl()}/service/${tm.slug}`, reminder: number - 1 }, dedupe }, opts.deps);
+      // l’opérateur : au début de la panne, puis une fois si elle dure
+      if (number <= 2) {
+        await notifyOperators({ tenantId: d.tenantId, kind: 'screen_offline_platform', data: { minutes: screen.seenMinutes, waiting: screen.waiting, phone: screen.phone, reminder: number - 1, consoleUrl: `${siteUrl()}/console/snacks/${tm.slug}` }, dedupe: (r) => `incident:${row!.id}:n${number}:op:${r.userId}` }, opts.deps);
+      }
     } else if (d.kind === 'payment_blocked') {
       await notifyManagers({ tenantId: d.tenantId, kind: 'payment_blocked', data: { reason: 'account_incomplete', settingsUrl: `${base}/settings` }, dedupe }, opts.deps);
     } else {
@@ -241,7 +266,7 @@ export async function runScheduledMails(opts: { now: Date; dryRun?: boolean; ten
 
 export type JobReport = { incidents: IncidentAction[]; scheduled: ScheduledItem[]; outbox: ProcessSummary | null };
 
-/** Ce que fait le planificateur toutes les ~5 minutes : incidents d'alerte, e-mails programmés, nouveaux essais d'envoi. */
+/** Ce que fait le planificateur chaque minute : incidents d'alerte, e-mails programmés, nouveaux essais d'envoi. */
 export async function runEmailJobs(opts: { now?: Date; dryRun?: boolean; alerts?: { id: string }[]; tenantIds?: string[]; deps?: Deps } = {}): Promise<JobReport> {
   const now = opts.now ?? new Date();
   let alerts = opts.alerts;

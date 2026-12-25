@@ -64,9 +64,9 @@ export function Stat({
   tone?: 'neutral' | 'up' | 'down';
 }) {
   return (
-    <div className="rounded-card border border-line bg-surface p-5">
-      <p className="text-sm font-semibold text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-extrabold tracking-tight tabular-nums">{value}</p>
+    <div className="h-full rounded-card border border-line bg-surface p-4 sm:p-5">
+      <p className="text-sm font-semibold leading-tight text-muted">{label}</p>
+      <p className="mt-2 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">{value}</p>
       {hint && (
         <p className={cn('mt-1.5 text-sm font-semibold', tone === 'up' && 'text-ok', tone === 'down' && 'text-danger', tone === 'neutral' && 'text-muted')}>
           {hint}
@@ -89,13 +89,13 @@ export function EmptyState({ title, text, action }: { title: string; text?: stri
 export function Table({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-[15px]">{children}</table>
+      <table className="w-full text-left text-[15px] sm:min-w-[560px]">{children}</table>
     </div>
   );
 }
 
-export const th = 'border-b border-line px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted';
-export const td = 'border-b border-line/70 px-4 py-3 align-middle';
+export const th = 'border-b border-line px-2.5 py-3 text-xs font-bold sm:px-4 uppercase tracking-wide text-muted';
+export const td = 'border-b border-line/70 px-2.5 py-3 align-middle sm:px-4';
 
 export function PageSkeleton() {
   return (

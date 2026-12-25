@@ -1,7 +1,7 @@
 import 'server-only';
 import { siteUrl } from './config';
 import { enqueueEmail, tenantMail, type Deps, type EnqueueResult } from './outbox';
-import { managersWanting } from './recipients';
+import { managersWanting, platformOperators } from './recipients';
 import type { EmailData } from './templates';
 import type { EmailKind } from './kinds';
 
@@ -70,6 +70,18 @@ export async function notifyManagers<K extends EmailKind>(n: ManagerNotification
     }
     return { queued, skipped };
   }, { queued: 0, skipped: 0 });
+}
+
+/** Envoie à chaque opérateur Winorder. */
+export async function notifyOperators<K extends EmailKind>(n: ManagerNotification<K>, deps?: Deps): Promise<{ queued: number }> {
+  return safely('operators', async () => {
+    let queued = 0;
+    for (const r of await platformOperators()) {
+      const res = await enqueueEmail({ kind: n.kind, to: r.email, tenantId: n.tenantId, data: n.data, dedupeKey: n.dedupe(r), locale: 'fr' }, deps);
+      if (res.ok) queued++;
+    }
+    return { queued };
+  }, { queued: 0 });
 }
 
 /** Le compte Stripe d'un snack ne peut plus encaisser (appelé par le webhook Stripe) : prévient les gérants tout de suite. */

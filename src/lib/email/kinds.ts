@@ -4,6 +4,7 @@ export type EmailKind =
   | 'password_reset_notice'
   | 'test'
   | 'screen_offline'
+  | 'screen_offline_platform'
   | 'payment_blocked'
   | 'refund_failed'
   | 'daily_digest'
@@ -33,6 +34,7 @@ export const KINDS: Record<EmailKind, KindInfo> = {
   password_reset_notice: { kind: 'password_reset_notice', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Mot de passe réinitialisé', description: 'Quand ton gérant réinitialise ton mot de passe.' },
   test: { kind: 'test', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'E-mail de test', description: 'Envoyé à ta demande pour vérifier la réception.' },
   screen_offline: { kind: 'screen_offline', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Écran de cuisine éteint pendant le service', description: 'Le snack est ouvert mais aucun écran de service n’est connecté : les commandes arriveraient dans le vide.' },
+  screen_offline_platform: { kind: 'screen_offline_platform', group: 'alert', mandatory: true, defaultEnabled: true, future: false, label: 'Écran coupé chez un snack (opérateur)', description: 'Envoyé à l’équipe Winorder quand l’écran de service d’un snack ouvert ne répond plus.' },
   payment_blocked: { kind: 'payment_blocked', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Paiement en ligne bloqué', description: 'Le compte Stripe est incomplet ou désactivé : les clients ne peuvent plus payer en ligne.' },
   refund_failed: { kind: 'refund_failed', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Remboursement échoué', description: 'Un client n’a peut-être pas été remboursé.' },
   daily_digest: { kind: 'daily_digest', group: 'report', mandatory: false, defaultEnabled: true, future: false, label: 'Résumé du soir', description: 'Commandes, encaissé, produits les plus vendus et ruptures, envoyé après la fermeture.' },

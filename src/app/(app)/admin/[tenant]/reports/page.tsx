@@ -13,7 +13,7 @@ import { Card, EmptyState, PageHeader, PageSkeleton, Stat, Table, td, th } from 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Rapports' };
+export const metadata: Metadata = { title: 'Tendances' };
 
 const RANGES = [7, 30, 90] as const;
 
@@ -49,8 +49,8 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
   return (
     <>
       <PageHeader
-        title="Rapports"
-        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to)}. Seules les commandes payées et non annulées sont encaissées. Pour le détail d’un jour ou d’un mois, ouvre le Bilan du service.`}
+        title="Tendances"
+        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to).replace(/\.$/, '')}. Seules les commandes payées et non annulées sont encaissées. Pour le détail d’un jour ou d’un mois, ouvre le Bilan du service.`}
         actions={
           <>
             <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Période">
@@ -73,14 +73,14 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <Stat label="Encaissé" value={euro(stats.totals.revenue)} hint={trend(revenueDelta)} tone={tone(revenueDelta)} />
         <Stat label="Commandes encaissées" value={String(stats.totals.orders)} hint={trend(ordersDelta)} tone={tone(ordersDelta)} />
         <Stat label="Panier moyen" value={euro(stats.totals.average)} hint={stats.totals.orders ? 'sur ' + days + ' jours' : undefined} />
       </div>
 
       {stats.totals.orders === 0 ? (
-        <EmptyState title="Pas encore de données" text="Les rapports se remplissent dès que des commandes sont payées." />
+        <EmptyState title="Pas encore de données" text="Les tendances se remplissent dès que des commandes sont payées." />
       ) : (
         <div className="space-y-6">
           <Card title="Encaissé par jour">
@@ -121,7 +121,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
                 <tr>
                   <th className={th}>Produit</th>
                   <th className={cn(th, 'text-right')}>Quantité</th>
-                  <th className={cn(th, 'text-right')}>Chiffre d’affaires</th>
+                  <th className={cn(th, 'text-right')}>Ventes</th>
                   <th className={cn(th, 'w-48 max-sm:hidden')}>Part</th>
                 </tr>
               </thead>

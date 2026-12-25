@@ -43,6 +43,14 @@ export function LegalEditor({ slug, legal, checks, retentionDays }: { slug: stri
   const initial = useMemo(() => toInput(legal), [legal]);
   const [v, setV] = useState<LegalInput>(initial);
   const [customCgv, setCustomCgv] = useState(initial.cgvCustom.fr.trim() !== '');
+  // après un enregistrement, le serveur renvoie les valeurs nettoyées (SIRET sans espaces…) : le formulaire les reprend,
+  // sinon il resterait « non enregistré » alors que tout est en base
+  const [loaded, setLoaded] = useState(initial);
+  if (loaded !== initial) {
+    setLoaded(initial);
+    setV(initial);
+    setCustomCgv(initial.cgvCustom.fr.trim() !== '');
+  }
   const dirty = useMemo(() => JSON.stringify({ ...v, cgvCustom: customCgv ? v.cgvCustom : { fr: '', en: '' } }) !== JSON.stringify(initial), [v, initial, customCgv]);
   const set = <K extends keyof LegalInput>(key: K, value: LegalInput[K]) => setV((p) => ({ ...p, [key]: value }));
 

@@ -111,10 +111,11 @@ export async function loadBoardState(tenant: {
   alert_orange_minutes: number;
   alert_red_minutes: number;
   timezone: string;
-}): Promise<BoardState> {
+}, options: { alive?: boolean } = {}): Promise<BoardState> {
   const admin = createSupabaseAdminClient();
   // « signe de vie » de l'écran de service : la console de l'opérateur détecte ainsi un snack ouvert sans écran connecté
-  await admin.from('tenants').update({ service_last_seen_at: new Date().toISOString() }).eq('id', tenant.id);
+  // Envoyé seulement une fois le service démarré : une tablette restée sur l’écran d’accueil ne sonne pas, elle ne compte pas.
+  if (options.alive) await admin.from('tenants').update({ service_last_seen_at: new Date().toISOString() }).eq('id', tenant.id);
   await expireStaleOrders(tenant.id, tenant.counter_expiry_minutes);
 
   const select = '*, order_items(*)';

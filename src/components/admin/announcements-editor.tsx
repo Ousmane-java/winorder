@@ -56,7 +56,7 @@ export function AnnouncementsEditor({ slug, initial }: { slug: string; initial: 
       <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-card border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur">
         <p className="text-sm font-semibold text-muted">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</p>
         <Button onClick={save} loading={pending} disabled={!dirty}>
-          Enregistrer les annonces
+          Enregistrer
         </Button>
       </div>
     </div>

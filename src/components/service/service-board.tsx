@@ -83,6 +83,8 @@ export function ServiceBoard({
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<{ text: string; run: () => void } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  // sur téléphone et petite tablette : une seule colonne à la fois
+  const [tab, setTab] = useState<OrderStatus>('awaiting_payment');
   const [alert, setAlert] = useState<string | null>(null);
   // nouvelles commandes pas encore prises en compte : l'alarme sonne tant qu'il en reste (toucher une carte ou « Couper l'alarme »)
   const [unacked, setUnacked] = useState<Set<string>>(new Set());
@@ -98,15 +100,16 @@ export function ServiceBoard({
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alertTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestSeq = useRef(0);
+  const startedRef = useRef(false);
 
   useEffect(() => {
     soundRef.current = soundOn;
   }, [soundOn]);
 
-  const ding = useCallback((kind: 'new' | 'test') => {
+  const ding = useCallback((kind: 'new' | 'test' | 'offline') => {
     const ctx = audio.current;
     if (!ctx || !soundRef.current) return;
-    const tones = kind === 'new' ? [784, 1047, 1319] : [880];
+    const tones = kind === 'new' ? [784, 1047, 1319] : kind === 'offline' ? [440, 330, 440, 330] : [880];
     tones.forEach((freq, i) => {
       const t = ctx.currentTime + i * 0.16;
       const osc = ctx.createOscillator();
@@ -127,7 +130,7 @@ export function ServiceBoard({
     const seq = ++requestSeq.current;
     let next: BoardState | null = null;
     try {
-      next = await loadBoard(slug);
+      next = await loadBoard(slug, startedRef.current);
     } catch {
       next = null;
     }
@@ -163,19 +166,29 @@ export function ServiceBoard({
   // temps réel + sécurité : actualisation régulière même si la connexion directe tombe
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    const channel = supabase
-      .channel(`orders:${tenantId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tenantId}` }, () => {
-        void refresh();
-      })
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') setConnection('live');
-        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setConnection('polling');
-      });
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+    void (async () => {
+      // la base ne diffuse une commande qu'à une équipe identifiée : on transmet la session AVANT de s'abonner,
+      // sinon l'abonnement réussit mais ne reçoit rien (et seule l'actualisation de secours fonctionne)
+      const { data } = await supabase.auth.getSession();
+      if (data.session) await supabase.realtime.setAuth(data.session.access_token);
+      if (cancelled) return;
+      channel = supabase
+        .channel(`orders:${tenantId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${tenantId}` }, () => {
+          void refresh();
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') setConnection('live');
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setConnection('polling');
+        });
+    })();
     const poll = setInterval(() => void refresh(), 10_000);
     const tick = setInterval(() => setNow(Date.now()), 20_000);
     return () => {
-      void supabase.removeChannel(channel);
+      cancelled = true;
+      if (channel) void supabase.removeChannel(channel);
       clearInterval(poll);
       clearInterval(tick);
     };
@@ -225,6 +238,31 @@ export function ServiceBoard({
       }
       return !d;
     });
+
+  // coupure : après 20 s (un simple à-coup ne compte pas), la tablette sonne elle-même jusqu’au retour de la connexion
+  useEffect(() => {
+    if (!started || connection !== 'offline') return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const warnSound = () => {
+      ding('offline');
+      navigator.vibrate?.([300, 150, 300]);
+    };
+    const first = setTimeout(() => {
+      warnSound();
+      timer = setInterval(warnSound, 15_000);
+    }, 20_000);
+    return () => {
+      clearTimeout(first);
+      if (timer) clearInterval(timer);
+    };
+  }, [started, connection, ding]);
+
+  // le Wi-Fi tombe : on l’affiche tout de suite
+  useEffect(() => {
+    const offline = () => setConnection('offline');
+    window.addEventListener('offline', offline);
+    return () => window.removeEventListener('offline', offline);
+  }, []);
 
   // dès que le réseau revient, on actualise tout de suite (sans attendre les 10 secondes)
   useEffect(() => {
@@ -277,7 +315,9 @@ export function ServiceBoard({
     audio.current = new Ctor();
     void audio.current.resume();
     setStarted(true);
+    startedRef.current = true;
     ding('test');
+    void refresh();
   };
 
   const showUndo = (text: string, run: () => void) => {
@@ -398,7 +438,7 @@ export function ServiceBoard({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 rounded-full border border-line bg-bg p-1" role="group" aria-label="Coup de feu">
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap rounded-full border border-line bg-bg p-1" role="group" aria-label="Coup de feu">
             <Flame className="ml-2 size-4 text-warn" aria-hidden />
             {[0, 5, 10, 15].map((m) => (
               <button
@@ -420,12 +460,19 @@ export function ServiceBoard({
             type="button"
             onClick={() => (board.ordering.enabled ? setPauseOpen(true) : void togglePause())}
             className={cn(
-              'inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition',
+              'inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold transition',
               board.ordering.enabled ? 'border border-line bg-bg text-ink hover:border-ink/30' : 'bg-warn text-white',
             )}
           >
             {board.ordering.enabled ? <PauseCircle className="size-5" aria-hidden /> : <PlayCircle className="size-5" aria-hidden />}
-            {board.ordering.enabled ? 'Mettre en pause' : 'Reprendre les commandes'}
+            {board.ordering.enabled ? (
+              <>
+                <span className="sm:hidden">Pause</span>
+                <span className="hidden sm:inline">Mettre en pause</span>
+              </>
+            ) : (
+              'Reprendre les commandes'
+            )}
           </button>
 
           <div className="flex items-center gap-1">
@@ -487,7 +534,16 @@ export function ServiceBoard({
       {connection === 'offline' && (
         <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-danger px-4 py-3 text-center text-base font-extrabold text-white">
           <WifiOff className="size-5" aria-hidden />
-          Connexion perdue : les commandes ne se mettent plus à jour. Reprise automatique…
+          {typeof navigator !== 'undefined' && !navigator.onLine ? (
+            <span>Plus d’internet : les commandes n’arrivent plus. Vérifie le Wi-Fi ou partage la connexion d’un téléphone.</span>
+          ) : (
+            <>
+              <span>Connexion à Winorder perdue : les commandes n’arrivent plus.</span>
+              <button type="button" onClick={() => window.location.reload()} className="h-11 rounded-full bg-white px-5 text-sm font-extrabold text-danger">
+                Recharger la page
+              </button>
+            </>
+          )}
           <span className="text-sm font-bold opacity-90">dernière mise à jour à {formatClock(new Date(lastOk), board.timezone, 'fr')}</span>
         </div>
       )}
@@ -538,11 +594,32 @@ export function ServiceBoard({
         </section>
       )}
 
-      <main className="grid flex-1 gap-4 p-4 pb-28 lg:grid-cols-3">
+      <nav aria-label="Étapes" className="grid grid-cols-3 gap-2 px-4 pt-4 lg:hidden">
+        {columns.map((col) => {
+          const n = activeOrders.filter((o) => o.status === col.key).length;
+          return (
+            <button
+              key={col.key}
+              type="button"
+              aria-pressed={tab === col.key}
+              onClick={() => setTab(col.key)}
+              className={cn(
+                'flex min-h-14 flex-col items-center justify-center rounded-card border-2 px-1 py-1.5 text-center text-sm font-bold leading-tight transition',
+                tab === col.key ? 'border-ink bg-ink text-bg' : cn('border-line bg-surface', col.tone),
+              )}
+            >
+              <span className="text-xl font-extrabold tabular-nums">{n}</span>
+              {col.title}
+            </button>
+          );
+        })}
+      </nav>
+
+      <main className="grid flex-1 items-start gap-4 p-4 pb-28 lg:grid-cols-3">
         {columns.map((col) => {
           const orders = activeOrders.filter((o) => o.status === col.key);
           return (
-            <section key={col.key} aria-label={col.title} className="min-w-0">
+            <section key={col.key} aria-label={col.title} className={cn('min-w-0', tab !== col.key && 'hidden lg:block')}>
               <h2 className={cn('mb-3 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide', col.tone)}>
                 {col.icon}
                 {col.title}
@@ -729,53 +806,19 @@ function OrderCard({
         isNew && 'anim-pulse ring-4 ring-accent/30',
       )}
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-4">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-muted">
-            <span className="tabular-nums">#{order.number}</span>
-            {' · '}
+      <div className="px-4 pt-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-muted">
+            <span className="text-xl font-extrabold tabular-nums text-ink">#{order.number}</span>
             {order.diningMode === 'dine_in' ? (
-              <span className="inline-flex items-center gap-1"><Utensils className="size-3.5" aria-hidden />Sur place</span>
+              <span className="inline-flex items-center gap-1"><Utensils className="size-4" aria-hidden />Sur place</span>
             ) : (
-              <span className="inline-flex items-center gap-1"><ShoppingBag className="size-3.5" aria-hidden />À emporter</span>
+              <span className="inline-flex items-center gap-1"><ShoppingBag className="size-4" aria-hidden />À emporter</span>
             )}
           </p>
-          <h3 className="mt-0.5 truncate text-3xl font-extrabold leading-tight tracking-tight">{order.customerName}</h3>
-          {(order.tableLabel || order.scheduledFor) && (
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-lg font-extrabold">
-              {order.tableLabel && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-0.5 text-bg">
-                  <Utensils className="size-4" aria-hidden />
-                  Table {order.tableLabel}
-                </span>
-              )}
-              {order.scheduledFor && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-0.5 text-accent-fg">
-                  <CalendarClock className="size-4" aria-hidden />
-                  Pour {formatClock(new Date(order.scheduledFor), timezone, 'fr')}
-                </span>
-              )}
-            </p>
-          )}
-          {order.discountCents > 0 && (
-            <p className="mt-0.5 text-sm font-bold text-ok">
-              Code {order.promoCode} · −{formatPrice(order.discountCents)}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {order.status === 'awaiting_payment' ? (
-            <Badge tone="warn" className="text-sm uppercase tracking-wide">À encaisser</Badge>
-          ) : order.paymentMethod === 'online' ? (
-            <Badge tone="ok" className="text-sm uppercase tracking-wide">Payé en ligne</Badge>
-          ) : (
-            <Badge tone={order.status === 'ready' ? 'ok' : 'accent'} className="text-sm uppercase tracking-wide">
-              {order.status === 'ready' ? 'Prête' : 'Encaissé'}
-            </Badge>
-          )}
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-base font-extrabold tabular-nums',
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-base font-extrabold tabular-nums',
               w.tone === 'red' ? 'bg-danger text-white' : w.tone === 'orange' ? 'bg-warn text-white' : 'bg-ink/[0.07] text-ink',
             )}
           >
@@ -783,28 +826,65 @@ function OrderCard({
             {w.label}
           </span>
         </div>
+        <h3 className="mt-1 break-words text-3xl font-extrabold leading-tight tracking-tight">{order.customerName}</h3>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 empty:hidden">
+          {order.status !== 'awaiting_payment' && (
+            <Badge tone={order.paymentMethod === 'online' ? 'ok' : order.status === 'ready' ? 'ok' : 'accent'} className="text-sm uppercase tracking-wide">
+              {order.paymentMethod === 'online' ? 'Payé en ligne' : 'Encaissé'}
+            </Badge>
+          )}
+          {order.tableLabel && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-0.5 text-lg font-extrabold text-bg">
+              <Utensils className="size-4" aria-hidden />
+              Table {order.tableLabel}
+            </span>
+          )}
+          {order.scheduledFor && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-0.5 text-lg font-extrabold text-accent-fg">
+              <CalendarClock className="size-4" aria-hidden />
+              Pour {formatClock(new Date(order.scheduledFor), timezone, 'fr')}
+            </span>
+          )}
+          {order.discountCents > 0 && (
+            <span className="text-sm font-bold text-ok">Code {order.promoCode} · −{formatPrice(order.discountCents)}</span>
+          )}
+        </div>
       </div>
 
-      <ul className="mt-3 space-y-2 px-4 pb-3">
+      <ul className="mt-3 divide-y divide-line border-t border-line">
         {order.items.map((item, i) => (
-          <li key={i} className="text-lg leading-snug">
-            <p className="font-extrabold">
-              {item.quantity}× {loc(item.name, 'fr')}
-              {item.isMenu && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs font-extrabold uppercase text-accent">Menu</span>}
+          <li key={i} className="px-4 py-3">
+            <p className="flex items-start gap-2.5 text-xl font-extrabold leading-tight">
+              <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-ink px-1.5 text-lg tabular-nums text-bg">{item.quantity}</span>
+              <span className="min-w-0 pt-0.5">
+                {loc(item.name, 'fr')}
+                {item.isMenu && <span className="ml-2 inline-block rounded bg-accent-soft px-1.5 py-0.5 align-middle text-xs font-extrabold uppercase text-accent">Menu</span>}
+              </span>
             </p>
             {item.selections.length > 0 && (
-              <p className="text-base text-ink/80">
-                {item.selections.map((g) => g.options.map((o) => (o.qty > 1 ? `${o.qty}× ` : '') + loc(o.name, 'fr')).join(', ')).join(' · ')}
-              </p>
+              <dl className="mt-2 grid grid-cols-[minmax(4.5rem,auto)_1fr] items-baseline gap-x-3 gap-y-1">
+                {item.selections.map((g, j) => (
+                  <div key={j} className="contents">
+                    <dt className="text-xs font-bold uppercase tracking-wide text-muted">{loc(g.group, 'fr')}</dt>
+                    <dd className="text-lg font-semibold leading-snug">
+                      {g.options.map((o) => (o.qty > 1 ? `${o.qty}× ` : '') + loc(o.name, 'fr')).join(', ')}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             )}
             {item.removed.length > 0 && (
-              <p className="text-sm font-bold text-danger">{item.removed.map((r) => `SANS ${loc(r, 'fr').toUpperCase()}`).join(' · ')}</p>
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {item.removed.map((r, j) => (
+                  <span key={j} className="rounded-md bg-danger px-2 py-0.5 text-sm font-extrabold uppercase text-white">Sans {loc(r, 'fr')}</span>
+                ))}
+              </p>
             )}
-            {item.note && <p className="text-sm font-semibold italic text-warn">« {item.note} »</p>}
+            {item.note && <p className="mt-2 rounded-lg bg-warn-soft px-3 py-1.5 text-base font-bold text-warn">« {item.note} »</p>}
           </li>
         ))}
         {order.note && (
-          <li className="rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-bold text-warn">« {order.note} »</li>
+          <li className="bg-warn-soft px-4 py-2.5 text-base font-bold text-warn">« {order.note} »</li>
         )}
       </ul>
 
@@ -814,13 +894,13 @@ function OrderCard({
             type="button"
             onClick={() => onStep(step)}
             className={cn(
-              'flex h-16 w-full items-center justify-center gap-3 rounded-btn text-2xl font-extrabold shadow-sm transition active:scale-[0.98]',
+              'flex min-h-16 w-full flex-wrap items-center justify-center gap-x-3 rounded-btn px-3 py-2 text-2xl font-extrabold shadow-sm transition active:scale-[0.98]',
               action.cls,
             )}
           >
             {action.icon}
             {action.label}
-            {action.hint && <span className="text-lg font-bold opacity-90">· {action.hint}</span>}
+            {action.hint && <span className="whitespace-nowrap text-xl font-bold tabular-nums opacity-90">{action.hint}</span>}
           </button>
         )}
         {canCancel && (

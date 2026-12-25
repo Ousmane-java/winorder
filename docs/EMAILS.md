@@ -126,12 +126,12 @@ Les e-mails programmés et les alertes nécessitent un appel régulier :
 
 | Route | Fréquence | Rôle |
 |---|---|---|
-| `GET /api/cron/alerts` | **toutes les 5 minutes** | alertes en direct (incidents + rappels), résumé du soir, rappel du matin, fermetures, nouveaux essais d'envoi |
+| `GET /api/cron/alerts` | **chaque minute** | alertes en direct (incidents + rappels), résumé du soir, rappel du matin, fermetures, nouveaux essais d'envoi |
 | `GET /api/cron/daily` | une fois par jour | maintenance existante + purge du journal d'e-mails (90 jours) |
 
 Les deux exigent `Authorization: Bearer <CRON_SECRET>` (comparaison à temps constant ; refusé si `CRON_SECRET` n'est pas configuré).
 
-- **Vercel Cron** : dans `vercel.json`, par exemple `{"crons":[{"path":"/api/cron/alerts","schedule":"*/5 * * * *"},{"path":"/api/cron/daily","schedule":"0 3 * * *"}]}`. Vercel envoie automatiquement `Authorization: Bearer $CRON_SECRET` quand la variable existe. Vérifie les limites de fréquence de ton offre (un appel toutes les 5 minutes n'est pas possible sur toutes les offres) ; Vercel propose aussi « Schedules ».
+- **Vercel Cron** : dans `vercel.json`, par exemple `{"crons":[{"path":"/api/cron/alerts","schedule":"* * * * *"},{"path":"/api/cron/daily","schedule":"0 3 * * *"}]}`. Vercel envoie automatiquement `Authorization: Bearer $CRON_SECRET` quand la variable existe. Vérifie les limites de fréquence de ton offre (un appel par minute demande l'offre Pro ; le fichier `vercel.json` du projet le déclare déjà) ; Vercel propose aussi « Schedules ».
 - **Service externe** (cron-job.org, GitHub Actions…) : `curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://TON-DOMAINE/api/cron/alerts`.
 
 Les appels sont **idempotents** et peuvent se chevaucher sans effet : un même e-mail ne part jamais deux fois.

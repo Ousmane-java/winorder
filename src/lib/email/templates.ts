@@ -9,7 +9,8 @@ export type EmailData = {
   team_invite: { role: 'manager' | 'staff'; email: string; loginUrl: string; invitedBy?: string | null };
   password_reset_notice: { loginUrl: string; byName?: string | null };
   test: { settingsUrl: string };
-  screen_offline: { minutes: number | null; serviceUrl: string; reminder: number };
+  screen_offline: { minutes: number | null; serviceUrl: string; reminder: number; waiting?: number };
+  screen_offline_platform: { minutes: number | null; waiting: number; phone: string | null; consoleUrl: string; reminder: number };
   payment_blocked: { reason: 'account_incomplete' | 'account_disabled'; settingsUrl: string };
   refund_failed: { count: number; ordersUrl: string };
   daily_digest: {
@@ -99,16 +100,43 @@ function spec<K extends EmailKind>(kind: K, d: EmailData[K], c: RenderContext): 
     }
     case 'screen_offline': {
       const x = data as EmailData['screen_offline'];
+      const waiting = x.waiting ?? 0;
+      const queue = waiting > 0 ? t(` · ${waiting} commande(s) en attente`, ` · ${waiting} order(s) waiting`) : '';
+      const last = x.minutes != null ? t(`Dernier signe de vie de l’écran : il y a ${x.minutes} min.`, `Last sign of life from the screen: ${x.minutes} min ago.`) : t('Aucun écran de service n’a encore été démarré.', 'No service screen has been started yet.');
       return {
-        subject: x.reminder > 0 ? t(`Rappel : écran de cuisine toujours éteint — ${tenant}`, `Reminder: kitchen screen still off — ${tenant}`) : t(`Écran de cuisine éteint — ${tenant}`, `Kitchen screen is off — ${tenant}`),
-        preheader: t('Ton snack est ouvert mais aucun écran de service n’est connecté.', 'Your shop is open but no service screen is connected.'),
+        subject: (x.reminder > 0 ? t('RAPPEL · ', 'REMINDER · ') : t('URGENT · ', 'URGENT · ')) + t(`Écran de service coupé — ${tenant}`, `Service screen is down — ${tenant}`) + queue,
+        preheader: t('Les commandes n’arrivent plus en cuisine. 1 minute pour rétablir.', 'Orders are not reaching the kitchen. 1 minute to fix.'),
         blocks: [
-          { t: 'alert', text: t('Ton snack est ouvert, mais aucun écran de service n’est connecté.', 'Your shop is open, but no service screen is connected.') },
-          { t: 'p', text: x.minutes != null ? t(`Dernier signe de vie de l’écran : il y a ${x.minutes} minutes.`, `Last sign of life from the screen: ${x.minutes} minutes ago.`) : t('Aucun écran de service n’a été ouvert pour le moment.', 'No service screen has been opened yet.') },
-          { t: 'p', text: t('Les commandes de tes clients arrivent dans le vide. Ouvre l’écran de service sur la tablette de la cuisine, ou recharge-le : vérifie aussi la connexion internet et que la tablette ne se met pas en veille.', 'Your customers’ orders are arriving to nobody. Open the service screen on the kitchen tablet, or reload it: also check the internet connection and that the tablet does not go to sleep.') },
-          { t: 'button', label: t('Ouvrir l’écran de service', 'Open the service screen'), url: x.serviceUrl },
+          { t: 'alert', text: t('Ton snack est ouvert mais l’écran de service est coupé : les commandes n’arrivent plus en cuisine.', 'Your shop is open but the service screen is down: orders are not reaching the kitchen.') + (waiting > 0 ? t(` ${waiting} commande(s) attendent.`, ` ${waiting} order(s) are waiting.`) : '') },
+          { t: 'button', label: t('Rétablir l’écran de service', 'Restore the service screen'), url: x.serviceUrl },
+          { t: 'list', items: [
+            t('Tablette : allume-la, déverrouille-la, branche-la.', 'Tablet: switch it on, unlock it, plug it in.'),
+            t('Wi-Fi coupé ? Partage la connexion d’un téléphone.', 'No Wi-Fi? Share a phone’s connection.'),
+            t('Ouvre l’écran de service, connecte-toi si on te le demande, puis touche « Démarrer le service ».', 'Open the service screen, sign in if asked, then tap “Start service”.'),
+            t('Tablette en panne ? Ouvre ce même bouton sur ton téléphone : il devient l’écran de service.', 'Tablet broken? Open this same button on your phone: it becomes the service screen.'),
+          ] },
+          { t: 'note', text: last },
         ],
         reason: sorry,
+      };
+    }
+    case 'screen_offline_platform': {
+      const x = data as EmailData['screen_offline_platform'];
+      const queue = x.waiting > 0 ? t(` · ${x.waiting} commande(s) en attente`, ` · ${x.waiting} order(s) waiting`) : '';
+      return {
+        subject: (x.reminder > 0 ? t('TOUJOURS COUPÉ · ', 'STILL DOWN · ') : t('URGENT · ', 'URGENT · ')) + t(`Écran coupé chez ${tenant}`, `Screen down at ${tenant}`) + queue,
+        preheader: t('Appelle le snack : ses commandes n’arrivent plus en cuisine.', 'Call the shop: its orders are not reaching the kitchen.'),
+        blocks: [
+          { t: 'alert', text: t(`L’écran de service de ${tenant} ne répond plus alors que le snack est ouvert.`, `The service screen of ${tenant} has stopped responding while the shop is open.`) },
+          { t: 'kv', rows: [
+            [t('Téléphone du snack', 'Shop phone'), x.phone ? n(x.phone, 30) : t('non renseigné', 'not set')],
+            [t('Commandes en attente', 'Orders waiting'), String(x.waiting)],
+            [t('Dernier signe de vie', 'Last sign of life'), x.minutes != null ? t(`il y a ${x.minutes} min`, `${x.minutes} min ago`) : t('jamais démarré', 'never started')],
+          ] },
+          { t: 'p', text: t('Appelle le snack : rallumer la tablette ou ouvrir l’écran de service sur un téléphone suffit.', 'Call the shop: switching the tablet back on, or opening the service screen on a phone, is enough.') },
+          { t: 'button', label: t('Voir la fiche du snack', 'Open the shop record'), url: x.consoleUrl },
+        ],
+        reason: t('Tu reçois cet e-mail en tant qu’opérateur Winorder.', 'You receive this email as a Winorder operator.'),
       };
     }
     case 'payment_blocked': {

@@ -72,7 +72,7 @@ async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'sear
   return (
     <>
       <PageHeader title="E-mails envoyés" description="Le journal des e-mails automatiques adressés aux gérants et aux équipes : état, essais, erreurs, rebonds. Les adresses sont partiellement masquées ; aucun mot de passe n’y figure." />
-      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Envoyés (24 h)" value={String(count(['sent']))} tone="up" />
         <Stat label="Journalisés (24 h)" value={String(count(['logged']))} />
         <Stat label="En attente / essais" value={String(count(['queued', 'sending']))} tone="neutral" />

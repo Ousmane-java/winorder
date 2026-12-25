@@ -15,7 +15,7 @@ export function StatsHeadline({ report, previous, compareLabel }: { report: Repo
   const averageDelta = deltaPercent(report.collected.averageCents, previous.collected.averageCents);
   const prep = report.prep.averageMinutes;
   return (
-    <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <Stat label="Encaissé" value={euro(report.collected.cents)} hint={trend(revenueDelta, compareLabel)} tone={tone(revenueDelta)} />
       <Stat label="Commandes encaissées" value={String(report.collected.orders)} hint={trend(ordersDelta, compareLabel)} tone={tone(ordersDelta)} />
       <Stat label="Panier moyen" value={euro(report.collected.averageCents)} hint={trend(averageDelta, compareLabel)} tone={tone(averageDelta)} />

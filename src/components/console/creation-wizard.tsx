@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, MailPlus, RefreshCw } from 'lucide-react';
+import { Check, MailPlus, RefreshCw } from 'lucide-react';
+import { InviteBox } from './invite-box';
 import { checkSlugAvailability, getGoLiveResults, inviteSnackManager, resendSnackManagerInvitation, saveSnackStep, startSnack } from '@/app/actions/console-onboarding';
 import { DAY_KEYS, type DayKey } from '@/lib/service';
 import { MENU_TEMPLATES, THEME_TEMPLATES } from '@/lib/onboarding/templates';
@@ -208,8 +209,8 @@ export function CreationWizard({ init }: { init: WizardInit }) {
                 ))}
               </div>
             </Card>
-            <Card title="Gabarit de design" description="D’autres gabarits arrivent avec la refonte du design : le choix est déjà enregistré pour chaque snack.">
-              <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Gabarit de design">
+            <Card title="Gabarit de design" description="L’allure du site du snack. Le gérant pourra en changer ensuite, dans « Mon site ».">
+              <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Gabarit de design">
                 {THEME_TEMPLATES.map((t) => (
                   <Choice key={t.key} active={themeTemplate === t.key} onClick={() => setThemeTemplate(t.key)} title={t.title} text={t.text} />
                 ))}
@@ -342,34 +343,5 @@ function Choice({ active, onClick, title, text }: { active: boolean; onClick: ()
         </span>
       )}
     </button>
-  );
-}
-
-function InviteBox({ invite }: { invite: { email: string; link: string | null; existing: boolean } }) {
-  const toast = useToast();
-  if (invite.existing) return <p className="mt-4 rounded-card bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">{invite.email} avait déjà un compte : il est rattaché à ce snack comme gérant, son mot de passe n’a pas changé.</p>;
-  return (
-    <div className="mt-4 space-y-2 rounded-card border border-line bg-bg p-4">
-      <p className="text-sm font-bold">Lien d’invitation pour {invite.email}</p>
-      <p className="text-sm text-muted">Valable 1 heure, utilisable une seule fois. L’envoi automatique par e-mail arrive : en attendant, transmets-le par un canal sûr (message privé, pas un groupe).</p>
-      <div className="flex gap-2">
-        <Input readOnly aria-label="Lien d’invitation" value={invite.link ?? ''} onFocus={(e) => e.currentTarget.select()} />
-        <Button
-          variant="secondary"
-          onClick={async () => {
-            if (!invite.link) return;
-            try {
-              await navigator.clipboard.writeText(invite.link);
-              toast('Lien copié');
-            } catch {
-              toast('Copie impossible : sélectionne le lien et copie-le à la main.', 'error');
-            }
-          }}
-        >
-          <Copy className="size-4" aria-hidden />
-          Copier
-        </Button>
-      </div>
-    </div>
   );
 }

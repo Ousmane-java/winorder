@@ -44,7 +44,7 @@ export function Story({ tenant, catalog, locale }: { tenant: PublicTenant; catal
         <div className="mz-rv" style={{ '--d': '120ms' } as CSSProperties}>
           <Eyebrow>{t.story.eyebrow}</Eyebrow>
           <h2 id="story-title" className="heading mt-3 text-[clamp(2.1rem,5vw,3.6rem)] leading-[1.05]">
-            {t.story.welcome.pre}
+            {/^chez\s/i.test(tenant.name) ? t.story.welcome.pre.replace(/chez $/i, '') : t.story.welcome.pre}
             <Em>{tenant.name}</Em>
           </h2>
           {lead && <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{lead}</p>}

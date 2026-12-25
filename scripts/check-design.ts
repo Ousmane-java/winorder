@@ -26,7 +26,7 @@ import { ALLERGEN_KEYS as LEGAL_ALLERGENS } from '../src/lib/legal/platform';
 import { getDesignDict } from '../src/i18n/design';
 import { getDict } from '../src/i18n/dictionaries';
 import { DEFAULT_THEME, MODES, THEME_PRESETS, parseTheme, themeToStyle } from '../src/lib/theme';
-import { THEME_TEMPLATES } from '../src/lib/onboarding/templates';
+import { THEME_TEMPLATE_KEYS, THEME_TEMPLATES } from '../src/lib/onboarding/templates';
 import type { CatalogCategory, CatalogProduct } from '../src/lib/catalog/types';
 
 let passed = 0;
@@ -70,8 +70,9 @@ section('Gabarits : résolution et repli', () => {
   assert.equal(DEFAULT_THEME.fonts.heading, 'fraunces');
   assert.ok(TEMPLATES.maison.fontPairs[0] === 'maison');
   ok('le couple « Maison » (Fraunces + DM Sans) est le couple par défaut');
-  assert.ok(THEME_TEMPLATES.some((t) => t.key === 'default'), 'l’assistant de création garde la clé « default » (lue comme maison)');
-  ok('l’assistant de création reste compatible (« default » accepté)');
+  assert.deepEqual(THEME_TEMPLATES.map((t) => t.key), ['maison', 'street', 'bistro'], 'l’assistant propose les trois gabarits');
+  assert.ok(THEME_TEMPLATE_KEYS.includes('default'), 'l’ancienne clé « default » reste acceptée (lue comme maison)');
+  ok('l’assistant de création propose les trois gabarits (« default » encore accepté)');
 });
 
 section('Contraste AA', () => {

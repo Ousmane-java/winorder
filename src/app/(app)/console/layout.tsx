@@ -32,8 +32,8 @@ async function Shell({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-9">
           <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-wrap items-center gap-3">
-            <form action="/console/search" method="get" role="search" className="min-w-0 flex-1">
-              <input name="q" aria-label="Rechercher dans la console" placeholder="Rechercher un snack, un compte, une commande…" className="h-11 w-full max-w-xl rounded-full border border-line bg-surface px-5 text-[14.5px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
+            <form action="/console/search" method="get" role="search" className="min-w-0 flex-1 basis-64">
+              <input name="q" aria-label="Rechercher dans la console" placeholder="Snack, compte, commande…" className="h-11 w-full max-w-xl rounded-full border border-line bg-surface px-5 text-[14.5px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
             </form>
             <AlertWatcher critical={critical} />
             </div>

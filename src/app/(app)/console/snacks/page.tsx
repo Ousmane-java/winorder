@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { SCREEN_SILENCE_MS } from '@/lib/service';
 import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -67,9 +68,51 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
           </Link>
         ))}
       </div>
-      <Card padded={false}>
+      <ul className="space-y-3 lg:hidden">
+        {rows.length === 0 && <li className="rounded-card border border-line bg-surface p-5 text-sm text-muted">Aucun snack.</li>}
+        {rows.map((t) => {
+          const series = daily.get(t.id) ?? emptyDaily(14);
+          const today = series[series.length - 1]!;
+          const last = seen.get(t.id);
+          return (
+            <li key={t.id}>
+              <Link href={`/console/snacks/${t.slug}`} className="block rounded-card border border-line bg-surface p-4 transition hover:border-ink/30">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="min-w-0 font-bold">
+                    {t.name}
+                    <span className="block text-xs font-normal text-muted">/{t.slug}{t.isDemo ? ' · démo' : ''} · {t.members} compte{t.members > 1 ? 's' : ''}</span>
+                  </p>
+                  <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                    <TenantStatus status={t.status} />
+                    {t.status === 'live' && !t.orderingEnabled && <Badge tone="warn">En pause</Badge>}
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  {(
+                    [
+                      ['Aujourd’hui', today.orders, today.revenue],
+                      ['7 jours', w7By.get(t.id)?.orders ?? 0, w7By.get(t.id)?.revenue ?? 0],
+                      ['30 jours', t.orders, t.revenue],
+                    ] as const
+                  ).map(([label, count, revenue]) => (
+                    <div key={label} className="rounded-[10px] bg-bg px-1 py-2">
+                      <dt className="text-[11px] font-bold uppercase tracking-wide text-muted">{label}</dt>
+                      <dd className="text-lg font-extrabold tabular-nums">{count}</dd>
+                      <dd className="text-xs text-muted tabular-nums">{euro(revenue)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2.5 text-xs text-muted">
+                  Écran : {t.status !== 'live' ? '—' : isRecent(last, SCREEN_SILENCE_MS) ? 'connecté' : last ? ago(last) : 'jamais ouvert'} · Dernière commande : {ago(t.lastOrderAt)}
+                </p>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <Card padded={false} className="hidden lg:block">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px]">
+          <table className="w-full min-w-[920px] [&_td]:px-3 [&_th]:px-3">
             <thead className="border-b border-line bg-bg/60">
               <tr>
                 <Th>Snack</Th><Th>Statut</Th><Th>Écran de service</Th><Th className="text-right">Aujourd’hui</Th><Th className="text-right">7 jours</Th><Th className="text-right">30 jours</Th><Th>14 jours</Th><Th>Paiement en ligne</Th><Th>Dernière commande</Th>
@@ -81,7 +124,7 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
                 const series = daily.get(t.id) ?? emptyDaily(14);
                 const today = series[series.length - 1]!;
                 const last = seen.get(t.id);
-                const screenOk = isRecent(last, 3 * 60_000);
+                const screenOk = isRecent(last, SCREEN_SILENCE_MS);
                 return (
                   <tr key={t.id} className="relative cursor-pointer hover:bg-bg/60">
                     <Td>
@@ -90,9 +133,9 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
                     </Td>
                     <Td><TenantStatus status={t.status} />{t.status === 'live' && !t.orderingEnabled && <Badge tone="warn" className="ml-1.5">En pause</Badge>}</Td>
                     <Td>{t.status !== 'live' ? <span className="text-muted">—</span> : screenOk ? <Badge tone="ok">Connecté</Badge> : <span className="text-sm text-muted" title="Dernier signe de vie">{last ? ago(last) : 'jamais ouvert'}</span>}</Td>
-                    <Td className="text-right tabular-nums"><strong>{today.orders}</strong> <span className="text-muted">· {euro(today.revenue)}</span></Td>
-                    <Td className="text-right tabular-nums">{w7By.get(t.id)?.orders ?? 0} <span className="text-muted">· {euro(w7By.get(t.id)?.revenue ?? 0)}</span></Td>
-                    <Td className="text-right tabular-nums">{t.orders} <span className="text-muted">· {euro(t.revenue)}</span></Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums"><strong>{today.orders}</strong> <span className="text-muted">· {euro(today.revenue)}</span></Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums">{w7By.get(t.id)?.orders ?? 0} <span className="text-muted">· {euro(w7By.get(t.id)?.revenue ?? 0)}</span></Td>
+                    <Td className="whitespace-nowrap text-right tabular-nums">{t.orders} <span className="text-muted">· {euro(t.revenue)}</span></Td>
                     <Td><Spark values={series.map((d) => d.orders)} /></Td>
                     <Td>{t.payOnlineEnabled ? (t.chargesEnabled ? <Badge tone="ok">Prêt</Badge> : <Badge tone="warn">À configurer</Badge>) : <span className="text-muted">Non proposé</span>}</Td>
                     <Td className="text-muted">{ago(t.lastOrderAt)}</Td>

@@ -361,7 +361,7 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
             disabled={sealing}
             aria-disabled={miss > 0}
             className={cn(
-              'relative h-12 min-w-0 flex-1 overflow-hidden rounded-btn px-5 text-[15px] font-bold transition active:scale-[0.98]',
+              'relative h-12 min-w-0 flex-1 overflow-hidden rounded-btn px-2.5 sm:px-5 text-[15px] font-bold transition active:scale-[0.98]',
               miss > 0 ? 'bg-ink/10 text-ink/60' : 'bg-accent text-accent-fg shadow-sm hover:brightness-95',
               showErrors && miss > 0 && 'ring-2 ring-danger',
             )}
@@ -369,7 +369,16 @@ function Builder({ product, lineId, origin }: { product: CatalogProduct; lineId?
             {isLast ? (
               // le prix reste toujours visible : c'est le libellé qui se raccourcit sur un petit écran
               <span className="flex min-w-0 items-center justify-center gap-1.5">
-                <span className="truncate">{editing ? dict.product.save : dict.product.addToCart}</span>
+                <span className="truncate">
+                  {editing ? (
+                    dict.product.save
+                  ) : (
+                    <>
+                      <span className="sm:hidden">{dict.hero.add}</span>
+                      <span className="hidden sm:inline">{dict.product.addToCart}</span>
+                    </>
+                  )}
+                </span>
                 <span className="shrink-0 tabular-nums">· {formatPrice(priced.lineCents, locale)}</span>
               </span>
             ) : (

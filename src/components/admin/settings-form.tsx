@@ -50,7 +50,74 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
   });
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6">
+      <div id="horaires" className="scroll-mt-32">
+      <Card title="Horaires d’ouverture" description="Hors de ces horaires, le site affiche « Fermé » et bloque les commandes. Une plage peut passer minuit (ex. 18:00 → 02:00).">
+        <div className="divide-y divide-line">
+          {DAY_KEYS.map((day) => {
+            const ranges = v.openingHours[day] ?? [];
+            const open = ranges.length > 0;
+            return (
+              <div key={day} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">
+                <div className="flex w-40 items-center gap-3">
+                  <Switch label={DAY_LABEL[day]} checked={open} onChange={(c) => setDay(day, c ? [['11:00', '22:00']] : [])} />
+                  <span className={cn('font-semibold', !open && 'text-muted')}>{DAY_LABEL[day]}</span>
+                </div>
+                {open ? (
+                  <div className="flex flex-1 flex-wrap items-center gap-3">
+                    {ranges.map((range, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          aria-label={`${DAY_LABEL[day]} ouverture`}
+                          value={range[0]}
+                          onChange={(e) => setDay(day, ranges.map((r, j) => (j === i ? [e.target.value, r[1]] : r)) as [string, string][])}
+                          className="w-32"
+                        />
+                        <span className="text-muted">→</span>
+                        <Input
+                          type="time"
+                          aria-label={`${DAY_LABEL[day]} fermeture`}
+                          value={range[1]}
+                          onChange={(e) => setDay(day, ranges.map((r, j) => (j === i ? [r[0], e.target.value] : r)) as [string, string][])}
+                          className="w-32"
+                        />
+                        {ranges.length > 1 && (
+                          <button type="button" onClick={() => setDay(day, ranges.filter((_, j) => j !== i))} aria-label="Supprimer la plage" className="grid size-9 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
+                            <Trash2 className="size-4" aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {ranges.length < 3 && (
+                      <button type="button" onClick={() => setDay(day, [...ranges, ['18:00', '22:00']])} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-accent hover:bg-accent-soft">
+                        <Plus className="size-4" aria-hidden />
+                        Ajouter une plage
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-sm text-muted">Fermé</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const monday = v.openingHours.mon ?? [];
+            set('openingHours', Object.fromEntries(DAY_KEYS.map((d) => [d, monday.map((r) => [...r])])) as OpeningHours);
+          }}
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-ink/30"
+        >
+          <Copy className="size-4" aria-hidden />
+          Copier les horaires du lundi sur tous les jours
+        </button>
+      </Card>
+      </div>
+
+      <div id="commandes" className="scroll-mt-32">
       <Card title="Prise de commande" description="Comment tes clients peuvent commander.">
         <div className="space-y-5">
           <Row title="À emporter" hint="Le client vient chercher sa commande.">
@@ -82,6 +149,7 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
           </div>
         </div>
       </Card>
+      </div>
 
       <Card
         title="Livraison"
@@ -161,70 +229,7 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
         </p>
       </Card>
 
-      <Card title="Horaires d’ouverture" description="Hors de ces horaires, le site affiche « Fermé » et bloque les commandes. Une plage peut passer minuit (ex. 18:00 → 02:00).">
-        <div className="divide-y divide-line">
-          {DAY_KEYS.map((day) => {
-            const ranges = v.openingHours[day] ?? [];
-            const open = ranges.length > 0;
-            return (
-              <div key={day} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">
-                <div className="flex w-40 items-center gap-3">
-                  <Switch label={DAY_LABEL[day]} checked={open} onChange={(c) => setDay(day, c ? [['11:00', '22:00']] : [])} />
-                  <span className={cn('font-semibold', !open && 'text-muted')}>{DAY_LABEL[day]}</span>
-                </div>
-                {open ? (
-                  <div className="flex flex-1 flex-wrap items-center gap-3">
-                    {ranges.map((range, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <Input
-                          type="time"
-                          aria-label={`${DAY_LABEL[day]} ouverture`}
-                          value={range[0]}
-                          onChange={(e) => setDay(day, ranges.map((r, j) => (j === i ? [e.target.value, r[1]] : r)) as [string, string][])}
-                          className="w-32"
-                        />
-                        <span className="text-muted">→</span>
-                        <Input
-                          type="time"
-                          aria-label={`${DAY_LABEL[day]} fermeture`}
-                          value={range[1]}
-                          onChange={(e) => setDay(day, ranges.map((r, j) => (j === i ? [r[0], e.target.value] : r)) as [string, string][])}
-                          className="w-32"
-                        />
-                        {ranges.length > 1 && (
-                          <button type="button" onClick={() => setDay(day, ranges.filter((_, j) => j !== i))} aria-label="Supprimer la plage" className="grid size-9 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger">
-                            <Trash2 className="size-4" aria-hidden />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    {ranges.length < 3 && (
-                      <button type="button" onClick={() => setDay(day, [...ranges, ['18:00', '22:00']])} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-accent hover:bg-accent-soft">
-                        <Plus className="size-4" aria-hidden />
-                        Ajouter une plage
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-sm text-muted">Fermé</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            const monday = v.openingHours.mon ?? [];
-            set('openingHours', Object.fromEntries(DAY_KEYS.map((d) => [d, monday.map((r) => [...r])])) as OpeningHours);
-          }}
-          className="mt-4 inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm font-bold transition hover:border-ink/30"
-        >
-          <Copy className="size-4" aria-hidden />
-          Copier les horaires du lundi sur tous les jours
-        </button>
-      </Card>
-
+      <div id="contact" className="scroll-mt-32">
       <Card title="Contact" description="Affichés sur le site (téléphone cliquable, itinéraire, Instagram).">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Téléphone">
@@ -245,6 +250,7 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
           </div>
         </div>
       </Card>
+      </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">

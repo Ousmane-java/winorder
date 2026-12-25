@@ -8,6 +8,7 @@ import { CreationWizard, type WizardInit } from '@/components/console/creation-w
 import { getOnboarding } from '@/lib/onboarding/service';
 import { parseHours } from '@/lib/data/tenant';
 import { DEFAULT_HOURS, isWizardStep } from '@/lib/onboarding/wizard';
+import { resolveTemplate } from '@/lib/design/templates';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -26,7 +27,7 @@ async function Wizard({ searchParams }: Pick<PageProps<'/console/snacks/new'>, '
   await connection();
   const sp = await searchParams;
   const slug = typeof sp.slug === 'string' && /^[a-z0-9-]{2,60}$/.test(sp.slug) ? sp.slug : null;
-  let init: WizardInit = { slug: null, name: '', step: 'identity', completed: [], contact: { phone: '', address: '', instagram: '', mapsUrl: '', defaultLocale: 'fr', timezone: 'Europe/Paris' }, menuTemplate: 'snack', themeTemplate: 'default', hours: DEFAULT_HOURS, accept: { takeaway: true, dineIn: true, counter: true, online: false, prepMinutes: 12 }, managerEmail: '', hasProducts: false };
+  let init: WizardInit = { slug: null, name: '', step: 'identity', completed: [], contact: { phone: '', address: '', instagram: '', mapsUrl: '', defaultLocale: 'fr', timezone: 'Europe/Paris' }, menuTemplate: 'snack', themeTemplate: 'maison', hours: DEFAULT_HOURS, accept: { takeaway: true, dineIn: true, counter: true, online: false, prepMinutes: 12 }, managerEmail: '', hasProducts: false };
 
   if (slug) {
     const admin = createSupabaseAdminClient();
@@ -45,7 +46,7 @@ async function Wizard({ searchParams }: Pick<PageProps<'/console/snacks/new'>, '
       completed: ob?.completed ?? ['identity'],
       contact: { phone: t.phone ?? '', address: t.address ?? '', instagram: t.instagram ?? '', mapsUrl: t.maps_url ?? '', defaultLocale: t.default_locale === 'en' ? 'en' : 'fr', timezone: t.timezone },
       menuTemplate: ob?.menuTemplate ?? 'snack',
-      themeTemplate: t.theme_template,
+      themeTemplate: resolveTemplate(t.theme_template),
       hours: { ...DEFAULT_HOURS, ...Object.fromEntries(Object.entries(parsedHours).filter(([, v]) => v && v.length > 0)) },
       accept: { takeaway: t.accept_takeaway, dineIn: t.accept_dine_in, counter: t.pay_counter_enabled, online: t.pay_online_enabled, prepMinutes: t.prep_minutes },
       managerEmail: ob?.managerEmail ?? '',

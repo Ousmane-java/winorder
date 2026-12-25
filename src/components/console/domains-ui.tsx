@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/admin/toast';
 
 /** Actions de l'opérateur sur UN domaine personnalisé (support). Chaque action est journalisée côté serveur. */
-export function DomainActions({ id, domain, verified, hostingManual, applePayEnabled }: { id: string; domain: string; verified: boolean; hostingManual: boolean; applePayEnabled: boolean }) {
+export function DomainActions({ id, domain, verified, hosted, hostingManual, applePayEnabled }: { id: string; domain: string; verified: boolean; hosted: boolean; hostingManual: boolean; applePayEnabled: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,14 +26,14 @@ export function DomainActions({ id, domain, verified, hostingManual, applePayEna
       <Button size="sm" variant="secondary" loading={busy === 'check'} onClick={() => run('check', () => consoleRecheckDomain(id), 'Vérification relancée')}>
         Revérifier
       </Button>
-      {verified && hostingManual && (
+      {verified && !hosted && hostingManual && (
         <>
           <Button size="sm" variant="secondary" loading={busy === 'host'} onClick={() => run('host', () => consoleSetHostingState(id, 'ok'), 'Marqué comme ajouté à l’hébergeur')}>
             Ajouté à l’hébergeur
           </Button>
         </>
       )}
-      {verified && !hostingManual && (
+      {verified && !hosted && !hostingManual && (
         <Button size="sm" variant="secondary" loading={busy === 'api'} onClick={() => run('api', () => consoleAddToHosting(id), 'Envoyé à l’hébergeur')}>
           Ajouter à l’hébergeur
         </Button>

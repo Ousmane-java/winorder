@@ -34,7 +34,7 @@ async function Billing() {
   return (
     <>
       <PageHeader title="Facturation et échéances" description="Ce que chaque snack te doit, ce qu’il a payé, et qui relancer." actions={<LiveRefresh seconds={60} />} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Revenu mensuel récurrent" value={eur(o.mrrCents)} hint="abonnements + marketing des snacks actifs" />
         <Stat label="Encaissé ce mois" value={eur(o.collectedMonthCents)} />
         <Stat label="En retard" value={eur(o.overdueCents)} hint={o.overdueCents > 0 ? 'à relancer' : 'rien en retard'} tone={o.overdueCents > 0 ? 'down' : 'up'} />

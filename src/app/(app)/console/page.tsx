@@ -52,7 +52,7 @@ async function Overview() {
         {alerts.length > 8 && <p className="mt-2 text-sm text-muted">… et {alerts.length - 8} autre(s) point(s) de moindre importance.</p>}
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Aujourd’hui" value={euro(o.today.revenue)} hint={`${o.today.orders} commande${o.today.orders > 1 ? 's' : ''}`} />
         <Stat label="30 derniers jours" value={euro(o.d30.revenue)} hint={delta(o.d30.revenue, o.prev30.revenue)} tone={o.d30.revenue >= o.prev30.revenue ? 'up' : 'down'} />
         <Stat label="Commandes (30 j)" value={String(o.d30.orders)} hint={delta(o.d30.orders, o.prev30.orders)} tone={o.d30.orders >= o.prev30.orders ? 'up' : 'down'} />

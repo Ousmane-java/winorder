@@ -60,11 +60,11 @@ export function ShareBar({ items }: { items: { label: string; value: number; dis
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {items.map((i, idx) => (
           <li key={i.label} className="flex items-center justify-between gap-3 text-sm">
-            <span className="flex items-center gap-2 font-semibold">
-              <span className={cn('size-2.5 rounded-full', colors[idx % colors.length])} aria-hidden />
+            <span className="flex min-w-0 items-center gap-2 font-semibold">
+              <span className={cn('size-2.5 shrink-0 rounded-full', colors[idx % colors.length])} aria-hidden />
               {i.label}
             </span>
-            <span className="tabular-nums text-muted">
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-muted">
               {i.display}
               {total > 0 && <span className="ml-1.5 font-bold text-ink">{Math.round((i.value / total) * 100)} %</span>}
             </span>

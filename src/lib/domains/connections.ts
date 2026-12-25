@@ -28,7 +28,8 @@ export type ConnectionsData = { rows: ConnectionRow[]; domains: DomainRow[]; pub
 /** Adresse publique actuelle du snack (domaine principal vérifié, sinon adresse générique, sinon adresse de la plateforme). */
 export function publicAddress(slug: string, domains: DomainRow[]): string {
   const cfg = getDomainConfig();
-  const custom = domains.filter((d) => d.kind === 'custom' && d.status === 'verified').sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0];
+  // seulement un domaine qui répond vraiment (actif chez l'hébergeur)
+  const custom = domains.filter((d) => d.kind === 'custom' && d.status === 'verified' && d.hosting_state === 'ok').sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0];
   if (custom) return `https://${custom.domain}`;
   if (cfg.rootDomain) return `https://${slug}.${cfg.rootDomain}`;
   return `${cfg.siteOrigin ?? 'http://localhost:3210'}/fr/${slug}`;
