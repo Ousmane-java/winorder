@@ -55,7 +55,7 @@ export const companySchema = partySchema.extend({
       noticeDays: z.number().int().min(0).max(180),
       priceLockMonths: z.number().int().min(0).max(36),
     })
-    .default({ monthlyCents: 2900, setupCents: 0, freeMonths: 1, durationMonths: 0, noticeDays: 30, priceLockMonths: 12 }),
+    .default({ monthlyCents: 2900, setupCents: 30000, freeMonths: 0, durationMonths: 0, noticeDays: 30, priceLockMonths: 12 }),
 });
 export type Company = z.infer<typeof companySchema>;
 
