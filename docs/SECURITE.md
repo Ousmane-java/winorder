@@ -8,7 +8,7 @@
 |---|---|---|
 | Connexion | Mots de passe forts (10+ caractères, majuscule, minuscule, chiffre), freins contre le devinage (par compte, par adresse, global), messages identiques que le compte existe ou non, redirection après connexion limitée au site | `src/app/actions/auth.ts`, `src/lib/rate-limit/rules.ts`, `src/lib/security/safe-redirect.ts` |
 | Double authentification | Code d'une application (TOTP). **Obligatoire pour les opérateurs en production**, au choix du snack pour les gérants/équipe, validation toujours exigée pour qui l'a activée | `src/lib/auth.ts`, `src/lib/security/mfa-policy.ts`, `src/app/actions/mfa.ts` |
-| Droits | Contrôle côté serveur à CHAQUE page et action (rôles opérateur / gérant / équipe), l'opérateur n'entre pas dans l'exploitation d'un snack | `src/lib/auth.ts`, `src/app/actions/admin/shared.ts` |
+| Droits | Contrôle côté serveur à CHAQUE page et action (rôles opérateur / gérant / équipe), l'opérateur n'entre pas dans l'exploitation d'un snack et ne lit ni ses commandes, ni ses clients, ni ses ventes (écrans, exports et base) | `src/lib/auth.ts`, `src/app/actions/admin/shared.ts` |
 | Isolation des snacks | Règles de base de données (RLS) : un visiteur ne lit que la carte des snacks en ligne ; un gérant ne voit que son snack ; toutes les tables vérifiées automatiquement (37 aujourd'hui) | `supabase/migrations`, `scripts/check-securite.ts` |
 | Abus | Compteurs PARTAGÉS en base (atomiques), protection anti-abus des commandes (appareil / réseau), pièges à robots sur le formulaire de démo | `src/lib/rate-limit`, `src/lib/orders/create.ts` |
 | Navigateur | CSP, HSTS, cadres interdits, pas de cache sur les zones privées, cookies « Secure » | `src/lib/security/headers.ts`, `next.config.ts` |
@@ -168,7 +168,7 @@ Supabase (base, authentification, stockage), Vercel (hébergement), Stripe (paie
 Objet et durée · nature et finalité du traitement · catégories de données et de personnes · obligations de Winorder (instructions documentées, confidentialité, sécurité, assistance pour les droits des personnes, notification d'une violation « sans délai », suppression ou restitution en fin de contrat) · sous-traitants ultérieurs autorisés (liste ci-dessus) · audits · transferts hors UE. À joindre aux CGU/CGV Winorder et à signer à la création de chaque snack.
 
 ### Droits des personnes
-- **Accès / effacement d'un client** : retrouver les commandes par prénom ou téléphone (console › recherche), les anonymiser ; procédure à exposer au snack.
+- **Accès / effacement d'un client** : c'est le snack qui est responsable de ces données. Son gérant retrouve les commandes par prénom (Admin > Commandes) ; l'opérateur ne les voit pas. Un effacement avant la durée de conservation n'a pas encore de bouton : il se fait à la demande du snack, directement dans la base par son administrateur ; procédure à exposer au snack.
 - **Effacement d'un snack** : export JSON, puis suppression (console › snack).
 - **Cookies** : seuls des stockages strictement nécessaires (panier, mode, identifiant d'appareil aléatoire) → pas de bannière requise ; à refaire si un outil de mesure est ajouté.
 

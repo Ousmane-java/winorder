@@ -6,10 +6,13 @@ import { atLeast, requireOperational } from '@/lib/auth';
 import { loc } from '@/i18n/config';
 import { PAGE_SIZE, parseFilters, searchOrders, summarizeFilteredOrders, type OrderFilters } from '@/lib/data/orders-admin';
 import { formatClock } from '@/lib/service';
+import { deviceStates } from '@/lib/orders/block';
+import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { cn, formatPrice } from '@/lib/utils';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/field';
 import { OrderCancel } from '@/components/admin/order-cancel';
+import { OrderDevice } from '@/components/admin/order-device';
 import { OrderUncollect } from '@/components/admin/order-uncollect';
 import { EmptyState, PageHeader, PageSkeleton } from '@/components/admin/ui';
 
@@ -60,6 +63,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
   const access = await requireOperational(slug, 'manager');
   const f = parseFilters(await searchParams);
   const [{ rows, total }, summary] = await Promise.all([searchOrders(access.tenant, f), summarizeFilteredOrders(access.tenant, f)]);
+  const devices = await deviceStates(createSupabaseAdminClient(), access.tenant.id, rows.map((o) => o.id));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const base = '/admin/' + slug + '/orders';
   const tz = access.tenant.timezone;
@@ -198,6 +202,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                         <OrderUncollect slug={slug} orderId={o.id} number={o.number} />
                       )}
                       {open && canRefund && <OrderCancel slug={slug} orderId={o.id} paid={o.paymentStatus === 'paid'} online={o.paymentMethod === 'online'} />}
+                      {canRefund && devices.has(o.id) && <OrderDevice slug={slug} orderId={o.id} blocked={devices.get(o.id) === 'blocked'} />}
                       {o.status === 'cancelled' && o.paymentStatus === 'refunded' && (
                         <p className="text-sm font-semibold text-muted">Annulée après paiement : à rembourser au client.</p>
                       )}

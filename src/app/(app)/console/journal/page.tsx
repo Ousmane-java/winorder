@@ -27,7 +27,7 @@ const GROUPS: [string, string][] = [
   ['tenant', 'Snacks'],
   ['settings', 'Réglages'],
   ['catalog', 'Carte et prix'],
-  ['order', 'Commandes'],
+  ['order', 'Remboursements échoués'],
   ['payments', 'Paiements'],
   ['billing', 'Facturation'],
   ['team', 'Équipes'],
@@ -48,7 +48,7 @@ async function Journal({ searchParams }: Pick<PageProps<'/console/journal'>, 'se
   const [rows, tenants] = await Promise.all([loadAudit({ tenant: tenant || undefined, prefix: prefix || undefined, limit: 300 }), createSupabaseAdminClient().from('tenants').select('slug, name').order('name')]);
   return (
     <>
-      <PageHeader title="Journal d’activité" description="Qui a fait quoi, quand et sur quel snack : connexions (réussies ou non), changements de prix, annulations, paiements, comptes. Ne contient jamais de mot de passe." />
+      <PageHeader title="Journal d’activité" description="Qui a fait quoi, quand et sur quel snack : connexions (réussies ou non), changements de prix, paiements, comptes. Les commandes des snacks n’y figurent pas. Ne contient jamais de mot de passe." />
       <form method="get" className="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
         <Select name="type" defaultValue={prefix} aria-label="Type d’événement">
           {GROUPS.map(([value, label]) => (

@@ -32,27 +32,6 @@ export function TenantStatus({ status }: { status: string }) {
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
-export const ORDER_STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'accent' }> = {
-  awaiting_payment: { label: 'À encaisser', tone: 'warn' },
-  preparing: { label: 'En préparation', tone: 'accent' },
-  ready: { label: 'Prête', tone: 'ok' },
-  completed: { label: 'Remise', tone: 'neutral' },
-  cancelled: { label: 'Annulée', tone: 'danger' },
-  expired: { label: 'Expirée', tone: 'neutral' },
-};
-
-/** Petit histogramme (une barre par jour) pour comparer les snacks d'un coup d'œil. */
-export function Spark({ values, className }: { values: number[]; className?: string }) {
-  const max = Math.max(1, ...values);
-  return (
-    <span className={cn('flex h-8 items-end gap-[2px]', className)} aria-hidden>
-      {values.map((v, i) => (
-        <span key={i} className={cn('w-[5px] rounded-sm', i === values.length - 1 ? 'bg-accent' : 'bg-ink/25')} style={{ height: `${Math.max(v > 0 ? 12 : 4, (v / max) * 100)}%` }} />
-      ))}
-    </span>
-  );
-}
-
 const SEV = {
   critical: { icon: OctagonAlert, box: 'border-danger/40 bg-danger-soft', text: 'text-danger', label: 'Critique' },
   warning: { icon: AlertTriangle, box: 'border-warn/40 bg-warn-soft', text: 'text-warn', label: 'À surveiller' },

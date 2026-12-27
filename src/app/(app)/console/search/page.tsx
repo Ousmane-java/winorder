@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Inbox, LifeBuoy, ReceiptText, Store, User } from 'lucide-react';
+import { Inbox, LifeBuoy, Store, User } from 'lucide-react';
 import { globalSearch, type SearchHit } from '@/lib/data/platform';
 import { Card, PageHeader, PageSkeleton } from '@/components/admin/ui';
 
@@ -22,7 +22,6 @@ export default function SearchPage(props: PageProps<'/console/search'>) {
 const KIND: Record<SearchHit['kind'], [string, typeof Store]> = {
   snack: ['Snack', Store],
   user: ['Compte', User],
-  order: ['Commande', ReceiptText],
   lead: ['Demande de démo', Inbox],
   ticket: ['Support', LifeBuoy],
 };
@@ -34,9 +33,9 @@ async function Results({ searchParams }: Pick<PageProps<'/console/search'>, 'sea
   const hits = await globalSearch(q);
   return (
     <>
-      <PageHeader title="Recherche" description="Snacks, comptes, commandes (numéro ou prénom), demandes de démo et conversations." />
+      <PageHeader title="Recherche" description="Snacks, comptes, demandes de démo et conversations." />
       <form method="get" className="mb-6">
-        <input name="q" defaultValue={q} autoFocus placeholder="Cherche un snack, un e-mail, un numéro de commande…" aria-label="Recherche" className="h-12 w-full rounded-[12px] border border-line bg-surface px-4 text-[16px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
+        <input name="q" defaultValue={q} autoFocus placeholder="Cherche un snack, un e-mail, une conversation…" aria-label="Recherche" className="h-12 w-full rounded-[12px] border border-line bg-surface px-4 text-[16px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
       </form>
       {q.length < 2 ? (
         <p className="text-sm text-muted">Tape au moins 2 caractères.</p>

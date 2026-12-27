@@ -13,6 +13,7 @@ import { toPublicTenant } from '../src/lib/data/tenant';
 import { defaultSelections } from '../src/lib/catalog/pricing';
 import type { LineConfig } from '../src/lib/catalog/types';
 import { createOrder } from '../src/lib/orders/create';
+import { deviceStates, setOrderDeviceBlocked } from '../src/lib/orders/block';
 import { cancelOrderByCustomer, canCustomerCancel } from '../src/lib/orders/cancel';
 import { getSlots } from '../src/lib/data/schedule';
 import { getKitchenLoad } from '../src/lib/data/kitchen-load';
@@ -22,6 +23,10 @@ import { payDemo } from '../src/lib/payments/orders';
 import { cleanTableLabel, computeSlots, findSlot, isUpcoming, onlineCancelOpen } from '../src/lib/schedule';
 import { estimateKitchen, localParts } from '../src/lib/service';
 import { classifyReorder, historyStore, MAX_HISTORY, rememberOrder } from '../src/lib/order-history';
+
+// Ces vérifications utilisent la fausse carte : jamais Stripe, même si des clés sont dans .env.local.
+process.env.STRIPE_SECRET_KEY = '';
+process.env.PAYMENTS_MODE = 'demo';
 
 const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -352,6 +357,23 @@ async function database() {
     assert.equal(load.queueCount, 0);
     assert.equal(load.observedMinutes, 20);
     ok('le temps de préparation réellement observé est mesuré sur les dernières commandes');
+
+    // ---- fausses commandes : le gérant bloque l'appareil, et lui seul (pas les voisins sur le même Wi-Fi)
+    const client = { ip: '203.0.113.99', userAgent: 'appareil-abusif' };
+    const send = (c: typeof client) => createOrder({ slug, locale: 'fr', clientRef: crypto.randomUUID(), customerName: 'Faux', diningMode: 'takeaway', paymentMethod: 'counter', lines: [line] }, c);
+    const fake = await send(client);
+    assert.ok(fake.ok);
+    const { data: fakeRow } = await admin.from('orders').select('id').eq('public_token', (fake as { token: string }).token).single();
+    assert.equal(await setOrderDeviceBlocked(admin, { tenantId: crypto.randomUUID(), orderId: fakeRow!.id, blocked: true, by: 'autre' }), false);
+    assert.ok((await send(client)).ok, 'un autre snack ne peut pas bloquer depuis une commande qui n’est pas la sienne');
+    assert.equal(await setOrderDeviceBlocked(admin, { tenantId: id, orderId: fakeRow!.id, blocked: true, by: 'gerant' }), true);
+    assert.equal((await deviceStates(admin, id, [fakeRow!.id])).get(fakeRow!.id), 'blocked');
+    const refused = await send(client);
+    assert.ok(!refused.ok && refused.error === 'rate_limited');
+    assert.ok((await send({ ip: client.ip, userAgent: 'autre-telephone' })).ok, 'un autre téléphone du même réseau commande toujours');
+    assert.equal(await setOrderDeviceBlocked(admin, { tenantId: id, orderId: fakeRow!.id, blocked: false, by: 'gerant' }), true);
+    assert.ok((await send(client)).ok);
+    ok('appareil d’une fausse commande : bloqué puis débloqué par le snack, sans toucher aux autres téléphones');
   });
 
   // ---- historique « Recommander » revalidé avec la carte d'aujourd'hui

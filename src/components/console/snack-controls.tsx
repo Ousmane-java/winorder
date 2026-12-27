@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eraser, Pause, Play, Trash2 } from 'lucide-react';
-import { deleteTenantConsole, forceExpireOrders, purgeDemoOrders, setTenantOrdering } from '@/app/actions/console';
+import { deleteTenantConsole, purgeDemoOrders, setTenantOrdering } from '@/app/actions/console';
 import { changeTenantState } from '@/app/actions/console-onboarding';
 import { canTransition, MIN_REASON_LENGTH, nextActions, STATE_INFO, type TenantState } from '@/lib/onboarding/states';
 import { PAUSE_REASONS } from '@/lib/pause-reasons';
@@ -98,10 +98,6 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
         <Button variant="secondary" size="sm" loading={pending} onClick={() => (orderingEnabled ? setPausing((v) => !v) : run(() => setTenantOrdering(slug, true), 'Commandes réactivées'))}>
           {orderingEnabled ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
           {orderingEnabled ? 'Mettre les commandes en pause' : 'Réactiver les commandes'}
-        </Button>
-        <Button variant="secondary" size="sm" loading={pending} onClick={() => run(() => forceExpireOrders(slug), 'Commandes oubliées expirées')}>
-          <Eraser className="size-4" aria-hidden />
-          Faire expirer les commandes oubliées
         </Button>
         {isDemo && (
           <Button

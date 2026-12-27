@@ -5,7 +5,12 @@ import { businessDate } from '@/lib/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { addDays } from './stats';
 
-/** Tout ce que la console de la plateforme (opérateur) lit : toutes les boutiques, jamais depuis un navigateur. */
+/**
+ * Tout ce que la console de la plateforme (opérateur) lit : toutes les boutiques, jamais depuis un navigateur.
+ *
+ * Règle de séparation : la console sert à faire marcher la plateforme (état des snacks, pannes, abonnements, support).
+ * Elle ne montre ni les commandes, ni les clients, ni les ventes d'un snack : rien de tout cela ne doit être chargé ici.
+ */
 
 const TZ = 'Europe/Paris';
 const admin = () => createSupabaseAdminClient();
@@ -24,40 +29,34 @@ export type TenantSummary = {
   stripeAccount: string | null;
   chargesEnabled: boolean;
   feeBps: number;
-  orders: number;
-  revenue: number;
-  onlineOrders: number;
-  onlineRevenue: number;
-  counterRevenue: number;
-  refunded: number;
+  screenSeenAt: string | null;
   lastOrderAt: string | null;
-  /** commission estimée de la plateforme sur les paiements en ligne de la période */
+  /** commission de la plateforme sur les paiements en ligne de la période (argent de Winorder, pas ventes du snack) */
   feeCents: number;
 };
 
 export type Window = { from: string; to: string };
-export const windowDays = (days: number, offset = 0): Window => {
-  const to = addDays(businessDate(new Date(), TZ), -offset);
+export const windowDays = (days: number): Window => {
+  const to = businessDate(new Date(), TZ);
   return { from: addDays(to, -(days - 1)), to };
 };
 
-/** Une ligne par boutique avec ses chiffres sur la période (par défaut 30 jours). */
+/** Une ligne par boutique : son état, et la commission de Winorder sur la période (par défaut 30 jours). */
 export async function loadTenantSummaries(win: Window = windowDays(30)): Promise<TenantSummary[]> {
-  const [tenants, stats, pays, members] = await Promise.all([
-    admin().from('tenants').select('id, slug, name, status, is_demo, created_at, ordering_enabled, pay_online_enabled').order('created_at', { ascending: false }),
-    admin().rpc('platform_tenant_stats', { p_from: win.from, p_to: win.to }),
+  const [tenants, activity, pays, members] = await Promise.all([
+    admin().from('tenants').select('id, slug, name, status, is_demo, created_at, ordering_enabled, pay_online_enabled, service_last_seen_at').order('created_at', { ascending: false }),
+    admin().rpc('platform_tenant_activity', { p_from: win.from, p_to: win.to }),
     admin().from('tenant_payments').select('tenant_id, stripe_account_id, charges_enabled, platform_fee_bps'),
     admin().from('tenant_members').select('tenant_id'),
   ]);
-  const statBy = new Map((stats.data ?? []).map((r) => [r.tenant_id, r]));
+  const activityBy = new Map((activity.data ?? []).map((r) => [r.tenant_id, r]));
   const payBy = new Map((pays.data ?? []).map((r) => [r.tenant_id, r]));
   const memberCount = new Map<string, number>();
   for (const m of members.data ?? []) memberCount.set(m.tenant_id, (memberCount.get(m.tenant_id) ?? 0) + 1);
 
   return (tenants.data ?? []).map((t) => {
-    const s = statBy.get(t.id);
+    const a = activityBy.get(t.id);
     const p = payBy.get(t.id);
-    const onlineRevenue = num(s?.online_revenue);
     return {
       id: t.id,
       slug: t.slug,
@@ -71,120 +70,11 @@ export async function loadTenantSummaries(win: Window = windowDays(30)): Promise
       stripeAccount: p?.stripe_account_id ?? null,
       chargesEnabled: p?.charges_enabled ?? false,
       feeBps: p?.platform_fee_bps ?? 0,
-      orders: num(s?.orders),
-      revenue: num(s?.revenue),
-      onlineOrders: num(s?.online_orders),
-      onlineRevenue,
-      counterRevenue: num(s?.counter_revenue),
-      refunded: num(s?.refunded_orders),
-      lastOrderAt: s?.last_order_at ?? null,
-      feeCents: p?.stripe_account_id ? Math.round((onlineRevenue * (p?.platform_fee_bps ?? 0)) / 10_000) : 0,
+      screenSeenAt: t.service_last_seen_at,
+      lastOrderAt: a?.last_order_at ?? null,
+      feeCents: p?.stripe_account_id ? Math.round((num(a?.commission_base_cents) * (p?.platform_fee_bps ?? 0)) / 10_000) : 0,
     };
   });
-}
-
-export type LiveOrder = {
-  id: string;
-  number: number;
-  customer: string;
-  status: string;
-  method: string;
-  paymentStatus: string;
-  totalCents: number;
-  createdAt: string;
-  tenantName: string;
-  tenantSlug: string;
-};
-
-export async function loadLiveOrders(limit = 15): Promise<LiveOrder[]> {
-  const { data } = await admin()
-    .from('orders')
-    .select('id, number, customer_name, status, payment_method, payment_status, total_cents, created_at, tenants(name, slug)')
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  return (data ?? []).map((o) => {
-    const t = o.tenants as unknown as { name: string; slug: string } | null;
-    return {
-      id: o.id,
-      number: o.number,
-      customer: o.customer_name,
-      status: o.status,
-      method: o.payment_method,
-      paymentStatus: o.payment_status,
-      totalCents: o.total_cents,
-      createdAt: o.created_at,
-      tenantName: t?.name ?? '—',
-      tenantSlug: t?.slug ?? '',
-    };
-  });
-}
-
-export type Overview = {
-  today: { revenue: number; orders: number };
-  d30: { revenue: number; orders: number; online: number; fees: number };
-  prev30: { revenue: number; orders: number };
-  series: { date: string; revenue: number; orders: number }[];
-  tenantsByStatus: Record<string, number>;
-  activeToday: number;
-  newLeads: number;
-  openOnlineUnpaid: number;
-  paused: number;
-  top: TenantSummary[];
-  attention: { tone: 'danger' | 'warn' | 'info'; text: string; href: string }[];
-  tenants: TenantSummary[];
-};
-
-export async function loadOverview(): Promise<Overview> {
-  const w30 = windowDays(30);
-  const wPrev = windowDays(30, 30);
-  const [tenants, daily, prevDaily, leads, unpaid, platform] = await Promise.all([
-    loadTenantSummaries(w30),
-    admin().rpc('platform_daily', { p_from: w30.from, p_to: w30.to }),
-    admin().rpc('platform_daily', { p_from: wPrev.from, p_to: wPrev.to }),
-    admin().from('demo_requests').select('id', { count: 'exact', head: true }).eq('status', 'new'),
-    admin().from('orders').select('id', { count: 'exact', head: true }).eq('payment_method', 'online').eq('payment_status', 'unpaid').eq('status', 'awaiting_payment'),
-    getPlatformSettings(),
-  ]);
-
-  const byDay = new Map((daily.data ?? []).map((r) => [r.day, r]));
-  const series = Array.from({ length: 30 }, (_, i) => {
-    const date = addDays(w30.from, i);
-    const r = byDay.get(date);
-    return { date, revenue: num(r?.revenue), orders: num(r?.orders) };
-  });
-  const today = series[series.length - 1]!;
-  const sum = (rows: { revenue?: unknown; orders?: unknown }[]) => ({ revenue: rows.reduce((n, r) => n + num(r.revenue), 0), orders: rows.reduce((n, r) => n + num(r.orders), 0) });
-  const cur = sum(series);
-  const prev = sum(prevDaily.data ?? []);
-
-  const tenantsByStatus: Record<string, number> = {};
-  for (const t of tenants) tenantsByStatus[t.status] = (tenantsByStatus[t.status] ?? 0) + 1;
-
-  const live = tenants.filter((t) => t.status === 'live' && !t.isDemo);
-  const week = Date.now() - 7 * 86_400_000;
-  const attention: Overview['attention'] = [];
-  if (platform.orderingPaused) attention.push({ tone: 'danger', text: 'L’interrupteur général est ACTIVÉ : aucune commande ne peut être passée sur la plateforme.', href: '/console/system' });
-  if ((leads.count ?? 0) > 0) attention.push({ tone: 'warn', text: `${leads.count} demande${(leads.count ?? 0) > 1 ? 's' : ''} de démo à traiter (réponse promise sous 24 h).`, href: '/console/demandes' });
-  for (const t of tenants.filter((x) => x.status === 'pending_review')) attention.push({ tone: 'warn', text: `« ${t.name} » attend ta validation avant la mise en ligne.`, href: `/console/snacks/${t.slug}` });
-  for (const t of tenants.filter((x) => (x.status === 'draft' || x.status === 'configuring') && !x.isDemo)) attention.push({ tone: 'info', text: `« ${t.name} » est encore ${t.status === 'draft' ? 'en brouillon' : 'en configuration'}.`, href: `/console/snacks/${t.slug}` });
-  for (const t of live.filter((x) => x.payOnlineEnabled && paymentsMode() === 'stripe' && !x.chargesEnabled)) attention.push({ tone: 'danger', text: `« ${t.name} » propose le paiement en ligne mais son compte Stripe n’est pas prêt.`, href: '/console/payments' });
-  for (const t of live.filter((x) => !x.lastOrderAt || new Date(x.lastOrderAt).getTime() < week)) attention.push({ tone: 'info', text: `« ${t.name} » n’a reçu aucune commande depuis 7 jours.`, href: `/console/snacks/${t.slug}` });
-  for (const t of live.filter((x) => !x.orderingEnabled)) attention.push({ tone: 'info', text: `« ${t.name} » a mis ses commandes en pause.`, href: `/console/snacks/${t.slug}` });
-
-  return {
-    today,
-    d30: { revenue: cur.revenue, orders: cur.orders, online: tenants.reduce((n, t) => n + t.onlineRevenue, 0), fees: tenants.reduce((n, t) => n + t.feeCents, 0) },
-    prev30: prev,
-    series,
-    tenantsByStatus,
-    activeToday: 0,
-    newLeads: leads.count ?? 0,
-    openOnlineUnpaid: unpaid.count ?? 0,
-    paused: tenants.filter((t) => t.status === 'live' && !t.orderingEnabled).length,
-    top: [...tenants].sort((a, b) => b.revenue - a.revenue).slice(0, 5).filter((t) => t.revenue > 0),
-    attention,
-    tenants,
-  };
 }
 
 /* ------------------------------------------------------------------ réglages de la plateforme */
@@ -239,8 +129,13 @@ export async function loadUsers(): Promise<PlatformUser[]> {
 
 export type AuditRow = { id: string; at: string; actor: string | null; tenantSlug: string | null; action: string; details: Record<string, unknown> };
 
+/** Actions sur des commandes que la console voit quand même : un remboursement échoué demande d'agir. */
+const ORDER_INCIDENTS = ['order.refund_failed', 'order.customer_cancel_refund_failed'];
+
 export async function loadAudit(opts: { tenant?: string; prefix?: string; limit?: number } = {}): Promise<AuditRow[]> {
   let q = admin().from('audit_log').select('*').order('created_at', { ascending: false }).limit(opts.limit ?? 200);
+  // ce que le snack fait de ses commandes (annulations, encaissements) reste chez lui
+  q = q.or(`action.not.like.order.*,action.in.(${ORDER_INCIDENTS.join(',')})`);
   if (opts.tenant) q = q.eq('tenant_slug', opts.tenant);
   if (opts.prefix) q = q.like('action', `${opts.prefix.replace(/[%_]/g, '')}%`);
   const { data } = await q;
@@ -295,15 +190,16 @@ export async function runHealthChecks(): Promise<Check[]> {
       : { label: 'Adresse du site', state: 'ok', detail: site || 'Non définie (local).' },
   );
 
+  // la maintenance fait expirer les commandes oubliées : s'il en reste de très vieilles, elle ne tourne pas
   const stale = await admin()
     .from('orders')
     .select('id', { count: 'exact', head: true })
     .eq('status', 'awaiting_payment')
-    .lt('created_at', new Date(Date.now() - 6 * 3600_000).toISOString());
+    .lt('created_at', new Date(Date.now() - 36 * 3600_000).toISOString());
   checks.push(
     (stale.count ?? 0) > 0
-      ? { label: 'Commandes oubliées', state: 'warn', detail: `${stale.count} commande(s) « à encaisser » depuis plus de 6 h (elles expirent quand un écran de service est ouvert).` }
-      : { label: 'Commandes oubliées', state: 'ok', detail: 'Aucune.' },
+      ? { label: 'Maintenance quotidienne', state: 'warn', detail: 'Elle semble ne pas tourner : lance-la ci-dessous et vérifie le planificateur.' }
+      : { label: 'Maintenance quotidienne', state: 'ok', detail: 'Rien en retard.' },
   );
 
   const settings = await getPlatformSettings();
@@ -314,34 +210,6 @@ export async function runHealthChecks(): Promise<Check[]> {
   );
   return checks;
 }
-
-/* ------------------------------------------------------------------ chiffres par jour et par boutique */
-
-export type TenantDaily = Map<string, { date: string; orders: number; revenue: number }[]>;
-
-export async function loadTenantDaily(days: number): Promise<TenantDaily> {
-  const w = windowDays(days);
-  const { data } = await admin().rpc('platform_tenant_daily', { p_from: w.from, p_to: w.to });
-  const out: TenantDaily = new Map();
-  const byKey = new Map((data ?? []).map((r) => [`${r.tenant_id}|${r.day}`, r]));
-  const ids = new Set((data ?? []).map((r) => r.tenant_id));
-  for (const id of ids) {
-    out.set(
-      id,
-      Array.from({ length: days }, (_, i) => {
-        const date = addDays(w.from, i);
-        const r = byKey.get(`${id}|${date}`);
-        return { date, orders: num(r?.orders), revenue: num(r?.revenue) };
-      }),
-    );
-  }
-  return out;
-}
-
-export const emptyDaily = (days: number) => {
-  const w = windowDays(days);
-  return Array.from({ length: days }, (_, i) => ({ date: addDays(w.from, i), orders: 0, revenue: 0 }));
-};
 
 /* ------------------------------------------------------------------ alertes en direct */
 
@@ -356,21 +224,25 @@ export type Alert = {
 };
 
 const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 } as const;
-const minutes = (ms: number) => Math.round(ms / 60_000);
+/** Durée lisible : « 12 min », « 3 h », « 5 jours ». */
+const duration = (ms: number) => {
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  if (min < 48 * 60) return `${Math.round(min / 60)} h`;
+  return `${Math.round(min / 1440)} jours`;
+};
 
 /**
  * Problèmes en cours, recalculés à chaque appel (toujours à jour) :
- * ce qui empêche un snack de recevoir ou de servir ses commandes, et ce qui demande une action de l'opérateur.
+ * les pannes qui empêchent un snack de travailler, et ce qui demande une action de l'opérateur.
+ * La gestion des commandes (retards, encaissements, annulations) reste l'affaire du snack.
  */
 export async function loadAlerts(): Promise<Alert[]> {
   const now = Date.now();
   const iso = (ms: number) => new Date(ms).toISOString();
-  const [tenantsRes, counterRes, lateRes, failedRes, recentRes, refundRes, ticketsRes, settings, leadsRes, loginsRes] = await Promise.all([
+  const [tenantsRes, failedRes, refundRes, ticketsRes, settings, leadsRes, loginsRes] = await Promise.all([
     admin().from('tenants').select('id, slug, name, status, is_demo, timezone, opening_hours, closures, ordering_enabled, pay_online_enabled, service_last_seen_at'),
-    admin().from('orders').select('tenant_id, created_at').eq('status', 'awaiting_payment').eq('payment_method', 'counter').lt('created_at', iso(now - 20 * 60_000)).limit(1000),
-    admin().from('orders').select('tenant_id, estimated_ready_at').eq('status', 'preparing').lt('estimated_ready_at', iso(now - 15 * 60_000)).limit(1000),
     admin().from('order_events').select('tenant_id').eq('type', 'payment_failed').gte('created_at', iso(now - 3600_000)).limit(1000),
-    admin().from('orders').select('tenant_id, status').gte('created_at', iso(now - 12 * 3600_000)).limit(5000),
     admin().from('audit_log').select('tenant_id').eq('action', 'order.refund_failed').gte('created_at', iso(now - 24 * 3600_000)).limit(200),
     admin().from('support_tickets').select('id, tenant_id, subject, priority, category, operator_unread, updated_at').neq('status', 'resolved').limit(200),
     getPlatformSettings(),
@@ -411,41 +283,19 @@ export async function loadAlerts(): Promise<Alert[]> {
         severity: 'critical',
         ...who(t.id),
         title: 'Aucun écran de service connecté',
-        detail: seen ? `Dernier signe de vie il y a ${minutes(now - seen)} min, alors que le snack est ouvert.` : 'Aucun écran de service n’a jamais été ouvert pour ce snack, alors qu’il est ouvert.',
+        detail: seen ? `Dernier signe de vie il y a ${duration(now - seen)}, alors que le snack est ouvert.` : 'Aucun écran de service n’a jamais été ouvert pour ce snack, alors qu’il est ouvert.',
         href: `/console/snacks/${t.slug}`,
       });
     }
-    if (t.pay_online_enabled && mode === 'stripe') {
-      // ce cas est traité plus bas avec les comptes Stripe
-    }
   }
 
-  for (const [tid, rows] of group(counterRes.data)) {
-    const t = byId.get(tid);
-    if (!t || t.is_demo) continue;
-    const oldest = Math.min(...rows.map((r) => new Date(r.created_at).getTime()));
-    add({ id: `counter-${tid}`, severity: 'warning', ...who(tid), title: `${rows.length} commande${rows.length > 1 ? 's' : ''} à encaisser en attente`, detail: `La plus ancienne date de ${minutes(now - oldest)} min : le comptoir ne la voit peut-être pas.`, href: `/console/snacks/${t.slug}` });
-  }
-  for (const [tid, rows] of group(lateRes.data)) {
-    const t = byId.get(tid);
-    if (!t || t.is_demo) continue;
-    add({ id: `late-${tid}`, severity: 'warning', ...who(tid), title: `${rows.length} commande${rows.length > 1 ? 's' : ''} en retard en cuisine`, detail: 'Plus de 15 minutes après l’heure de retrait annoncée au client.', href: `/console/snacks/${t.slug}` });
-  }
   for (const [tid, rows] of group(failedRes.data)) {
     const t = byId.get(tid);
     if (!t || rows.length < 3) continue;
-    add({ id: `payfail-${tid}`, severity: 'warning', ...who(tid), title: `${rows.length} paiements en ligne refusés en 1 h`, detail: 'Un problème de carte, de compte Stripe ou de configuration est possible.', href: '/console/payments' });
+    add({ id: `payfail-${tid}`, severity: 'warning', ...who(tid), title: 'Paiements en ligne refusés à répétition', detail: 'Depuis 1 h. Un problème de compte Stripe ou de configuration est possible.', href: '/console/payments' });
   }
-  for (const [tid, rows] of group(recentRes.data)) {
-    const t = byId.get(tid);
-    if (!t || t.is_demo || rows.length < 5) continue;
-    const cancelled = rows.filter((r) => r.status === 'cancelled' || r.status === 'expired').length;
-    if (cancelled / rows.length >= 0.3) {
-      add({ id: `cancel-${tid}`, severity: 'warning', ...who(tid), title: 'Beaucoup de commandes annulées ou expirées', detail: `${cancelled} sur ${rows.length} depuis 12 h : clients perdus, carte indisponible ou écran oublié ?`, href: `/console/snacks/${t.slug}` });
-    }
-  }
-  for (const [tid, rows] of group(refundRes.data)) {
-    add({ id: `refund-${tid}`, severity: 'critical', ...who(tid), title: 'Remboursement échoué', detail: `${rows.length} remboursement(s) en échec dans les dernières 24 h : un client n’a peut-être pas été remboursé.`, href: '/console/journal' });
+  for (const tid of group(refundRes.data).keys()) {
+    add({ id: `refund-${tid}`, severity: 'critical', ...who(tid), title: 'Remboursement échoué', detail: 'Dans les dernières 24 h : préviens le snack, un client n’a peut-être pas été remboursé.', href: '/console/journal' });
   }
   if (mode === 'stripe') {
     const { data: pays } = await admin().from('tenant_payments').select('tenant_id, charges_enabled');
@@ -608,61 +458,6 @@ export async function loadChecklist(tenantId: string): Promise<CheckItem[]> {
   return results.map((r) => ({ key: r.key, label: r.label, ok: r.ok, blocking: r.level === 'blocking', detail: r.detail }));
 }
 
-/* ------------------------------------------------------------------ commandes de toute la plateforme */
-
-export type AllOrderFilters = { range: 'today' | '7d' | '30d' | 'all'; status: string; pay: string; tenant: string; q: string; page: number };
-export const ALL_PAGE_SIZE = 40;
-
-export type AllOrderRow = LiveOrder & { diningMode: string; businessDate: string; hasDevice: boolean; summary: string; phone: string | null };
-
-export function parseAllFilters(sp: Record<string, string | string[] | undefined>): AllOrderFilters {
-  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
-  const pick = (v: string, allowed: string[], fallback: string) => (allowed.includes(v) ? v : fallback);
-  const page = Number(one(sp.page));
-  return {
-    range: pick(one(sp.range), ['today', '7d', '30d', 'all'], '7d') as AllOrderFilters['range'],
-    status: pick(one(sp.status), ['all', 'active', 'completed', 'cancelled', 'expired'], 'all'),
-    pay: pick(one(sp.pay), ['all', 'counter', 'online'], 'all'),
-    tenant: one(sp.tenant).replace(/[^a-z0-9-]/g, '').slice(0, 60),
-    q: one(sp.q).trim().slice(0, 60),
-    page: Number.isFinite(page) && page > 0 ? Math.floor(page) : 1,
-  };
-}
-
-export async function searchAllOrders(f: AllOrderFilters, opts: { limit?: number; offset?: number } = {}): Promise<{ rows: AllOrderRow[]; total: number }> {
-  const today = businessDate(new Date(), TZ);
-  let q = admin().from('orders').select('*, tenants!inner(name, slug), order_items(product_name, quantity)', { count: 'exact' });
-  if (f.tenant) q = q.eq('tenants.slug', f.tenant);
-  if (f.range === 'today') q = q.eq('business_date', today);
-  else if (f.range === '7d') q = q.gte('business_date', addDays(today, -6));
-  else if (f.range === '30d') q = q.gte('business_date', addDays(today, -29));
-  if (f.status === 'active') q = q.in('status', ['awaiting_payment', 'preparing', 'ready']);
-  else if (f.status !== 'all') q = q.eq('status', f.status);
-  if (f.pay !== 'all') q = q.eq('payment_method', f.pay);
-  if (f.q) {
-    // la console ne cherche jamais par numéro de téléphone : les téléphones des clients restent au snack
-    const raw = f.q.replace(/^#/, '');
-    if (/^\d{1,4}$/.test(raw)) q = q.eq('number', Number(raw));
-    else q = q.ilike('customer_name', `%${f.q.replace(/[%_,()]/g, '')}%`);
-  }
-  const limit = opts.limit ?? ALL_PAGE_SIZE;
-  const offset = opts.offset ?? (f.page - 1) * ALL_PAGE_SIZE;
-  const { data, count } = await q.order('created_at', { ascending: false }).range(offset, offset + limit - 1);
-  return {
-    total: count ?? 0,
-    rows: (data ?? []).map((o) => {
-      const t = o.tenants as unknown as { name: string; slug: string };
-      const items = (o.order_items ?? []) as { product_name: { fr?: string }; quantity: number }[];
-      return {
-        id: o.id, number: o.number, customer: o.customer_name, status: o.status, method: o.payment_method, paymentStatus: o.payment_status,
-        totalCents: o.total_cents, createdAt: o.created_at, tenantName: t.name, tenantSlug: t.slug, diningMode: o.dining_mode,
-        businessDate: o.business_date, hasDevice: Boolean(o.ip_hash), phone: null,
-        summary: items.map((i) => `${i.quantity}× ${i.product_name?.fr ?? '?'}`).join(', '),
-      };
-    }),
-  };
-}
-
 /* ------------------------------------------------------------------ facturation */
 
 export type BillingRow = {
@@ -696,20 +491,6 @@ export async function loadBlocked(): Promise<{ ipHash: string; reason: string | 
   return (data ?? []).map((b) => ({ ipHash: b.ip_hash, reason: b.reason, createdAt: b.created_at, by: b.created_by }));
 }
 
-export async function loadRefunds(days = 30): Promise<(LiveOrder & { provider: string | null })[]> {
-  const { data } = await admin()
-    .from('orders')
-    .select('id, number, customer_name, status, payment_method, payment_status, total_cents, created_at, payment_provider, tenants(name, slug)')
-    .eq('payment_status', 'refunded')
-    .gte('created_at', new Date(Date.now() - days * 86_400_000).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(100);
-  return (data ?? []).map((o) => {
-    const t = o.tenants as unknown as { name: string; slug: string } | null;
-    return { id: o.id, number: o.number, customer: o.customer_name, status: o.status, method: o.payment_method, paymentStatus: o.payment_status, totalCents: o.total_cents, createdAt: o.created_at, tenantName: t?.name ?? '—', tenantSlug: t?.slug ?? '', provider: o.payment_provider };
-  });
-}
-
 export async function loadLeadFunnel(): Promise<Record<'new' | 'contacted' | 'demo_done' | 'won' | 'lost', number>> {
   const { data } = await admin().from('demo_requests').select('status');
   const out = { new: 0, contacted: 0, demo_done: 0, won: 0, lost: 0 };
@@ -717,27 +498,22 @@ export async function loadLeadFunnel(): Promise<Record<'new' | 'contacted' | 'de
   return out;
 }
 
-export type SearchHit = { kind: 'snack' | 'user' | 'order' | 'lead' | 'ticket'; title: string; sub: string; href: string };
+export type SearchHit = { kind: 'snack' | 'user' | 'lead' | 'ticket'; title: string; sub: string; href: string };
 
-/** Recherche globale : snacks, comptes, commandes (numéro, prénom, téléphone), demandes de démo, conversations. */
+/** Recherche globale : snacks, comptes, demandes de démo, conversations. Jamais les commandes ni les clients des snacks. */
 export async function globalSearch(raw: string): Promise<SearchHit[]> {
   const q = raw.trim().slice(0, 60);
   if (q.length < 2) return [];
   const like = `%${q.replace(/[%_,()]/g, '')}%`;
   const hits: SearchHit[] = [];
-  const [tenants, leads, tickets, orders, users] = await Promise.all([
+  const [tenants, leads, tickets, users] = await Promise.all([
     admin().from('tenants').select('slug, name, status').or(`name.ilike.${like},slug.ilike.${like}`).limit(8),
     admin().from('demo_requests').select('id, snack_name, name, city').or(`snack_name.ilike.${like},name.ilike.${like},city.ilike.${like},email.ilike.${like}`).limit(6),
     admin().from('support_tickets').select('id, subject, tenants(name)').ilike('subject', like).limit(6),
-    admin().from('orders').select('id, number, customer_name, total_cents, tenants(name, slug)').ilike('customer_name', like).order('created_at', { ascending: false }).limit(8),
     admin().auth.admin.listUsers({ perPage: 500 }),
   ]);
   for (const t of tenants.data ?? []) hits.push({ kind: 'snack', title: t.name, sub: `/${t.slug} · ${t.status}`, href: `/console/snacks/${t.slug}` });
   for (const u of (users.data.users ?? []).filter((u) => u.email?.toLowerCase().includes(q.toLowerCase())).slice(0, 6)) hits.push({ kind: 'user', title: u.email ?? '', sub: 'Compte', href: '/console/users' });
-  for (const o of orders.data ?? []) {
-    const t = o.tenants as unknown as { name: string; slug: string } | null;
-    hits.push({ kind: 'order', title: `#${o.number} · ${o.customer_name}`, sub: `${t?.name ?? ''} · ${(o.total_cents / 100).toFixed(2)} €`, href: `/console/orders?tenant=${t?.slug ?? ''}&q=${o.number}&range=all` });
-  }
   for (const l of leads.data ?? []) hits.push({ kind: 'lead', title: l.snack_name, sub: `${l.name}${l.city ? ` · ${l.city}` : ''}`, href: '/console/demandes' });
   for (const k of tickets.data ?? []) hits.push({ kind: 'ticket', title: k.subject, sub: (k.tenants as unknown as { name: string } | null)?.name ?? '', href: `/console/support/${k.id}` });
   return hits;

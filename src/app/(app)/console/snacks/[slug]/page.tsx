@@ -4,12 +4,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Check, Download, ExternalLink, FileUp, Palette, Settings, UtensilsCrossed, Users, Wallet } from 'lucide-react';
-import { emptyDaily, loadAlerts, loadAudit, loadTenantDaily, loadTenantDetail, loadTenantSummaries, loadTickets } from '@/lib/data/platform';
+import { loadAlerts, loadAudit, loadTenantDetail, loadTenantSummaries, loadTickets } from '@/lib/data/platform';
 import { parseDeliveryLinks, platformName } from '@/lib/data/delivery';
 import { parseHours } from '@/lib/data/tenant';
 import { parseTheme } from '@/lib/theme';
 import { DAY_KEYS, SCREEN_SILENCE_MS } from '@/lib/service';
-import { loadStats } from '@/lib/data/stats';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { runGoLiveChecks, summarizeGoLive } from '@/lib/golive';
 import { getOnboarding, loadStatusHistory } from '@/lib/onboarding/service';
@@ -18,13 +17,13 @@ import { STEP_INFO, WIZARD_STEPS } from '@/lib/onboarding/wizard';
 import { GoLivePanel } from '@/components/golive/golive-panel';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/field';
-import { BarChart, ShareBar, euro } from '@/components/admin/charts';
+import { euro } from '@/components/admin/charts';
 import { Card, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 import { LiveRefresh } from '@/components/console/live';
 import { SnackControls } from '@/components/console/snack-controls';
 import { ResendInvite } from '@/components/console/invite-box';
-import { AlertList, ORDER_STATUS, TenantStatus, ago, isRecent } from '@/components/console/ui';
-import { searchAllOrders } from '@/lib/data/platform';
+import { AlertList, TenantStatus, ago, isRecent } from '@/components/console/ui';
+import { BILLING_STATUS } from '@/components/console/snack-table';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -46,21 +45,17 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
   const { data: row } = await admin.from('tenants').select('*').eq('slug', slug).maybeSingle();
   if (!row) notFound();
 
-  const [summaries, daily, goLive, stats, alerts, tickets, audit, orders, detail, onboarding, history] = await Promise.all([
+  const [summaries, goLive, alerts, tickets, audit, detail, onboarding, history] = await Promise.all([
     loadTenantSummaries(),
-    loadTenantDaily(30),
     runGoLiveChecks(admin, row.id),
-    loadStats(row.id, row.timezone, 30),
     loadAlerts(),
     loadTickets({ tenantId: row.id, status: 'open' }),
     loadAudit({ tenant: slug, limit: 15 }),
-    searchAllOrders({ range: 'all', status: 'all', pay: 'all', tenant: slug, q: '', page: 1 }, { limit: 10 }),
     loadTenantDetail(row.id),
     getOnboarding(admin, row.id),
     loadStatusHistory(admin, row.id, 15),
   ]);
   const s = summaries.find((t) => t.id === row.id)!;
-  const series = daily.get(row.id) ?? emptyDaily(30);
   const mine = alerts.filter((a) => a.tenantSlug === slug);
   const hours = parseHours(row.opening_hours);
   const links = parseDeliveryLinks(row.delivery_links);
@@ -69,9 +64,6 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
   const screenOk = isRecent(row.service_last_seen_at, SCREEN_SILENCE_MS);
   const goLiveSummary = summarizeGoLive(goLive);
   const resumable = (row.status === 'draft' || row.status === 'configuring') && onboarding && onboarding.currentStep !== 'done';
-  const today = series[series.length - 1]!;
-  const week = series.slice(-7).reduce((n, d) => ({ orders: n.orders + d.orders, revenue: n.revenue + d.revenue }), { orders: 0, revenue: 0 });
-
   return (
     <>
       <PageHeader
@@ -108,27 +100,15 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Aujourd’hui" value={String(today.orders)} hint={`commandes · ${euro(today.revenue)}`} />
-        <Stat label="7 derniers jours" value={String(week.orders)} hint={euro(week.revenue)} />
-        <Stat label="30 jours" value={String(s.orders)} hint={`${euro(s.revenue)} · panier moyen ${euro(stats.totals.average)}`} />
-        <Stat label="Paiements en ligne" value={euro(s.onlineRevenue)} hint={`${s.onlineOrders} commande(s) · ma part ${euro(s.feeCents)}`} />
+        <Stat label="Abonnement" value={detail.billing && detail.billing.status !== 'none' ? euro(detail.billing.monthlyCents + detail.billing.marketingCents) : '—'} hint={detail.billing && detail.billing.status !== 'none' ? `par mois · ${BILLING_STATUS[detail.billing.status]}` : 'non renseigné'} />
+        <Stat label="Prochaine échéance" value={detail.billing?.nextBillingAt ? new Date(detail.billing.nextBillingAt).toLocaleDateString('fr-FR') : '—'} />
+        <Stat label="Ma commission (30 j)" value={euro(s.feeCents)} hint={`taux ${(s.feeBps / 100).toFixed(1)} % sur le paiement en ligne`} />
+        <Stat label="Dernière activité" value={ago(s.lastOrderAt)} hint="dernière commande reçue, sans détail" />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-        <Card title="Commandes par jour, 30 jours" description="Nombre de commandes payées chaque jour.">
-          <BarChart data={series.map((d) => ({ label: d.date.slice(8), value: d.orders, sub: `${d.date.slice(8)}/${d.date.slice(5, 7)} · ${euro(d.revenue)}` }))} highlight="last" />
-        </Card>
-        <Card title="Heures de pointe" description="Commandes par heure sur 30 jours.">
-          <BarChart data={stats.hours.filter((h) => h.hour >= 8 || h.orders > 0).map((h) => ({ label: String(h.hour), value: h.orders, sub: `${h.hour} h` }))} highlight="max" height={150} />
-        </Card>
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6">
         <Card title="Prêt à publier ?" description={goLiveSummary.ready ? 'Aucun point bloquant.' : `${goLiveSummary.blockers.length} point(s) bloquant(s) à régler.`}>
           <GoLivePanel results={goLive} />
-        </Card>
-        <Card title="Produits les plus vendus (30 jours)">
-          {stats.top.length === 0 ? <p className="text-sm text-muted">Pas encore de ventes.</p> : <ShareBar items={stats.top.slice(0, 6).map((p) => ({ label: p.name.fr, value: p.quantity, display: `${p.quantity} vendus` }))} />}
         </Card>
       </div>
 
@@ -256,7 +236,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
 
       <Card
         title="Configuration du snack"
-        description="La mise en place que tu fais pour lui. Son espace d’exploitation (écran de service, commandes, chiffres, support) reste réservé à son équipe : tu n’y entres pas."
+        description="La mise en place que tu fais pour lui. Son écran de service, ses commandes, ses clients et ses chiffres restent réservés à son équipe."
         className="mt-6"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -282,32 +262,14 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         <SnackControls slug={slug} status={row.status} orderingEnabled={row.ordering_enabled} isDemo={row.is_demo} />
       </Card>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Dernières commandes" actions={<Link href={`/console/orders?tenant=${slug}&range=all`} className="text-sm font-bold text-accent hover:underline">Tout voir</Link>} padded={false}>
-          <ul className="divide-y divide-line">
-            {orders.rows.length === 0 && <li className="p-5 text-sm text-muted">Aucune commande.</li>}
-            {orders.rows.map((o) => {
-              const st = ORDER_STATUS[o.status] ?? { label: o.status, tone: 'neutral' as const };
-              return (
-                <li key={o.id} className="flex items-center gap-3 px-5 py-3 text-[14.5px]">
-                  <span className="w-12 font-bold tabular-nums">#{o.number}</span>
-                  <span className="min-w-0 flex-1 truncate">{o.customer}</span>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                  <span className="w-20 text-right font-semibold tabular-nums">{euro(o.totalCents)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-        <Card title="Conversations support ouvertes" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} padded={false}>
-          <ul className="divide-y divide-line">
-            {tickets.length === 0 && <li className="p-5 text-sm text-muted">Aucune conversation ouverte.</li>}
-            {tickets.map((k) => (
-              <li key={k.id}><Link href={`/console/support/${k.id}`} className="flex items-center gap-3 px-5 py-3 text-[14.5px] hover:bg-bg/60"><span className="min-w-0 flex-1 truncate font-semibold">{k.subject}</span>{k.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}<span className="text-xs text-muted">{ago(k.updatedAt)}</span></Link></li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      <Card title="Conversations support ouvertes" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} className="mt-6" padded={false}>
+        <ul className="divide-y divide-line">
+          {tickets.length === 0 && <li className="p-5 text-sm text-muted">Aucune conversation ouverte.</li>}
+          {tickets.map((k) => (
+            <li key={k.id}><Link href={`/console/support/${k.id}`} className="flex items-center gap-3 px-5 py-3 text-[14.5px] hover:bg-bg/60"><span className="min-w-0 flex-1 truncate font-semibold">{k.subject}</span>{k.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}<span className="text-xs text-muted">{ago(k.updatedAt)}</span></Link></li>
+          ))}
+        </ul>
+      </Card>
 
       <Card title="Activité récente de ce snack" actions={<Link href={`/console/journal?tenant=${slug}`} className="text-sm font-bold text-accent hover:underline">Journal complet</Link>} className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
@@ -326,7 +288,6 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
 }
 
 const DAY_FR: Record<string, string> = { mon: 'Lundi', tue: 'Mardi', wed: 'Mercredi', thu: 'Jeudi', fri: 'Vendredi', sat: 'Samedi', sun: 'Dimanche' };
-const BILLING_STATUS = { trial: 'Essai', active: 'À jour', past_due: 'Impayé', cancelled: 'Résilié', none: 'Non renseigné' } as const;
 
 function Info({ label, children }: { label: string; children: React.ReactNode }) {
   return (

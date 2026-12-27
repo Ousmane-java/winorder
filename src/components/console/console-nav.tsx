@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Banknote, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ReceiptText, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
+import { Banknote, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
 
@@ -16,7 +16,6 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
   const items = [
     { href: '/console', label: 'Vue d’ensemble', icon: LayoutDashboard, exact: true, badge: counts.critical > 0 ? { n: counts.critical, tone: 'danger' as const } : counts.alerts > 0 ? { n: counts.alerts, tone: 'warn' as const } : null },
     { href: '/console/snacks', label: 'Snacks', icon: Store },
-    { href: '/console/orders', label: 'Commandes', icon: ReceiptText },
     { href: '/console/payments', label: 'Paiements', icon: Banknote },
     { href: '/console/domains', label: 'Domaines', icon: Globe },
     { href: '/console/billing', label: 'Facturation', icon: Wallet },

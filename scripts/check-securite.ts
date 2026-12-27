@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
 import { hashIdentity, rateKey, rateLimitPeek, rateLimitReset, rateLimitTake } from '../src/lib/rate-limit';
@@ -128,9 +128,19 @@ function pureRules() {
   const lib = read('src/lib/auth.ts');
   assert.ok(/export async function getAccess[\s\S]*mfaGateFor/.test(lib), 'getAccess contrôle la double authentification');
   assert.ok(/assertOperator[\s\S]*mfaGateFor\('operator'\)/.test(lib), 'assertOperator contrôle la double authentification');
-  for (const f of ['src/app/(app)/console/orders/export/route.ts', 'src/app/(app)/console/snacks/[slug]/export/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
+  for (const f of ['src/app/(app)/console/snacks/[slug]/export/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
   assert.ok(read('next.config.ts').includes('buildSecurityHeaders'));
   ok('garde-fous de code : limites partagées, double authentification dans l’accès, exports opérateur protégés');
+
+  // la console fait marcher la plateforme : elle ne charge ni les commandes, ni les clients, ni les ventes des snacks
+  const under = (dir: string) => (readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `${dir}/${f}`);
+  const consoleFiles = [...under('src/app/(app)/console'), ...under('src/components/console'), 'src/lib/data/platform.ts', 'src/app/actions/console.ts'];
+  assert.ok(consoleFiles.length > 20);
+  for (const f of consoleFiles) {
+    const found = read(f).match(/customer_name|customer_phone|order_items|loadStats|searchAllOrders|searchOrders|loadOrdersBetween|data\/orders|data\/stats|data\/service-report/);
+    assert.ok(!found, `${f} : la console ne doit pas toucher aux commandes des snacks (${found?.[0]})`);
+  }
+  ok('console opérateur : aucun fichier ne charge les commandes, les clients ou les ventes d’un snack');
 }
 
 /* ------------------------------------------------------------------ limitation de débit partagée */

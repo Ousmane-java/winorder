@@ -6,6 +6,7 @@ import { assertOperational, atLeast } from '@/lib/auth';
 import { loadBoardState, type BoardState, type OrderStatus } from '@/lib/data/board';
 import { auditAccess } from '@/lib/audit';
 import { uncollectCore } from '@/lib/orders/uncollect';
+import { setOrderDeviceBlocked } from '@/lib/orders/block';
 import { refundOnlineOrder } from '@/lib/payments/orders';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -200,5 +201,20 @@ export async function uncollectOrder(slug: string, orderId: string, reason?: str
   const done = await uncollectCore(createSupabaseAdminClient(), { tenantId: access.tenant.id, orderId, userId: access.userId });
   if (!done.ok) return done;
   await auditAccess(access, 'order.uncollected', { order: orderId, number: done.number, from: done.from, reason: parsedReason.data || null });
+  return { ok: true };
+}
+
+/** Gérant : bloque ou débloque l'appareil qui a passé une de SES commandes (fausses commandes). Journalisé. */
+export async function setDeviceBlocked(slug: string, orderId: string, blocked: boolean): Promise<Result> {
+  if (!slugSchema.safeParse(slug).success || !idSchema.safeParse(orderId).success || typeof blocked !== 'boolean') return { ok: false, error: 'invalid' };
+  let access;
+  try {
+    access = await assertOperational(slug, 'manager');
+  } catch {
+    return { ok: false, error: 'forbidden' };
+  }
+  const done = await setOrderDeviceBlocked(createSupabaseAdminClient(), { tenantId: access.tenant.id, orderId, blocked, by: access.email });
+  if (!done) return { ok: false, error: 'stale' };
+  await auditAccess(access, blocked ? 'client.blocked' : 'client.unblocked', { order: orderId });
   return { ok: true };
 }

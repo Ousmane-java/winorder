@@ -68,7 +68,7 @@ function sampleData(kind: EmailKind): EmailData[EmailKind] {
     case 'screen_offline':
       return { minutes: 12, serviceUrl: 'https://winorder.test/service/x', reminder: 1, waiting: 3 };
     case 'screen_offline_platform':
-      return { minutes: 12, waiting: 3, phone: EVIL, consoleUrl: 'https://winorder.test/console/snacks/x', reminder: 0 };
+      return { minutes: 12, phone: EVIL, consoleUrl: 'https://winorder.test/console/snacks/x', reminder: 0 };
     case 'payment_blocked':
       return { reason: 'account_incomplete', settingsUrl: 'https://winorder.test/admin/x/settings' };
     case 'refund_failed':

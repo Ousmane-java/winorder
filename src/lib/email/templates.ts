@@ -12,7 +12,7 @@ export type EmailData = {
   password_reset_notice: { loginUrl: string; byName?: string | null };
   test: { settingsUrl: string };
   screen_offline: { minutes: number | null; serviceUrl: string; reminder: number; waiting?: number };
-  screen_offline_platform: { minutes: number | null; waiting: number; phone: string | null; consoleUrl: string; reminder: number };
+  screen_offline_platform: { minutes: number | null; phone: string | null; consoleUrl: string; reminder: number };
   payment_blocked: { reason: 'account_incomplete' | 'account_disabled'; settingsUrl: string };
   refund_failed: { count: number; ordersUrl: string };
   daily_digest: {
@@ -147,15 +147,13 @@ function spec<K extends EmailKind>(kind: K, d: EmailData[K], c: RenderContext): 
     }
     case 'screen_offline_platform': {
       const x = data as EmailData['screen_offline_platform'];
-      const queue = x.waiting > 0 ? t(` · ${x.waiting} commande(s) en attente`, ` · ${x.waiting} order(s) waiting`) : '';
       return {
-        subject: (x.reminder > 0 ? t('TOUJOURS COUPÉ · ', 'STILL DOWN · ') : t('URGENT · ', 'URGENT · ')) + t(`Écran coupé chez ${tenant}`, `Screen down at ${tenant}`) + queue,
+        subject: (x.reminder > 0 ? t('TOUJOURS COUPÉ · ', 'STILL DOWN · ') : t('URGENT · ', 'URGENT · ')) + t(`Écran coupé chez ${tenant}`, `Screen down at ${tenant}`),
         preheader: t('Appelle le snack : ses commandes n’arrivent plus en cuisine.', 'Call the shop: its orders are not reaching the kitchen.'),
         blocks: [
           { t: 'alert', text: t(`L’écran de service de ${tenant} ne répond plus alors que le snack est ouvert.`, `The service screen of ${tenant} has stopped responding while the shop is open.`) },
           { t: 'kv', rows: [
             [t('Téléphone du snack', 'Shop phone'), x.phone ? n(x.phone, 30) : t('non renseigné', 'not set')],
-            [t('Commandes en attente', 'Orders waiting'), String(x.waiting)],
             [t('Dernier signe de vie', 'Last sign of life'), x.minutes != null ? t(`il y a ${x.minutes} min`, `${x.minutes} min ago`) : t('jamais démarré', 'never started')],
           ] },
           { t: 'p', text: t('Appelle le snack : rallumer la tablette ou ouvrir l’écran de service sur un téléphone suffit.', 'Call the shop: switching the tablet back on, or opening the service screen on a phone, is enough.') },

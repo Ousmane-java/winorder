@@ -20,6 +20,10 @@ import { upsellCandidates } from '../src/lib/catalog/upsell';
 import { createPersistedStore } from '../src/lib/persisted-store';
 import { expireStaleOnlineOrders, payDemo, settle, switchToCounter } from '../src/lib/payments/orders';
 
+// Ces vérifications utilisent la fausse carte : jamais Stripe, même si des clés sont dans .env.local.
+process.env.STRIPE_SECRET_KEY = '';
+process.env.PAYMENTS_MODE = 'demo';
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -235,6 +239,16 @@ async function security() {
   const mine = await manager.from('orders').select('customer_name');
   assert.ok(!(mine.data ?? []).some((r) => r.customer_name === 'Secret'));
   ok('le gérant du snack A ne voit pas les commandes du snack B');
+  // l'opérateur de la plateforme gère la plateforme : même avec sa propre session, la base ne lui donne aucune commande
+  const operator = createClient<Database>(url, anonKey, opts);
+  const opLogin = await operator.auth.signInWithPassword({ email: 'operateur@winorder.test', password: 'Demo1234!snack' });
+  assert.ok(!opLogin.error);
+  assert.ok(((await admin.from('orders').select('id', { count: 'exact', head: true })).count ?? 0) > 0);
+  for (const table of ['orders', 'order_items', 'order_events', 'printers', 'print_jobs'] as const) {
+    const read = await operator.from(table).select('*').limit(1);
+    assert.equal(read.data?.length ?? 0, 0, `l'opérateur lit ${table}`);
+  }
+  ok('l’opérateur ne lit aucune commande de snack, même directement dans la base');
   const members = await manager.from('tenant_members').select('user_id');
   assert.ok((members.data ?? []).every((m) => m.user_id === login.data.user!.id));
   ok('le gérant ne voit que sa propre appartenance');
@@ -256,7 +270,7 @@ async function security() {
   assert.ok(forgedAudit.error, 'un gérant ne peut pas écrire dans le journal');
   const forgedPause = await manager.from('platform_settings').update({ ordering_paused: true }).eq('id', true).select('id');
   assert.equal(forgedPause.data?.length ?? 0, 0, 'un gérant ne peut pas couper la plateforme');
-  const anonStats = await anon.rpc('platform_tenant_stats', { p_from: '2026-01-01', p_to: '2026-12-31' });
+  const anonStats = await anon.rpc('platform_tenant_activity', { p_from: '2026-01-01', p_to: '2026-12-31' });
   assert.ok(anonStats.error, 'les statistiques de toutes les boutiques sont réservées au serveur');
   const anonAnon = await anon.rpc('anonymize_old_orders', { p_days: 30 });
   assert.ok(anonAnon.error, 'un visiteur ne peut pas anonymiser les commandes');

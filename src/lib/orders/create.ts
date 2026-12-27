@@ -135,7 +135,7 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 32);
     const ipHash = hash(`${row.id}:${client.ip}:${client.userAgent}${order.deviceId ? `:${order.deviceId}` : ''}`);
     const netHash = hash(`${row.id}:net:${client.ip}`);
-    // appareil bloqué par l'opérateur (fausses commandes, abus)
+    // appareil bloqué par le snack (fausses commandes, abus)
     const { data: blocked } = await admin.from('blocked_clients').select('ip_hash').eq('ip_hash', ipHash).maybeSingle();
     if (blocked) return { ok: false, error: 'rate_limited' };
     const since = new Date(now.getTime() - 30 * 60_000).toISOString();

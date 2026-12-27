@@ -829,22 +829,15 @@ isOneToOne: false
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_tenant_member":
+{ Args: { "tid": string }; Returns: boolean
+                           },
 "mark_order_paid":
 { Args: { "p_intent": string,"p_order": string,"p_paid_cents": number }; Returns: boolean
                            },
-"platform_daily":
+"platform_tenant_activity":
 { Args: { "p_from": string,"p_to": string }; Returns: {
-              "day": string,"online_revenue": number,"orders": number,"revenue": number
-            }[]
-                           },
-"platform_tenant_daily":
-{ Args: { "p_from": string,"p_to": string }; Returns: {
-              "day": string,"orders": number,"revenue": number,"tenant_id": string
-            }[]
-                           },
-"platform_tenant_stats":
-{ Args: { "p_from": string,"p_to": string }; Returns: {
-              "counter_revenue": number,"last_order_at": string,"online_orders": number,"online_revenue": number,"orders": number,"refunded_orders": number,"revenue": number,"tenant_id": string
+              "commission_base_cents": number,"last_order_at": string,"tenant_id": string
             }[]
                            },
 "primary_domain":

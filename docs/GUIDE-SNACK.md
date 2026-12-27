@@ -7,7 +7,7 @@ Les adresses ci-dessous utilisent `http://localhost:3210`. Une fois en ligne, re
 
 | Compte | Qui | Ce qu'il fait | Ce qu'il ne fait pas |
 |---|---|---|---|
-| **Opérateur** | Toi (Wincom) | Console `/console` : crée les snacks, publie, pause, domaines, facturation, support. Peut configurer la carte, le site et les réglages d'un snack. | Pas d'écran de service, pas d'encaissement. |
+| **Opérateur** | Toi (Wincom) | Console `/console` : crée les snacks, publie, pause, domaines, facturation, support. Peut configurer la carte, le site et les réglages d'un snack. | Ne voit ni les commandes, ni les clients, ni les ventes des snacks. Pas d'écran de service, pas d'encaissement. |
 | **Gérant** | Le patron du snack | Son espace `/admin/<snack>` : carte, prix, photos, site, horaires, commandes, tendances, équipe, et l'écran de service. | Ne voit pas les autres snacks. |
 | **Équipe** | Les employés | L'écran de service `/service/<snack>`. | Pas les réglages du snack. |
 

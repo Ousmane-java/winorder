@@ -15,7 +15,7 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
   await connection();
   const { tenant: slug } = await ctx.params;
   const access = await getAccess(slug);
-  // les chiffres et commandes d'un snack ne sortent jamais vers l'opérateur depuis son espace : il a ses propres exports dans la console
+  // les chiffres et commandes d'un snack ne sortent jamais vers l'opérateur depuis son espace
   if (access?.role === 'operator') return new Response('Non autorisé', { status: 403 });
   if (!access || !atLeast(access.role, 'manager')) return new Response('Forbidden', { status: 403 });
 

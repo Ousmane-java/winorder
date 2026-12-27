@@ -39,6 +39,9 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | '
 /** Il y a 24 heures (page dynamique : calculé à chaque requête). */
 const since24h = () => new Date(Date.now() - 86_400_000).toISOString();
 
+/** L’objet d’un e-mail au gérant peut finir par le nombre de commandes en attente : ce n’est pas à la console de le voir. */
+const subjectWithoutOrders = (subject: string) => subject.replace(/ · \d+ (commande|order)\(s\).*$/, '');
+
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? '';
 
 async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'searchParams'>) {
@@ -134,7 +137,7 @@ async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'sear
                 </span>
                 <Badge tone={s.tone}>{s.label}</Badge>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{r.subject}</p>
+                  <p className="font-semibold">{subjectWithoutOrders(r.subject)}</p>
                   <p className="text-muted">
                     {isKind(r.kind) ? KINDS[r.kind].label : r.kind} · {maskEmail(r.recipient)} · {r.tenant_id ? (nameOf.get(r.tenant_id) ?? 'snack supprimé') : 'Winorder'}
                     {r.attempts > 1 ? ` · ${r.attempts} essais` : ''}

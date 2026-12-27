@@ -5,9 +5,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { assertOperator } from '@/lib/auth';
 import { audit } from '@/lib/audit';
-import { expireStaleOrders } from '@/lib/data/board';
 import { transitionTenant } from '@/lib/onboarding/service';
-import { expireStaleOnlineOrders, refundOnlineOrder } from '@/lib/payments/orders';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -221,18 +219,6 @@ export async function saveBilling(slug: string, input: z.infer<typeof billingSch
 
 /* ------------------------------------------------------------------ interventions sur un snack */
 
-/** Fait expirer tout de suite les commandes oubliées d'un snack (à encaisser ou à payer en ligne trop anciennes). */
-export async function forceExpireOrders(slug: string): Promise<Result> {
-  const op = await operator();
-  if (!op) return fail('Action non autorisée.');
-  const { data: t } = await admin().from('tenants').select('id, counter_expiry_minutes').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
-  await expireStaleOrders(t.id, t.counter_expiry_minutes);
-  await expireStaleOnlineOrders(t.id);
-  await audit({ actorId: op.id, actorEmail: op.email, tenantId: t.id, tenantSlug: slug, action: 'tenant.expire_orders' });
-  return { ok: true };
-}
-
 /** Vide les commandes d'un snack de DÉMONSTRATION (les visiteurs du site marketing y passent des commandes de test). */
 export async function purgeDemoOrders(slug: string): Promise<Result<{ deleted: number }>> {
   const op = await operator();
@@ -255,7 +241,7 @@ export async function deleteTenantConsole(slug: string, confirmSlug: string): Pr
   if (!t) return fail('Snack introuvable.');
   if (t.status === 'live') return fail('Mets d’abord ce snack hors ligne (brouillon ou suspendu) avant de le supprimer.');
   const { count } = await admin().from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).eq('payment_status', 'paid').gte('created_at', new Date(Date.now() - 90 * 86_400_000).toISOString());
-  if ((count ?? 0) > 0 && !t.is_demo) return fail(`Ce snack a ${count} commande(s) payée(s) sur les 90 derniers jours : exporte ses données puis suspends-le plutôt que de le supprimer.`);
+  if ((count ?? 0) > 0 && !t.is_demo) return fail('Ce snack a encaissé des commandes ces 90 derniers jours : exporte ses données puis suspends-le plutôt que de le supprimer.');
   // le journal est écrit AVANT : il garde la trace même si le snack disparaît
   await audit({ actorId: op.id, actorEmail: op.email, tenantId: t.id, tenantSlug: slug, action: 'tenant.deleted', details: { name: t.name } });
   const { error } = await admin().from('tenants').delete().eq('id', t.id);
@@ -266,18 +252,6 @@ export async function deleteTenantConsole(slug: string, confirmSlug: string): Pr
 }
 
 /* ------------------------------------------------------------------ appareils bloqués */
-
-export async function blockClientFromOrder(orderId: string, reason: string): Promise<Result> {
-  const op = await operator();
-  if (!op) return fail('Action non autorisée.');
-  if (!z.string().uuid().safeParse(orderId).success) return fail('Requête invalide.');
-  const { data: order } = await admin().from('orders').select('ip_hash, tenant_id').eq('id', orderId).maybeSingle();
-  if (!order?.ip_hash) return fail('Aucune empreinte d’appareil pour cette commande (déjà anonymisée ?).');
-  const { error } = await admin().from('blocked_clients').upsert({ ip_hash: order.ip_hash, reason: reason.trim().slice(0, 200) || null, created_by: op.email ?? null }, { onConflict: 'ip_hash' });
-  if (error) return fail('Enregistrement impossible.');
-  await audit({ actorId: op.id, actorEmail: op.email, tenantId: order.tenant_id, action: 'client.blocked', details: { order: orderId, reason: reason.trim().slice(0, 200) || null } });
-  return { ok: true };
-}
 
 export async function unblockClient(ipHash: string): Promise<Result> {
   const op = await operator();
@@ -419,34 +393,4 @@ export async function runMaintenanceNow(): Promise<Result<{ summary: string }>> 
   const { runDailyMaintenance } = await import('@/lib/ops/daily');
   const r = await runDailyMaintenance({ by: op.email ?? 'opérateur' });
   return { ok: true, summary: r.summary };
-}
-
-/**
- * Annulation d'une commande par l'opérateur (fraude, erreur grave). Une raison est obligatoire et journalisée.
- * Une commande payée en ligne est remboursée AVANT d'être annulée ; si le remboursement échoue, rien ne change.
- */
-export async function cancelOrderConsole(orderId: string, reason: string): Promise<Result> {
-  const op = await operator();
-  if (!op) return fail('Action non autorisée.');
-  const why = reason.trim();
-  if (!z.string().uuid().safeParse(orderId).success || why.length < 3 || why.length > 200) return fail('Indique la raison de l’annulation (3 à 200 caractères).');
-  const { data: order } = await admin().from('orders').select('id, tenant_id, status, payment_status, payment_method').eq('id', orderId).maybeSingle();
-  if (!order || !['awaiting_payment', 'preparing', 'ready'].includes(order.status)) return fail('Cette commande a déjà changé.');
-  const paid = order.payment_status === 'paid';
-  if (paid && order.payment_method === 'online') {
-    if (!(await refundOnlineOrder(orderId))) {
-      await audit({ actorId: op.id, actorEmail: op.email, tenantId: order.tenant_id, action: 'order.refund_failed', details: { order: orderId } });
-      return fail('Le remboursement a échoué : la commande n’a pas été annulée.');
-    }
-  }
-  const { data } = await admin()
-    .from('orders')
-    .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), ...(paid ? { payment_status: 'refunded' } : {}) })
-    .eq('id', orderId)
-    .eq('status', order.status)
-    .select('id');
-  if (!data?.length) return fail('Cette commande a déjà changé.');
-  await admin().from('order_events').insert({ order_id: orderId, tenant_id: order.tenant_id, type: 'cancelled', user_id: op.id });
-  await audit({ actorId: op.id, actorEmail: op.email, tenantId: order.tenant_id, action: 'order.cancelled_by_operator', details: { order: orderId, reason: why, paid, online: order.payment_method === 'online' } });
-  return { ok: true };
 }
