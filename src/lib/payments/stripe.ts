@@ -4,6 +4,11 @@ import { CURRENCY } from './config';
 
 let client: Stripe | null = null;
 
+/** Tests seulement : remplace Stripe par un faux client. */
+export function setStripeForTests(fake: Stripe | null) {
+  client = fake;
+}
+
 /** Client Stripe (clé secrète côté serveur uniquement). */
 export function getStripe(): Stripe {
   if (!client) {
@@ -18,23 +23,43 @@ export function publishableKey(): string {
   return process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '';
 }
 
+/*
+ * Chaque snack est le VENDEUR (« direct charges ») : le paiement est créé sur SON compte Stripe, il paie ses frais de carte
+ * et ses litiges. L'argent ne passe jamais par le compte de Winorder ; seule la commission éventuelle y arrive.
+ * Toutes les requêtes sur un paiement se font donc « au nom » du compte du snack.
+ */
+const on = (account: string | null | undefined): Stripe.RequestOptions => (account ? { stripeAccount: account } : {});
+
+/** Compte créé pour un snack : il paie ses frais, Stripe porte les soldes négatifs, tableau de bord Stripe complet. */
+export function newAccountParams(tenant: { id: string; slug: string; name: string }): Stripe.AccountCreateParams {
+  return {
+    country: 'FR',
+    controller: { fees: { payer: 'account' }, losses: { payments: 'stripe' }, requirement_collection: 'stripe', stripe_dashboard: { type: 'full' } },
+    capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+    business_profile: { name: tenant.name },
+    metadata: { tenant_id: tenant.id, slug: tenant.slug },
+  };
+}
+
+/** Un compte d'un ancien type (« express ») ferait payer les frais à Winorder : il est refusé. */
+export const paysItsOwnFees = (account: Pick<Stripe.Account, 'controller'>) => account.controller?.fees?.payer === 'account';
+export const canSell = (account: Pick<Stripe.Account, 'controller' | 'charges_enabled'>) => Boolean(account.charges_enabled) && paysItsOwnFees(account);
+
 export type IntentInput = {
   orderId: string;
   tenantId: string;
   orderNumber: number;
   amountCents: number;
-  destinationAccount: string | null;
+  accountId: string;
   feeBps: number;
 };
 
 /**
  * Crée (ou retrouve) le paiement d'une commande. La clé d'idempotence garantit qu'une même commande
  * n'a jamais deux paiements, même si la page est rechargée ou le serveur relancé.
- * Argent : « destination charge » — le paiement passe par la plateforme puis est reversé au snack,
- * moins la commission (application_fee_amount).
  */
 export async function createIntent(input: IntentInput): Promise<Stripe.PaymentIntent> {
-  const fee = input.destinationAccount ? Math.min(Math.round((input.amountCents * input.feeBps) / 10_000), input.amountCents - 1) : 0;
+  const fee = Math.min(Math.round((input.amountCents * input.feeBps) / 10_000), input.amountCents - 1);
   return getStripe().paymentIntents.create(
     {
       amount: input.amountCents,
@@ -42,37 +67,31 @@ export async function createIntent(input: IntentInput): Promise<Stripe.PaymentIn
       automatic_payment_methods: { enabled: true },
       description: `Commande n°${input.orderNumber}`,
       metadata: { order_id: input.orderId, tenant_id: input.tenantId },
-      ...(input.destinationAccount
-        ? {
-            transfer_data: { destination: input.destinationAccount },
-            ...(fee > 0 ? { application_fee_amount: fee } : {}),
-          }
-        : {}),
+      ...(fee > 0 ? { application_fee_amount: fee } : {}),
     },
-    { idempotencyKey: `order-intent-${input.orderId}` },
+    { ...on(input.accountId), idempotencyKey: `order-intent-${input.orderId}` },
   );
 }
 
-export async function retrieveIntent(id: string): Promise<Stripe.PaymentIntent> {
-  return getStripe().paymentIntents.retrieve(id);
+export async function retrieveIntent(id: string, account: string | null): Promise<Stripe.PaymentIntent> {
+  return getStripe().paymentIntents.retrieve(id, {}, on(account));
 }
 
 /** Annule un paiement non terminé (commande expirée ou abandonnée). Sans erreur si déjà terminé. */
-export async function cancelIntent(id: string): Promise<void> {
+export async function cancelIntent(id: string, account: string | null): Promise<void> {
   try {
-    await getStripe().paymentIntents.cancel(id);
+    await getStripe().paymentIntents.cancel(id, {}, on(account));
   } catch {
     /* déjà payé, annulé ou inconnu : rien à faire */
   }
 }
 
-/** Rembourse intégralement. Idempotent : un second appel renvoie le même remboursement. */
-export async function refundIntent(id: string): Promise<void> {
-  const intent = await retrieveIntent(id);
-  const connected = Boolean(intent.transfer_data?.destination);
+/** Rembourse intégralement (la commission est rendue aussi). Idempotent : un second appel renvoie le même remboursement. */
+export async function refundIntent(id: string, account: string | null): Promise<void> {
+  const intent = await retrieveIntent(id, account);
   await getStripe().refunds.create(
-    { payment_intent: id, ...(connected ? { reverse_transfer: true, refund_application_fee: true } : {}) },
-    { idempotencyKey: `refund-${id}` },
+    { payment_intent: id, ...(intent.application_fee_amount ? { refund_application_fee: true } : {}) },
+    { ...on(account), idempotencyKey: `refund-${id}` },
   );
 }
 

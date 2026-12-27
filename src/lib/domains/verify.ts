@@ -1,6 +1,6 @@
 import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import { registerApplePayDomain, type ApplePayResult } from './applepay';
+import { registerApplePayDomain, snackStripeAccount, type ApplePayResult } from './applepay';
 import { getDomainConfig } from './config';
 import { checkDomainDns, createNodeResolver, type DnsReport, type DnsResolver } from './dns';
 import { hostingAdd, type HostingResult } from './hosting';
@@ -56,7 +56,7 @@ export async function verifyDomainRow(row: DomainRow, deps: VerifyDeps = {}): Pr
   if (report.ok) {
     const hosting = await (deps.addToHosting ?? ((d) => hostingAdd(d)))(row.domain);
     // Apple Pay : seulement quand l'hébergeur répond déjà sur ce domaine (Stripe va lire le fichier de vérification sur le domaine)
-    const applePay = hosting.state === 'ok' ? await (deps.registerApplePay ?? ((d) => registerApplePayDomain(d)))(row.domain) : null;
+    const applePay = hosting.state === 'ok' ? await (deps.registerApplePay ?? (async (d) => registerApplePayDomain(d, await snackStripeAccount(row.tenant_id))))(row.domain) : null;
     const { error } = await admin
       .from('tenant_domains')
       .update({

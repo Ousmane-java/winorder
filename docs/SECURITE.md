@@ -12,7 +12,7 @@
 | Isolation des snacks | Règles de base de données (RLS) : un visiteur ne lit que la carte des snacks en ligne ; un gérant ne voit que son snack ; toutes les tables vérifiées automatiquement (37 aujourd'hui) | `supabase/migrations`, `scripts/check-securite.ts` |
 | Abus | Compteurs PARTAGÉS en base (atomiques), protection anti-abus des commandes (appareil / réseau), pièges à robots sur le formulaire de démo | `src/lib/rate-limit`, `src/lib/orders/create.ts` |
 | Navigateur | CSP, HSTS, cadres interdits, pas de cache sur les zones privées, cookies « Secure » | `src/lib/security/headers.ts`, `next.config.ts` |
-| Paiement | Le navigateur n'est jamais cru (Stripe interrogé), webhook à signature vérifiée, montant revérifié, idempotence | `src/lib/payments`, `src/app/api/stripe/webhook` |
+| Paiement | Le navigateur n'est jamais cru (Stripe interrogé), webhook à signature vérifiée, paiement rattaché au compte Stripe du bon snack, montant revérifié, idempotence | `src/lib/payments`, `src/app/api/stripe/webhook` |
 | Fichiers | Images : type RÉEL vérifié (octets), SVG refusé, 3 Mo, uniquement dans le dossier du snack ; envoi uniquement par le serveur | `src/app/actions/admin/catalog.ts` |
 | Traces | Journal d'activité (connexions, MFA, rôles, exports, prix, domaines…), adresses HACHÉES, jamais de secret | `src/lib/audit.ts`, console > Journal |
 | E-mails | Échappement, anti-injection d'en-têtes, webhook de rebonds signé | `src/lib/email` |
@@ -212,7 +212,7 @@ Objet et durée · nature et finalité du traitement · catégories de données 
 - [ ] `CRON_SECRET` défini ; tâches planifiées (quotidienne, toutes les 5 minutes) configurées
 
 **Stripe**
-- [ ] Clés **de production** ; clé secrète restreinte si possible ; webhook en production avec son secret ; événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`
+- [ ] Clés **de production** ; clé secrète restreinte si possible ; webhook en production (**comptes connectés**) avec son secret ; événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`
 - [ ] Radar actif ; test d'un vrai paiement de 1 € puis remboursement
 - [ ] `PAYMENTS_MODE=demo` **absent** en production (la fausse carte ne doit jamais exister)
 

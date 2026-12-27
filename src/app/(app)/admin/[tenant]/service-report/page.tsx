@@ -8,7 +8,7 @@ import { monthLabel } from '@/lib/stats-report';
 import { buttonClasses } from '@/components/ui/button';
 import { BarChart, euro } from '@/components/admin/charts';
 import { StatsPeriodBar } from '@/components/admin/stats-period-bar';
-import { StatsGap, StatsHeadline, StatsSplits } from '@/components/admin/stats-summary';
+import { StatsDayTable, StatsGap, StatsHeadline, StatsSplits } from '@/components/admin/stats-summary';
 import { StatsProducts } from '@/components/admin/stats-products';
 import { Card, EmptyState, PageHeader, PageSkeleton } from '@/components/admin/ui';
 
@@ -86,7 +86,7 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
           <StatsGap report={report} />
 
           {period.kind === 'month' && (
-            <Card title="Encaissé jour par jour" description={`Total : ${euro(report.collected.cents)} · ${report.collected.orders} commande${report.collected.orders > 1 ? 's' : ''}`}>
+            <Card title="Chiffre d’affaires jour par jour" description={`Total : ${euro(report.collected.cents)} · ${report.collected.orders} commande${report.collected.orders > 1 ? 's' : ''}`}>
               <BarChart
                 data={visibleDays.map((d) => ({ label: String(Number(d.date.slice(8))), value: d.collectedCents, sub: `${Number(d.date.slice(8))}/${d.date.slice(5, 7)}` }))}
                 format={(v) => euro(v)}
@@ -94,6 +94,7 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
               />
             </Card>
           )}
+          {period.kind === 'month' && <StatsDayTable days={visibleDays} />}
 
           <Card title="Heures de pointe" description="Nombre de commandes encaissées selon l’heure où elles ont été passées">
             <BarChart data={hours.map((h) => ({ label: h.hour + 'h', value: h.orders, sub: h.hour + 'h' }))} format={(v) => v + ' commande' + (v > 1 ? 's' : '')} height={150} />

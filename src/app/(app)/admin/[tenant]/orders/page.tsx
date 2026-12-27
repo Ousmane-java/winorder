@@ -11,7 +11,7 @@ import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/field';
 import { OrderCancel } from '@/components/admin/order-cancel';
 import { OrderUncollect } from '@/components/admin/order-uncollect';
-import { EmptyState, PageHeader, PageSkeleton, th } from '@/components/admin/ui';
+import { EmptyState, PageHeader, PageSkeleton } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -136,9 +136,9 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
         <EmptyState title="Aucune commande" text="Aucune commande ne correspond à ces filtres." />
       ) : (
         <div className="overflow-hidden rounded-card border border-line bg-surface">
-          <div className="hidden grid-cols-[4.5rem_9rem_1fr_7.5rem_8.5rem_6rem] gap-3 border-b border-line px-5 py-3 md:grid">
+          <div className="hidden grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_6rem_4.5rem] gap-3 border-b border-line px-5 py-3 md:grid">
             {['N°', 'Date', 'Client', 'Paiement', 'Statut', 'Total'].map((h, i) => (
-              <span key={h} className={cn(th, 'border-0 p-0', i === 5 && 'text-right')}>
+              <span key={h} className={cn('text-xs font-bold uppercase tracking-wide text-muted', i === 5 && 'text-right')}>
                 {h}
               </span>
             ))}
@@ -150,7 +150,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
               return (
                 <li key={o.id}>
                   <details className="group">
-                    <summary className="grid cursor-pointer list-none grid-cols-2 items-center gap-x-3 gap-y-1 px-5 py-3.5 transition hover:bg-bg md:grid-cols-[4.5rem_9rem_1fr_7.5rem_8.5rem_6rem] [&::-webkit-details-marker]:hidden">
+                    <summary className="grid cursor-pointer list-none grid-cols-2 items-center gap-x-3 gap-y-1 px-5 py-3.5 transition hover:bg-bg md:grid-cols-[3rem_7rem_minmax(0,1fr)_5rem_6rem_4.5rem] [&::-webkit-details-marker]:hidden">
                       <span className="font-extrabold tabular-nums">#{o.number}</span>
                       <span className="text-sm text-muted md:text-[15px]">
                         {new Date(o.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', timeZone: tz })} ·{' '}
@@ -158,7 +158,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                       </span>
                       <span className="col-span-2 min-w-0 truncate font-semibold md:col-span-1">
                         {o.customerName}
-                        <span className="ml-2 text-sm font-normal text-muted">{o.diningMode === 'dine_in' ? 'sur place' : 'à emporter'}</span>
+                        <span className="block truncate text-sm font-normal text-muted">{o.diningMode === 'dine_in' ? 'sur place' : 'à emporter'}</span>
                       </span>
                       <span className="text-sm">{o.paymentMethod === 'online' ? 'En ligne' : 'Comptoir'}</span>
                       <span>

@@ -1,0 +1,172 @@
+/**
+ * Vérifications du paiement en ligne avec un FAUX Stripe (aucun appel réseau vers Stripe) : chaque snack est le vendeur.
+ * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-stripe.ts
+ * Crée un snack de test (check-stripe), s'en sert, puis le supprime.
+ */
+import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
+import type Stripe from 'stripe';
+import type { Database } from '../src/lib/supabase/database.types';
+import { preparePayment, refundOnlineOrder, switchToCounter, syncPayment } from '../src/lib/payments/orders';
+import { canSell, newAccountParams, paysItsOwnFees, setStripeForTests } from '../src/lib/payments/stripe';
+import { handleStripeEvent } from '../src/lib/payments/webhook';
+
+process.env.STRIPE_SECRET_KEY = 'sk_test_faux';
+process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_faux';
+
+const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+
+let passed = 0;
+const ok = (name: string) => {
+  console.log(`  ✓ ${name}`);
+  passed++;
+};
+
+/* ------------------------------------------------------------------ faux Stripe */
+
+type Call = { what: string; params?: Record<string, unknown>; account?: string };
+const calls: Call[] = [];
+const intents = new Map<string, Stripe.PaymentIntent & { account: string }>();
+let n = 0;
+const fake = {
+  paymentIntents: {
+    create: async (params: Stripe.PaymentIntentCreateParams, options: Stripe.RequestOptions) => {
+      calls.push({ what: 'create', params: params as unknown as Record<string, unknown>, account: options.stripeAccount });
+      const id = `pi_test_${Date.now()}_${n++}`;
+      const intent = { id, amount: params.amount, amount_received: 0, status: 'requires_payment_method', client_secret: `${id}_secret`, application_fee_amount: params.application_fee_amount ?? null, metadata: params.metadata, account: options.stripeAccount! };
+      intents.set(id, intent as unknown as Stripe.PaymentIntent & { account: string });
+      return intent;
+    },
+    // comme Stripe : un paiement n'existe que sur le compte où il a été créé
+    retrieve: async (id: string, _params: unknown, options: Stripe.RequestOptions) => {
+      calls.push({ what: 'retrieve', account: options.stripeAccount });
+      const intent = intents.get(id);
+      if (!intent || intent.account !== options.stripeAccount) throw new Error('No such payment_intent');
+      return intent;
+    },
+    cancel: async (id: string, _params: unknown, options: Stripe.RequestOptions) => {
+      calls.push({ what: 'cancel', account: options.stripeAccount });
+      return intents.get(id);
+    },
+  },
+  refunds: {
+    create: async (params: Stripe.RefundCreateParams, options: Stripe.RequestOptions) => {
+      calls.push({ what: 'refund', params: params as unknown as Record<string, unknown>, account: options.stripeAccount });
+      return { id: `re_${n++}` };
+    },
+  },
+};
+const last = (what: string) => calls.filter((c) => c.what === what).at(-1);
+
+/* ------------------------------------------------------------------ vérifications */
+
+async function main() {
+  console.log('Compte du snack');
+  const params = newAccountParams({ id: 't', slug: 's', name: 'Snack' });
+  assert.equal(params.type, undefined);
+  assert.deepEqual(params.controller, { fees: { payer: 'account' }, losses: { payments: 'stripe' }, requirement_collection: 'stripe', stripe_dashboard: { type: 'full' } });
+  ok('le snack paie ses frais de carte, Stripe porte les soldes négatifs, il a son tableau de bord');
+  const acct = (payer: string, charges_enabled: boolean) => ({ controller: { fees: { payer } }, charges_enabled }) as unknown as Stripe.Account;
+  assert.deepEqual([paysItsOwnFees(acct('account', true)), canSell(acct('account', true)), canSell(acct('application_express', true)), canSell(acct('account', false))], [true, true, false, false]);
+  ok('un compte qui ferait payer les frais à Winorder, ou pas encore prêt, ne peut pas encaisser');
+
+  console.log('Paiement d’une commande (base locale)');
+  setStripeForTests(fake as unknown as Stripe);
+  await admin.from('tenants').delete().eq('slug', 'check-stripe');
+  const { data: tenant, error } = await admin.from('tenants').insert({ slug: 'check-stripe', name: 'Test Stripe', status: 'live', pay_counter_enabled: true, pay_online_enabled: true }).select('id').single();
+  assert.ok(!error, error?.message);
+  const id = tenant!.id;
+  const account = `acct_test${Date.now()}`;
+  try {
+    await admin.from('tenant_payments').upsert({ tenant_id: id, stripe_account_id: account, charges_enabled: true, platform_fee_bps: 200 });
+    let number = 0;
+    const order = async () => {
+      number += 1;
+      const { data, error: e } = await admin
+        .from('orders')
+        .insert({ tenant_id: id, business_date: '2026-11-24', number, customer_name: 'Test', dining_mode: 'takeaway', payment_method: 'online', payment_status: 'unpaid', status: 'awaiting_payment', subtotal_cents: 1000, total_cents: 1000 })
+        .select('id, public_token')
+        .single();
+      assert.ok(!e, e?.message);
+      return data!;
+    };
+    const row = async (orderId: string) => (await admin.from('orders').select('status, payment_status, payment_method, payment_intent_id, payment_account, paid_at').eq('id', orderId).single()).data!;
+
+    const a = await order();
+    const prepared = await preparePayment(a.public_token);
+    assert.ok(prepared.ok && prepared.session.provider === 'stripe');
+    assert.equal(prepared.ok && prepared.session.provider === 'stripe' && prepared.session.accountId, account);
+    const created = last('create')!;
+    assert.equal(created.account, account);
+    assert.equal(created.params!.application_fee_amount, 20);
+    assert.equal(created.params!.transfer_data, undefined);
+    assert.equal(created.params!.on_behalf_of, undefined);
+    assert.equal((await row(a.id)).payment_account, account);
+    ok('le paiement est créé sur le compte du snack (vendeur), avec la seule commission pour Winorder');
+
+    // le snack change de compte : un paiement déjà créé reste suivi sur son compte d'origine
+    await admin.from('tenant_payments').update({ stripe_account_id: `${account}b` }).eq('tenant_id', id);
+    await preparePayment(a.public_token);
+    assert.equal(last('retrieve')!.account, account);
+    assert.equal(await syncPayment(a.public_token), 'pending');
+    await admin.from('tenant_payments').update({ stripe_account_id: account }).eq('tenant_id', id);
+    ok('page rechargée : on retrouve le même paiement, sur le même compte');
+
+    const intentId = (await row(a.id)).payment_intent_id!;
+    const event = (over: Partial<{ account: string; intent: string; amount: number; order: string }> = {}) =>
+      ({
+        id: `evt_${n++}`,
+        type: 'payment_intent.succeeded',
+        account: over.account ?? account,
+        data: { object: { id: over.intent ?? intentId, amount: over.amount ?? 1000, amount_received: over.amount ?? 1000, metadata: { order_id: over.order ?? a.id } } },
+      }) as unknown as Stripe.Event;
+    await handleStripeEvent(event({ account: 'acct_un_autre_snack' }));
+    await handleStripeEvent(event({ intent: 'pi_fabrique_a_la_main' }));
+    await handleStripeEvent({ ...event(), account: undefined } as Stripe.Event);
+    assert.equal((await row(a.id)).payment_status, 'unpaid');
+    ok('un paiement venu d’un autre compte, fabriqué à la main ou sans compte ne valide jamais une commande');
+    await handleStripeEvent(event());
+    await handleStripeEvent(event()); // rejoué par Stripe : rien ne change
+    const paid = await row(a.id);
+    assert.deepEqual([paid.status, paid.payment_status], ['preparing', 'paid']);
+    assert.ok(paid.paid_at);
+    ok('le bon paiement envoie la commande en cuisine, une seule fois');
+
+    assert.equal(await refundOnlineOrder(a.id), true);
+    const refund = last('refund')!;
+    assert.equal(refund.account, account);
+    assert.deepEqual(refund.params, { payment_intent: intentId, refund_application_fee: true });
+    ok('remboursement fait sur le compte du snack, commission rendue');
+
+    const b = await order();
+    await preparePayment(b.public_token);
+    assert.equal(await switchToCounter(b.public_token), 'ok');
+    assert.equal(last('cancel')!.account, account);
+    const counter = await row(b.id);
+    assert.deepEqual([counter.payment_method, counter.status, counter.payment_status], ['counter', 'awaiting_payment', 'unpaid']);
+    await handleStripeEvent(event({ intent: counter.payment_intent_id!, order: b.id })); // l'argent arrive quand même
+    assert.equal(last('refund')!.account, account);
+    assert.deepEqual([(await row(b.id)).status, (await row(b.id)).payment_status], ['awaiting_payment', 'unpaid']);
+    ok('passée au comptoir puis payée quand même : remboursée d’office, la commande attend toujours « Encaisser »');
+
+    const updated = (over: object, from = account) => ({ id: `evt_${n++}`, type: 'account.updated', account: from, data: { object: { id: account, charges_enabled: false, controller: { fees: { payer: 'account' } }, ...over } } }) as unknown as Stripe.Event;
+    const flags = async () => [
+      (await admin.from('tenant_payments').select('charges_enabled').eq('tenant_id', id).single()).data!.charges_enabled,
+      (await admin.from('tenants').select('pay_online_enabled').eq('id', id).single()).data!.pay_online_enabled,
+    ];
+    await handleStripeEvent(updated({}, 'acct_un_autre_snack'));
+    assert.deepEqual(await flags(), [true, true]);
+    await handleStripeEvent(updated({}));
+    assert.deepEqual(await flags(), [false, false]);
+    ok('Stripe bloque le compte : le paiement en ligne se coupe ; un autre compte ne peut pas le faire à sa place');
+  } finally {
+    setStripeForTests(null);
+    await admin.from('tenants').delete().eq('slug', 'check-stripe');
+  }
+  console.log(`\n${passed} vérifications réussies.`);
+}
+
+main().catch((e) => {
+  console.error('\nÉCHEC :', e instanceof Error ? e.message : e);
+  process.exit(1);
+});

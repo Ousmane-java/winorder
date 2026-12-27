@@ -7,6 +7,7 @@ import { loc } from '@/i18n/config';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { BarChart, euro } from '@/components/admin/charts';
+import { MoneyCards } from '@/components/admin/money-cards';
 import { Card, EmptyState, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
@@ -38,7 +39,6 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
   const today = stats.days[stats.days.length - 1]!;
   const yesterday = stats.days[stats.days.length - 2];
   const revenueDelta = yesterday ? deltaPercent(today.revenue, yesterday.revenue) : null;
-  const ordersDelta = yesterday ? deltaPercent(today.orders, yesterday.orders) : null;
   const counts = { awaiting_payment: 0, preparing: 0, ready: 0 };
   for (const o of active.data ?? []) counts[o.status as keyof typeof counts]++;
   const todayAverage = today.orders > 0 ? Math.round(today.revenue / today.orders) : 0;
@@ -107,16 +107,20 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
         </div>
       </Link>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
-        <Stat label="Encaissé aujourd’hui" value={euro(today.revenue)} hint={trend(revenueDelta)} tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'} />
-        <Stat label="Commandes encaissées" value={String(today.orders)} hint={trend(ordersDelta)} tone={ordersDelta === null ? 'neutral' : ordersDelta >= 0 ? 'up' : 'down'} />
-        <div className="col-span-2 lg:col-span-1">
-          <Stat label="Panier moyen" value={euro(todayAverage)} hint={stats.totals.average ? `${euro(stats.totals.average)} sur 7 jours` : undefined} />
-        </div>
+      <h2 className="mb-2 mt-6 text-lg font-extrabold">Aujourd’hui</h2>
+      <div className="mb-6">
+        <MoneyCards
+          total={{ orders: today.orders, cents: today.revenue }}
+          online={{ orders: stats.today.online.orders, cents: stats.today.online.revenue }}
+          counter={{ orders: stats.today.counter.orders, cents: stats.today.counter.revenue }}
+          trend={trend(revenueDelta)}
+          tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'}
+          extra={<Stat label="Panier moyen" value={euro(todayAverage)} hint={stats.totals.average ? `${euro(stats.totals.average)} sur 7 jours` : undefined} />}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card title="Encaissé, 7 derniers jours" description={`Total : ${euro(stats.totals.revenue)} · ${stats.totals.orders} commande${stats.totals.orders > 1 ? 's' : ''}`}>
+        <Card title="Chiffre d’affaires, 7 derniers jours" description={`Total : ${euro(stats.totals.revenue)} · ${stats.totals.orders} commande${stats.totals.orders > 1 ? 's' : ''} · en ligne ${euro(stats.byPayment.online.revenue)} · au comptoir ${euro(stats.byPayment.counter.revenue)}`}>
           <BarChart
             data={stats.days.map((d) => ({ label: label(d), value: d.revenue, sub: new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) }))}
             format={(v) => euro(v)}

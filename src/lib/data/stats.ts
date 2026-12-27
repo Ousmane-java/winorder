@@ -16,6 +16,8 @@ export type Stats = {
   hours: { hour: number; orders: number; revenue: number }[];
   byMode: { takeaway: { orders: number; revenue: number }; dine_in: { orders: number; revenue: number } };
   byPayment: { counter: { orders: number; revenue: number }; online: { orders: number; revenue: number } };
+  /** répartition du jour en cours */
+  today: { counter: { orders: number; revenue: number }; online: { orders: number; revenue: number } };
   top: { name: Localized; quantity: number; revenue: number }[];
 };
 
@@ -27,12 +29,13 @@ export async function loadStats(tenantId: string, timeZone: string, days: number
   const prevTo = addDays(from, -1);
   const prevFrom = addDays(prevTo, -(days - 1));
 
-  const [daily, hourly, breakdown, top, prevDaily] = await Promise.all([
+  const [daily, hourly, breakdown, top, prevDaily, todayBreakdown] = await Promise.all([
     admin.rpc('stats_daily', { p_tenant: tenantId, p_from: from, p_to: to }),
     admin.rpc('stats_hourly', { p_tenant: tenantId, p_from: from, p_to: to, p_tz: timeZone }),
     admin.rpc('stats_breakdown', { p_tenant: tenantId, p_from: from, p_to: to }),
     admin.rpc('stats_top_products', { p_tenant: tenantId, p_from: from, p_to: to, p_limit: 10 }),
     admin.rpc('stats_daily', { p_tenant: tenantId, p_from: prevFrom, p_to: prevTo }),
+    admin.rpc('stats_breakdown', { p_tenant: tenantId, p_from: to, p_to: to }),
   ]);
 
   const byDay = new Map((daily.data ?? []).map((r) => [r.day, r]));
@@ -67,6 +70,15 @@ export async function loadStats(tenantId: string, timeZone: string, days: number
     }
   }
 
+  const today = { counter: { orders: 0, revenue: 0 }, online: { orders: 0, revenue: 0 } };
+  for (const r of todayBreakdown.data ?? []) {
+    const pay = r.payment_method as keyof typeof today;
+    if (today[pay]) {
+      today[pay].orders += Number(r.orders);
+      today[pay].revenue += Number(r.revenue);
+    }
+  }
+
   const prev = (prevDaily.data ?? []).reduce(
     (acc, r) => ({ revenue: acc.revenue + Number(r.revenue), orders: acc.orders + Number(r.orders) }),
     { revenue: 0, orders: 0 },
@@ -81,6 +93,7 @@ export async function loadStats(tenantId: string, timeZone: string, days: number
     hours,
     byMode,
     byPayment,
+    today,
     top: (top.data ?? []).map((r) => ({ name: asLocalized(r.name), quantity: Number(r.quantity), revenue: Number(r.revenue) })),
   };
 }

@@ -8,6 +8,7 @@ import { deltaPercent, loadStats } from '@/lib/data/stats';
 import { cn } from '@/lib/utils';
 import { buttonClasses } from '@/components/ui/button';
 import { BarChart, ShareBar, euro } from '@/components/admin/charts';
+import { MoneyCards } from '@/components/admin/money-cards';
 import { Card, EmptyState, PageHeader, PageSkeleton, Stat, Table, td, th } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
@@ -37,7 +38,6 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
   const stats = await loadStats(tenant.id, tenant.timezone, days);
 
   const revenueDelta = deltaPercent(stats.totals.revenue, stats.previous.revenue);
-  const ordersDelta = deltaPercent(stats.totals.orders, stats.previous.orders);
   const openHours = stats.hours.filter((h) => h.orders > 0);
   const firstHour = openHours.length ? Math.max(0, openHours[0]!.hour - 1) : 10;
   const lastHour = openHours.length ? Math.min(23, openHours[openHours.length - 1]!.hour + 1) : 22;
@@ -73,17 +73,22 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-        <Stat label="Encaissé" value={euro(stats.totals.revenue)} hint={trend(revenueDelta)} tone={tone(revenueDelta)} />
-        <Stat label="Commandes encaissées" value={String(stats.totals.orders)} hint={trend(ordersDelta)} tone={tone(ordersDelta)} />
-        <Stat label="Panier moyen" value={euro(stats.totals.average)} hint={stats.totals.orders ? 'sur ' + days + ' jours' : undefined} />
+      <div className="mb-6">
+        <MoneyCards
+          total={{ orders: stats.totals.orders, cents: stats.totals.revenue }}
+          online={{ orders: stats.byPayment.online.orders, cents: stats.byPayment.online.revenue }}
+          counter={{ orders: stats.byPayment.counter.orders, cents: stats.byPayment.counter.revenue }}
+          trend={trend(revenueDelta)}
+          tone={tone(revenueDelta)}
+          extra={<Stat label="Panier moyen" value={euro(stats.totals.average)} hint={stats.totals.orders ? 'sur ' + days + ' jours' : undefined} />}
+        />
       </div>
 
       {stats.totals.orders === 0 ? (
         <EmptyState title="Pas encore de données" text="Les tendances se remplissent dès que des commandes sont payées." />
       ) : (
         <div className="space-y-6">
-          <Card title="Encaissé par jour">
+          <Card title="Chiffre d’affaires par jour">
             <BarChart
               data={stats.days.map((d) => ({ label: new Date(d.date + 'T12:00:00Z').getUTCDate().toString(), value: d.revenue, sub: fmtDay(d.date) }))}
               format={(v) => euro(v)}

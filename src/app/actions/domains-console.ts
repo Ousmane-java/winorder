@@ -4,7 +4,7 @@ import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { assertOperator } from '@/lib/auth';
 import { audit } from '@/lib/audit';
-import { registerApplePayDomain } from '@/lib/domains/applepay';
+import { registerApplePayDomain, snackStripeAccount } from '@/lib/domains/applepay';
 import { hostingAdd, hostingRemove } from '@/lib/domains/hosting';
 import { invalidateHostCache } from '@/lib/domains/lookup';
 import { verifyDomainRow } from '@/lib/domains/verify';
@@ -99,7 +99,7 @@ export async function consoleApplePay(id: string, manualDone = false): Promise<R
     state = 'registered';
     message = 'Marqué comme enregistré dans le tableau de bord Stripe.';
   } else {
-    const result = await registerApplePayDomain(found.row.domain);
+    const result = await registerApplePayDomain(found.row.domain, await snackStripeAccount(found.tenant.id));
     state = result.state;
     message = result.message;
   }

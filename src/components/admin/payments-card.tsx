@@ -65,6 +65,10 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
               ? 'Le compte Stripe existe mais n’est pas encore prêt à encaisser (informations ou pièce d’identité manquantes).'
               : 'Aucun compte Stripe n’est associé à ce snack pour le moment.'}
         </p>
+        <p className="text-sm text-muted">
+          Le snack est le vendeur : l’argent va directement sur son compte Stripe, et les frais de carte et les litiges sont à sa charge. Pour
+          rembourser une commande, annule-la dans Winorder (pas depuis Stripe), sinon elle reste affichée comme payée.
+        </p>
 
         {isOperator ? (
           <>

@@ -53,8 +53,8 @@ Boutons de la console, par domaine : **Revérifier** (relit le DNS à la place d
 Apple Pay exige que **chaque domaine** soit enregistré chez Stripe et serve le fichier `/.well-known/apple-developer-merchantid-domain-association`.
 
 - **Le fichier** est servi automatiquement sur la plateforme et sur chaque domaine de snack (route `/api/domains/apple-pay-association`, atteinte par réécriture). Source : la variable `APPLE_PAY_DOMAIN_ASSOCIATION` (contenu du fichier) ou, à défaut, le fichier public de Stripe.
-- **L'enregistrement** : automatique si `STRIPE_APPLE_PAY_DOMAIN_REGISTRATION=1` et que les clés Stripe sont présentes (le domaine est enregistré une fois que l'hébergeur répond dessus) ; sinon **manuel** : dans Stripe, *Paramètres → Moyens de paiement → Domaines*, ajoute le domaine, puis touche « Apple Pay fait » dans la console.
-- Pense à enregistrer aussi le domaine de la plateforme et les adresses automatiques si tu veux Apple Pay dessus.
+- **L'enregistrement** se fait sur le compte Stripe **du snack** (c'est lui qui encaisse) : automatique si `STRIPE_APPLE_PAY_DOMAIN_REGISTRATION=1` et que les clés Stripe sont présentes (le domaine est enregistré une fois que l'hébergeur répond dessus) ; sinon **manuel**.
+- L'adresse de Winorder est enregistrée pour chaque snack quand on actualise l'état de son compte Stripe (voir `PAIEMENT.md`).
 
 ## 5. Variables d'environnement
 

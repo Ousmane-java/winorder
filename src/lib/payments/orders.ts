@@ -4,7 +4,7 @@ import { ONLINE_PAYMENT_WINDOW_MINUTES, paymentsMode } from './config';
 import { cancelIntent, createIntent, publishableKey, refundIntent, retrieveIntent } from './stripe';
 
 export type PaymentSession =
-  | { provider: 'stripe'; clientSecret: string; publishableKey: string; amountCents: number }
+  | { provider: 'stripe'; clientSecret: string; publishableKey: string; accountId: string; amountCents: number }
   | { provider: 'demo'; amountCents: number };
 
 export type SyncStatus = 'paid' | 'pending' | 'failed' | 'closed';
@@ -18,6 +18,8 @@ type OrderRow = {
   payment_status: string;
   payment_provider: string | null;
   payment_intent_id: string | null;
+  /** compte Stripe du snack sur lequel le paiement a été créé */
+  payment_account: string | null;
   total_cents: number;
   created_at: string;
 };
@@ -28,7 +30,7 @@ async function loadByToken(token: string): Promise<OrderRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
   const { data } = await admin()
     .from('orders')
-    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, total_cents, created_at')
+    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, total_cents, created_at')
     .eq('public_token', token)
     .maybeSingle();
   return data;
@@ -63,19 +65,26 @@ export async function preparePayment(token: string): Promise<{ ok: true; session
   const { data: pay } = await admin().from('tenant_payments').select('*').eq('tenant_id', order.tenant_id).maybeSingle();
   if (!pay?.stripe_account_id || !pay.charges_enabled) return { ok: false, error: 'unavailable' };
 
+  const accountId = order.payment_account ?? pay.stripe_account_id;
   try {
     const intent = order.payment_intent_id
-      ? await retrieveIntent(order.payment_intent_id)
+      ? await retrieveIntent(order.payment_intent_id, accountId)
       : await createIntent({
           orderId: order.id,
           tenantId: order.tenant_id,
           orderNumber: order.number,
           amountCents: order.total_cents,
-          destinationAccount: pay.stripe_account_id,
+          accountId,
           feeBps: pay.platform_fee_bps,
         });
     if (!order.payment_intent_id) {
-      await admin().from('orders').update({ payment_intent_id: intent.id, payment_provider: 'stripe' }).eq('id', order.id).is('payment_intent_id', null);
+      const { error } = await admin()
+        .from('orders')
+        .update({ payment_intent_id: intent.id, payment_provider: 'stripe', payment_account: accountId })
+        .eq('id', order.id)
+        .is('payment_intent_id', null);
+      // sans trace du paiement on ne pourrait pas le rattacher à la commande : on ne le laisse pas payer
+      if (error) return { ok: false, error: 'unavailable' };
     }
     if (intent.status === 'succeeded') {
       await settle(order, intent.id, intent.amount_received || intent.amount);
@@ -84,7 +93,7 @@ export async function preparePayment(token: string): Promise<{ ok: true; session
     if (intent.status === 'canceled' || !intent.client_secret) return { ok: false, error: 'closed' };
     return {
       ok: true,
-      session: { provider: 'stripe', clientSecret: intent.client_secret, publishableKey: publishableKey(), amountCents: order.total_cents },
+      session: { provider: 'stripe', clientSecret: intent.client_secret, publishableKey: publishableKey(), accountId, amountCents: order.total_cents },
     };
   } catch (e) {
     console.error('preparePayment', e instanceof Error ? e.message : e);
@@ -103,13 +112,13 @@ export async function settle(order: OrderRow, intentId: string, paidCents: numbe
   // l'argent est arrivé mais la commande est expirée, annulée, ou le montant ne correspond pas : on rembourse
   if (!intentId.startsWith('demo_')) {
     try {
-      await refundIntent(intentId);
+      await refundIntent(intentId, order.payment_account);
     } catch (e) {
       console.error('remboursement automatique impossible', intentId, e instanceof Error ? e.message : e);
       return 'noop';
     }
   }
-  // seule une commande morte est marquée « remboursée » ; une commande passée au comptoir reste à encaisser normalement
+  // seule une commande morte est marquée « remboursée » ; une commande passée au comptoir continue normalement
   if (fresh.status === 'expired' || fresh.status === 'cancelled') {
     await admin().from('orders').update({ payment_status: 'refunded', payment_intent_id: intentId }).eq('id', order.id).eq('payment_status', 'unpaid');
   }
@@ -125,7 +134,7 @@ export async function syncPayment(token: string): Promise<SyncStatus> {
   if (order.status !== 'awaiting_payment') return 'closed';
   if (!order.payment_intent_id || order.payment_provider !== 'stripe') return 'pending';
   try {
-    const intent = await retrieveIntent(order.payment_intent_id);
+    const intent = await retrieveIntent(order.payment_intent_id, order.payment_account);
     if (intent.status === 'succeeded') {
       const result = await settle(order, intent.id, intent.amount_received || intent.amount);
       return result === 'refunded' ? 'closed' : 'paid';
@@ -157,7 +166,7 @@ export async function payDemo(token: string, cardNumber: string): Promise<'paid'
 }
 
 /** Une commande à payer en ligne qui n'est pas réglée à temps disparaît, et son paiement est annulé chez Stripe. */
-export async function expireOnlineOrder(order: Pick<OrderRow, 'id' | 'payment_intent_id' | 'payment_provider'>) {
+export async function expireOnlineOrder(order: Pick<OrderRow, 'id' | 'payment_intent_id' | 'payment_provider' | 'payment_account'>) {
   const { data } = await admin()
     .from('orders')
     .update({ status: 'expired', cancelled_at: new Date().toISOString() })
@@ -166,7 +175,7 @@ export async function expireOnlineOrder(order: Pick<OrderRow, 'id' | 'payment_in
     .eq('payment_status', 'unpaid')
     .eq('payment_method', 'online')
     .select('id');
-  if (data?.length && order.payment_intent_id && order.payment_provider === 'stripe') await cancelIntent(order.payment_intent_id);
+  if (data?.length && order.payment_intent_id && order.payment_provider === 'stripe') await cancelIntent(order.payment_intent_id, order.payment_account);
 }
 
 /** Balayage : toutes les commandes en ligne non réglées d'un snack, trop anciennes. */
@@ -174,7 +183,7 @@ export async function expireStaleOnlineOrders(tenantId: string) {
   const limit = new Date(Date.now() - ONLINE_PAYMENT_WINDOW_MINUTES * 60_000).toISOString();
   const { data } = await admin()
     .from('orders')
-    .select('id, payment_intent_id, payment_provider')
+    .select('id, payment_intent_id, payment_provider, payment_account')
     .eq('tenant_id', tenantId)
     .eq('payment_method', 'online')
     .eq('status', 'awaiting_payment')
@@ -187,13 +196,13 @@ export async function expireStaleOnlineOrders(tenantId: string) {
 export async function refundOnlineOrder(orderId: string): Promise<boolean> {
   const { data: o } = await admin()
     .from('orders')
-    .select('payment_provider, payment_intent_id')
+    .select('payment_provider, payment_intent_id, payment_account')
     .eq('id', orderId)
     .maybeSingle();
   if (!o?.payment_intent_id) return false;
   if (o.payment_provider === 'demo') return true;
   try {
-    await refundIntent(o.payment_intent_id);
+    await refundIntent(o.payment_intent_id, o.payment_account);
     return true;
   } catch (e) {
     console.error('refundOnlineOrder', e instanceof Error ? e.message : e);
@@ -219,6 +228,6 @@ export async function switchToCounter(token: string): Promise<'ok' | 'closed' | 
   // le délai d'attente du comptoir repart de zéro
   await admin().from('orders').update({ created_at: new Date().toISOString() }).eq('id', order.id);
   await admin().from('order_events').insert({ order_id: order.id, tenant_id: order.tenant_id, type: 'switched_to_counter' });
-  if (order.payment_intent_id && order.payment_provider === 'stripe') await cancelIntent(order.payment_intent_id);
+  if (order.payment_intent_id && order.payment_provider === 'stripe') await cancelIntent(order.payment_intent_id, order.payment_account);
   return 'ok';
 }

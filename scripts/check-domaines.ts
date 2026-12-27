@@ -374,7 +374,7 @@ async function hebergeur() {
   assert.equal(await hostingRemove('commande.monsnack.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 500, body: {} } }) }), false);
   ok('hébergeur : en attente de DNS, déjà présent, utilisé ailleurs, accès refusé (sans fuite de la clé), panne réseau, retrait');
 
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', { enabled: false })).state, 'manual');
+  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: false })).state, 'manual');
   const created: string[] = [];
   const okStripe = {
     paymentMethodDomains: {
@@ -383,14 +383,14 @@ async function hebergeur() {
       validate: async () => ({ id: 'pmd_1', apple_pay: { status: 'active' } }),
     },
   };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', { enabled: true, stripe: okStripe })).state, 'registered');
+  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: okStripe })).state, 'registered');
   assert.deepEqual(created, ['commande.monsnack.fr']);
   const existingStripe = { paymentMethodDomains: { create: async () => { throw new Error('exists'); }, list: async () => ({ data: [{ id: 'pmd_9' }] }), validate: async () => ({ id: 'pmd_9', apple_pay: { status: 'active' } }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', { enabled: true, stripe: existingStripe })).state, 'registered');
+  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: existingStripe })).state, 'registered');
   const inactive = { paymentMethodDomains: { create: async () => ({ id: 'pmd_2' }), list: async () => ({ data: [] }), validate: async () => ({ id: 'pmd_2', apple_pay: { status: 'inactive' } }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', { enabled: true, stripe: inactive })).state, 'error');
+  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: inactive })).state, 'error');
   const broken = { paymentMethodDomains: { create: async () => { throw new Error('x'); }, list: async () => ({ data: [] }), validate: async () => ({ id: '' }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', { enabled: true, stripe: broken })).state, 'error');
+  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: broken })).state, 'error');
   ok('Apple Pay : mode manuel sans configuration ; enregistrement, domaine déjà connu, validation refusée, erreur Stripe');
 }
 

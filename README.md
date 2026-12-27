@@ -82,7 +82,7 @@ Tour de contrôle de tout Winorder : **problèmes en direct** (snack ouvert sans
 
 - **Winorder n'est pas une caisse.** Le snack encaisse avec son TPE ou en espèces, puis touche **« Encaisser »** sur la commande (écran de service) : le montant encaissé est **le total de la commande**, sans saisie ni moyen de paiement. En ligne, l'argent passe par Stripe (vérifié). Les montants du comptoir sont *déclarés* par l'équipe : ils servent aux statistiques du gérant, **jamais à la commission** (celle-ci n'est calculée que sur les paiements Stripe, voir `src/lib/payments/stripe.ts`).
 - **Une seule définition de « encaissé »** (`src/lib/stats-report.ts`) : commande payée et non annulée (`payment_status = 'paid'` et statut préparation / prête / remise). Elle est utilisée par la Vue d'ensemble, les Rapports, le Bilan, la liste des commandes et les exports : les chiffres se recoupent au centime près (tests : `scripts/check-bilan.ts`).
-- **Bilan du service** (menu *Bilan du service*, `/admin/<snack>/service-report`) : onglets **Aujourd'hui / Hier / Ce mois**, ou un **jour** ou un **mois précis** ; encaissé et commandé, écart expliqué (annulées, expirées, en attente d'encaissement, remises, remboursements), panier moyen, en ligne / comptoir, sur place / à emporter, heures de pointe, temps moyen de préparation, produits les plus et les moins vendus, produits sans aucune vente, catégories, choix les plus pris. Comparaison équitable : *hier à la même heure*, *mêmes jours du mois précédent*.
+- **Bilan du service** (menu *Bilan du service*, `/admin/<snack>/service-report`) : onglets **Aujourd'hui / Hier / Ce mois**, ou un **jour** ou un **mois précis** ; encaissé et commandé, écart expliqué (annulées, expirées, en attente d'encaissement, remises, remboursements), chiffre d’affaires, payé en ligne et encaissé au comptoir (détail jour par jour sur un mois), panier moyen, sur place / à emporter, heures de pointe, temps moyen de préparation, produits les plus et les moins vendus, produits sans aucune vente, catégories, choix les plus pris. Comparaison équitable : *hier à la même heure*, *mêmes jours du mois précédent*.
 - **Jour = minuit à minuit, à l'heure du snack** (`business_date`). Un snack ouvert après minuit voit ces commandes sur le jour suivant ; un « jour de service » avec heure de coupure est une évolution possible.
 - **Exports** : *Export comptable* (`/service-report/export` : une ligne par jour, ou par mois avec `?year=AAAA`) et export des commandes (colonne « Encaissé », ligne « Total »). CSV en UTF-8 avec BOM, séparateur « ; », virgule décimale : s'ouvre directement dans Excel en France. L'API plafonne chaque réponse à 1 000 lignes : tout est lu page par page, jamais tronqué.
 - **Annuler l'encaissement** (gérant seulement, dans *Commandes*) : une commande encaissée au comptoir par erreur redevient « à encaisser » (elle sort aussitôt des chiffres). Impossible pour une commande payée en ligne, remise, annulée ou expirée. Tracé : événement de la commande + journal d'audit (qui, quand, raison). Le bandeau « Annuler » de l'écran de service (équipe, quelques secondes après un clic) reste disponible.
@@ -152,6 +152,7 @@ Chaque snack se comporte comme un site à part : une **adresse automatique** (`m
 npm run check       # règles de prix/choix + isolation entre snacks (RLS)
 npx tsx --conditions=react-server --env-file=.env.local scripts/check-bilan.ts   # bilan du service, export comptable, annulation d'encaissement
 npx tsx --conditions=react-server --env-file=.env.local scripts/check-securite.ts   # sécurité : MFA, limites de débit, droits, en-têtes
+npx tsx --conditions=react-server --env-file=.env.local scripts/check-stripe.ts   # paiement en ligne (faux Stripe)
 npm run typecheck && npm run lint && npm run build
 ```
 
@@ -160,7 +161,7 @@ npm run typecheck && npm run lint && npm run build
 - **Multi-snack** : tout est rattaché à un `tenant_id`. Le site d'un snack est le même code, habillé par des variables CSS issues de son thème (`src/lib/theme.ts`).
 - **Règles d'options** (`src/lib/catalog/pricing.ts`) : groupes réutilisables (viandes, sauces…) avec minimum / maximum / offerts, règle du groupe par défaut et personnalisation par produit. Le *même* code guide le client dans le navigateur et **valide + recalcule le prix sur le serveur**.
 - **Commande** : le client choisit entre **payer en ligne** (carte, Apple Pay, Google Pay) et **payer au comptoir**. Au comptoir, une commande « À encaisser » n'est préparée qu'une fois marquée « Payé » ; en ligne, elle part en cuisine toute seule dès que la banque valide. Statuts `À encaisser → Payé/en préparation → Prête → Remise`.
-- **Paiement en ligne** (`src/lib/payments/`) : Stripe Connect (l'argent va sur le compte du snack, moins la commission de la plateforme). Le navigateur ne dit jamais « payé » : le serveur interroge Stripe et le webhook signé (`/api/stripe/webhook`) confirme ; l'encaissement est atomique (`mark_order_paid`), un montant différent est refusé, un paiement tardif sur commande expirée est remboursé automatiquement, une commande annulée par le snack est remboursée avant d'être annulée. Un double clic ou une coupure réseau ne crée jamais deux commandes (`clientRef`).
+- **Paiement en ligne** (`src/lib/payments/`) : Stripe Connect, le snack est le vendeur (paiement créé sur son compte ; il paie les frais de carte, Winorder ne reçoit que la commission). Le navigateur ne dit jamais « payé » : le serveur interroge Stripe et le webhook signé (`/api/stripe/webhook`) confirme ; l'encaissement est atomique (`mark_order_paid`), un montant différent est refusé, un paiement tardif sur commande expirée est remboursé automatiquement, une commande annulée par le snack est remboursée avant d'être annulée. Un double clic ou une coupure réseau ne crée jamais deux commandes (`clientRef`).
 - **Images** : chaque produit, sauce, viande, supplément, boisson et catégorie a un emplacement photo (admin > Catalogue). Sans photo, une illustration générée (`src/components/visuals/`) s'affiche : jamais de case vide. L'admin affiche l'avancement « photos envoyées ».
 - **Parcours de commande** : l'assiette se compose en direct pendant les choix (étapes guidées, ingrédients qui volent vers l'assiette, ajout qui vole vers le panier, suivi avec trajet animé). Respecte « réduire les animations ».
 - **Sécurité** : RLS activé partout ; le navigateur n'a que des droits de lecture. Toutes les écritures passent par des Server Actions qui vérifient le rôle (`src/lib/auth.ts`) puis utilisent la clé `service_role`, **jamais exposée au navigateur**. Les prix ne viennent jamais du client.
@@ -168,13 +169,7 @@ npm run typecheck && npm run lint && npm run build
 
 ## Paiement en ligne : Stripe
 
-Sans clés Stripe, le serveur est en **mode démonstration** (`PAYMENTS_MODE=demo`, fausse carte `4242 4242 4242 4242`, aucun vrai débit) — réservé aux snacks marqués `is_demo`. Pour de vrais paiements :
-
-1. Crée un compte Stripe, active **Connect** (comptes Express). Commence avec les clés de **test**.
-2. Renseigne `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` (voir `.env.example`) et **retire** `PAYMENTS_MODE`.
-3. Webhook Stripe : `https://TON-DOMAINE/api/stripe/webhook`, événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`.
-4. Admin > Réglages > Paiements : « Créer le compte Stripe du snack » (le gérant remplit ses informations bancaires chez Stripe), « Actualiser l'état », puis activer le paiement en ligne.
-5. Apple Pay : à enregistrer pour ton domaine dans Stripe (Paramètres > Moyens de paiement > Domaines).
+Sans clés Stripe, le serveur est en **mode démonstration** (`PAYMENTS_MODE=demo`, fausse carte `4242 4242 4242 4242`, aucun vrai débit) — réservé aux snacks marqués `is_demo`. Pour de vrais paiements, suis `docs/PAIEMENT.md` (compte Stripe, clés de test, webhook « comptes connectés », compte de chaque snack, Apple Pay).
 
 ## Passer en production (Supabase cloud + Vercel)
 

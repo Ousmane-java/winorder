@@ -13,11 +13,13 @@ import { Input } from '@/components/ui/field';
 import { useSite } from './site-context';
 
 const stripeCache = new Map<string, Promise<Stripe | null>>();
-const getStripePromise = (key: string) => {
-  let p = stripeCache.get(key);
+/** Le paiement vit sur le compte Stripe du snack : Stripe.js doit l'annoncer. */
+const getStripePromise = (key: string, accountId: string) => {
+  const id = `${key}:${accountId}`;
+  let p = stripeCache.get(id);
   if (!p) {
-    p = loadStripe(key);
-    stripeCache.set(key, p);
+    p = loadStripe(key, { stripeAccount: accountId });
+    stripeCache.set(id, p);
   }
   return p;
 };
@@ -99,7 +101,7 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
 
       {state === 'ready' && session?.provider === 'stripe' && accent && (
         <Elements
-          stripe={getStripePromise(session.publishableKey)}
+          stripe={getStripePromise(session.publishableKey, session.accountId)}
           options={{
             clientSecret: session.clientSecret,
             locale,

@@ -18,6 +18,7 @@ type Row = {
   payment_status: string;
   payment_provider: string | null;
   payment_intent_id: string | null;
+  payment_account: string | null;
   paid_at: string | null;
   scheduled_for: string | null;
   tenants: { slug: string; customer_cancel_window_minutes: number; schedule_release_minutes: number };
@@ -47,7 +48,7 @@ export async function cancelOrderByCustomer(token: string): Promise<CustomerCanc
   const admin = createSupabaseAdminClient();
   const { data } = await admin
     .from('orders')
-    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, paid_at, scheduled_for, tenants!inner(slug, customer_cancel_window_minutes, schedule_release_minutes)')
+    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, paid_at, scheduled_for, tenants!inner(slug, customer_cancel_window_minutes, schedule_release_minutes)')
     .eq('public_token', token)
     .maybeSingle();
   if (!data) return { ok: false, error: 'not_found' };
@@ -78,7 +79,7 @@ export async function cancelOrderByCustomer(token: string): Promise<CustomerCanc
     }
     await admin.from('orders').update({ payment_status: 'refunded' }).eq('id', order.id);
   } else if (order.payment_method === 'online' && order.payment_provider === 'stripe' && order.payment_intent_id) {
-    await cancelIntent(order.payment_intent_id);
+    await cancelIntent(order.payment_intent_id, order.payment_account);
   }
 
   await admin.from('order_events').insert({ order_id: order.id, tenant_id: order.tenant_id, type: 'cancelled_by_customer' });

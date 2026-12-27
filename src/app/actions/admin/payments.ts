@@ -2,8 +2,9 @@
 
 import { z } from 'zod';
 import { auditAccess } from '@/lib/audit';
+import { registerApplePayDomain } from '@/lib/domains/applepay';
 import { paymentsMode } from '@/lib/payments/config';
-import { getStripe } from '@/lib/payments/stripe';
+import { canSell, getStripe, newAccountParams, paysItsOwnFees } from '@/lib/payments/stripe';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { fail, guard, invalidateSite, type ActionResult } from './shared';
 
@@ -51,13 +52,7 @@ export async function createStripeOnboarding(slug: string): Promise<ActionResult
     const { data: existing } = await admin.from('tenant_payments').select('stripe_account_id').eq('tenant_id', tenant.id).maybeSingle();
     let accountId = existing?.stripe_account_id ?? null;
     if (!accountId) {
-      const account = await stripe.accounts.create({
-        type: 'express',
-        country: 'FR',
-        business_profile: { name: tenant.name },
-        capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-        metadata: { tenant_id: tenant.id, slug },
-      });
+      const account = await stripe.accounts.create(newAccountParams(tenant));
       accountId = account.id;
       const { error } = await admin
         .from('tenant_payments')
@@ -78,6 +73,17 @@ export async function createStripeOnboarding(slug: string): Promise<ActionResult
   }
 }
 
+/**
+ * Le snack est le vendeur : Apple Pay doit être activé sur SON compte, pour chaque adresse où ses clients paient
+ * (l'adresse de Winorder et ses domaines vérifiés). Sans effet en mode manuel ; un échec ne bloque rien.
+ */
+async function enableApplePay(tenantId: string, account: string) {
+  const { data } = await createSupabaseAdminClient().from('tenant_domains').select('domain').eq('tenant_id', tenantId).eq('status', 'verified');
+  const domains = new Set([new URL(siteUrl()).hostname, ...(data ?? []).map((d) => d.domain)]);
+  domains.delete('localhost');
+  for (const domain of domains) await registerApplePayDomain(domain, account);
+}
+
 /** Relit l'état du compte chez Stripe (le snack peut-il encaisser ?). */
 export async function refreshStripeStatus(slug: string): Promise<ActionResult<{ chargesEnabled: boolean }>> {
   const g = await guard(slug, 'operator');
@@ -88,10 +94,12 @@ export async function refreshStripeStatus(slug: string): Promise<ActionResult<{ 
   if (!row?.stripe_account_id) return fail('Aucun compte Stripe n’est encore associé à ce snack.');
   try {
     const account = await getStripe().accounts.retrieve(row.stripe_account_id);
-    const enabled = Boolean(account.charges_enabled);
+    const enabled = canSell(account);
     await admin.from('tenant_payments').update({ charges_enabled: enabled, updated_at: new Date().toISOString() }).eq('tenant_id', g.access.tenant.id);
     if (!enabled) await admin.from('tenants').update({ pay_online_enabled: false }).eq('id', g.access.tenant.id);
     invalidateSite(slug);
+    if (!paysItsOwnFees(account)) return fail('Ce compte Stripe est d’un ancien type : les frais seraient payés par Winorder. Vide l’identifiant, enregistre, puis crée un nouveau compte.');
+    if (enabled) await enableApplePay(g.access.tenant.id, row.stripe_account_id);
     return { ok: true, chargesEnabled: enabled };
   } catch (e) {
     console.error('refreshStripeStatus', e instanceof Error ? e.message : e);
