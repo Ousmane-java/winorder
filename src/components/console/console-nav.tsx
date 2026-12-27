@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Banknote, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
+import { Banknote, FileSignature, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +18,7 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
     { href: '/console/snacks', label: 'Snacks', icon: Store },
     { href: '/console/payments', label: 'Paiements', icon: Banknote },
     { href: '/console/domains', label: 'Domaines', icon: Globe },
+    { href: '/console/contracts', label: 'Contrats', icon: FileSignature },
     { href: '/console/billing', label: 'Facturation', icon: Wallet },
     { href: '/console/support', label: 'Support', icon: LifeBuoy, badge: counts.support > 0 ? { n: counts.support, tone: 'danger' as const } : null },
     { href: '/console/demandes', label: 'Demandes de démo', icon: Inbox, badge: counts.leads > 0 ? { n: counts.leads, tone: 'warn' as const } : null },
@@ -66,7 +67,7 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden print:hidden">
         <p className="flex items-center gap-2 font-extrabold">
           <Bell className="size-5 text-accent" aria-hidden />
           Console Winorder
@@ -76,7 +77,7 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
         </button>
       </div>
       {open && <div className="anim-fade fixed inset-x-0 bottom-0 top-[57px] z-20 flex flex-col overflow-y-auto bg-surface p-4 lg:hidden">{body}</div>}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface p-4 lg:flex print:hidden">
         <div className="mb-6 px-2 pt-1">
           <p className="flex items-center gap-2 text-lg font-extrabold">
             <Bell className="size-5 text-accent" aria-hidden />

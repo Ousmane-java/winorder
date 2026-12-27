@@ -112,7 +112,8 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
                 colorText: accent.text,
                 colorBackground: accent.bg,
                 borderRadius: '10px',
-                fontFamily: 'inherit',
+                // la fenêtre de Stripe est un cadre à part : « inherit » y donnait une police à empattements
+                fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
               },
               rules: { '.Input': { border: `1px solid ${accent.line}`, boxShadow: 'none' } },
             },
@@ -201,7 +202,7 @@ function StripeForm({ token, amountCents, onSettled }: { token: string; amountCe
   return (
     <form onSubmit={submit} className="space-y-4">
       {/* portefeuilles : Apple Pay / Google Pay s'affichent d'eux-mêmes quand l'appareil les gère et que le domaine est enregistré chez Stripe (voir docs/PAIEMENT.md) */}
-      <PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' } }} onChange={(ev) => setComplete(ev.complete)} />
+      <PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} onChange={(ev) => setComplete(ev.complete)} />
       <p className="text-xs text-muted">{dict.pay.wallets}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-[10px] bg-danger-soft p-3 text-sm font-semibold text-danger">

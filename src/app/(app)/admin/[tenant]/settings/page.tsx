@@ -90,7 +90,7 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
         slug={slug}
         mode={mode}
         isOperator={role === 'operator'}
-        stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: pay?.platform_fee_bps ?? 0 }}
+        stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: role === 'operator' ? (pay?.platform_fee_bps ?? 0) : 0, feeFixedCents: role === 'operator' ? (pay?.platform_fee_fixed_cents ?? 0) : 0 }}
       />
         </div>
         <div id="emails" className="scroll-mt-32">

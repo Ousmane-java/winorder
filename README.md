@@ -87,6 +87,8 @@ Tour de contrôle de tout Winorder : **problèmes en direct** (snack ouvert sans
 - **Exports** : *Export comptable* (`/service-report/export` : une ligne par jour, ou par mois avec `?year=AAAA`) et export des commandes (colonne « Encaissé », ligne « Total »). CSV en UTF-8 avec BOM, séparateur « ; », virgule décimale : s'ouvre directement dans Excel en France. L'API plafonne chaque réponse à 1 000 lignes : tout est lu page par page, jamais tronqué.
 - **Annuler l'encaissement** (gérant seulement, dans *Commandes*) : une commande encaissée au comptoir par erreur redevient « à encaisser » (elle sort aussitôt des chiffres). Impossible pour une commande payée en ligne, remise, annulée ou expirée. Tracé : événement de la commande + journal d'audit (qui, quand, raison). Le bandeau « Annuler » de l'écran de service (équipe, quelques secondes après un clic) reste disponible.
 
+**Contrats** (`/console/contracts`) : remplir une fois « Mes informations », puis « Générer un contrat » (les informations du snack connues sont pré-remplies). Le contrat se télécharge en **Word** ou en **PDF** (impression du navigateur, A4), s'envoie au snack depuis ta messagerie, puis sa version signée (PDF ou photo) se range dans l'application. États : brouillon, envoyé, signé, résilié, annulé ; un contrat envoyé n'est plus modifiable (verrou en base). « Signé » peut reporter l'abonnement, les échéances et la commission sur le snack. Le texte (`src/lib/contracts/template.ts`) est un modèle à faire relire par un juriste.
+
 ## Espace du snack (`/admin/<snack>`)
 
 Le gérant exploite son snack seul : commandes, catalogue, **Mon site** (couleurs, polices, logo, images, nom, accroche, engagements, avec aperçu en direct), **Annonces** (bandeau en haut du site avec date de fin, message dans le panier, fermetures exceptionnelles), **Codes promo** (pourcentage ou montant, minimum de commande, dates, nombre d'utilisations), **Partager** (liens et QR codes à imprimer), **Réglages** (horaires, délais, paiements, livraison), **Mon équipe** (comptes « équipe » et mots de passe temporaires), rapports et support. Seule la mise en ligne / hors ligne du site reste côté Winorder. L'opérateur de la plateforme n'a aucun lien vers la console depuis cet espace et ne voit que la configuration (carte, site, réglages, comptes) : jamais les commandes, les clients, les ventes ni l'écran de service.
@@ -153,6 +155,7 @@ npm run check       # règles de prix/choix + isolation entre snacks (RLS)
 npx tsx --conditions=react-server --env-file=.env.local scripts/check-bilan.ts   # bilan du service, export comptable, annulation d'encaissement
 npx tsx --conditions=react-server --env-file=.env.local scripts/check-securite.ts   # sécurité : MFA, limites de débit, droits, en-têtes
 npx tsx --conditions=react-server --env-file=.env.local scripts/check-stripe.ts   # paiement en ligne (faux Stripe)
+npx tsx --conditions=react-server --env-file=.env.local scripts/check-contracts.ts   # contrats : Word, verrou, fichiers signés, report sur la facturation
 npm run typecheck && npm run lint && npm run build
 ```
 

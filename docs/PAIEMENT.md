@@ -9,7 +9,8 @@
 **En ligne**, le **snack est le vendeur** (« direct charges », Stripe Connect) :
 
 - Chaque snack a son compte Stripe, avec son tableau de bord complet. Le paiement est créé **sur ce compte**.
-- L'argent va directement au snack. **Il paie les frais de carte et les litiges.** Winorder ne reçoit que la commission éventuelle (réglable par snack, 0 possible).
+- Moyens de paiement en ligne : **carte bancaire, Apple Pay et Google Pay**, rien d'autre (ni Klarna, ni virement). Apple Pay et Google Pay ne s'affichent que sur un appareil compatible, avec un site en https.
+- L'argent va directement au snack. **Il paie les frais de carte et les litiges.** Winorder ne reçoit que la commission éventuelle : un montant fixe par commande payée en ligne (ex. 1 €, maximum 5 €), un pourcentage, ou les deux (réglable par snack, 0 possible). Un nouveau snack démarre à **0,50 €** par commande payée en ligne. Elle est versée automatiquement sur le compte Stripe de Winorder, et se règle dans les réglages du snack (opérateur).
 - Le client paie dans la fenêtre **Stripe Payment Element** de la page de suivi de sa commande.
 - Le navigateur ne dit jamais « payé » : le serveur interroge Stripe (et le webhook signé confirme). Un paiement n'est accepté que s'il vient du compte de ce snack et correspond exactement à la commande, montant compris.
 - **Annulation par le client** : possible pendant la courte fenêtre réglée par le gérant (3 minutes par défaut), ou tant que la commande est « à venir ». Le remboursement est fait par Stripe **avant** que l'annulation soit définitive ; la commission est rendue.

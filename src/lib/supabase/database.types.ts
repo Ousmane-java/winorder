@@ -137,6 +137,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"contracts": {
+                  Row: {
+                    "client_name": string,"created_at": string,"created_by": string | null,"data": NonNullable<Json>,"document": NonNullable<Json>,"end_reason": string | null,"ended_on": string | null,"id": string,"number": string,"sent_at": string | null,"signed_file": string | null,"signed_on": string | null,"status": string,"tenant_id": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_name": string,"created_at"?: string,"created_by"?: string | null,"data": NonNullable<Json>,"document": NonNullable<Json>,"end_reason"?: string | null,"ended_on"?: string | null,"id"?: string,"number"?: string,"sent_at"?: string | null,"signed_file"?: string | null,"signed_on"?: string | null,"status"?: string,"tenant_id"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "client_name"?: string,"created_at"?: string,"created_by"?: string | null,"data"?: NonNullable<Json>,"document"?: NonNullable<Json>,"end_reason"?: string | null,"ended_on"?: string | null,"id"?: string,"number"?: string,"sent_at"?: string | null,"signed_file"?: string | null,"signed_on"?: string | null,"status"?: string,"tenant_id"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contracts_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: false
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"demo_requests": {
                   Row: {
                     "city": string | null,"consent_at": string,"created_at": string,"current_method": string | null,"email": string | null,"id": string,"ip_hash": string | null,"message": string | null,"name": string,"operator_note": string | null,"phone": string | null,"snack_name": string,"source": string | null,"status": string
@@ -377,14 +397,14 @@ isOneToOne: false
                   ]
                 },"orders": {
                   Row: {
-                    "business_date": string,"cancelled_at": string | null,"cancelled_by": string | null,"client_ref": string | null,"completed_at": string | null,"created_at": string,"customer_name": string,"customer_phone": string | null,"dining_mode": string,"discount_cents": number,"estimated_ready_at": string | null,"id": string,"ip_hash": string | null,"locale": string,"net_hash": string | null,"note": string | null,"number": number,"paid_at": string | null,"paid_cents": number | null,"payment_account": string | null,"payment_intent_id": string | null,"payment_method": string,"payment_provider": string | null,"payment_status": string,"promo_code": string | null,"public_token": string,"ready_at": string | null,"scheduled_for": string | null,"status": string,"subtotal_cents": number,"table_label": string | null,"tenant_id": string,"total_cents": number
+                    "business_date": string,"cancelled_at": string | null,"cancelled_by": string | null,"client_ref": string | null,"completed_at": string | null,"created_at": string,"customer_name": string,"customer_phone": string | null,"dining_mode": string,"discount_cents": number,"estimated_ready_at": string | null,"id": string,"ip_hash": string | null,"locale": string,"net_hash": string | null,"note": string | null,"number": number,"paid_at": string | null,"paid_cents": number | null,"payment_account": string | null,"payment_intent_id": string | null,"payment_method": string,"payment_provider": string | null,"payment_status": string,"platform_fee_cents": number,"promo_code": string | null,"public_token": string,"ready_at": string | null,"scheduled_for": string | null,"status": string,"subtotal_cents": number,"table_label": string | null,"tenant_id": string,"total_cents": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "business_date": string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name": string,"customer_phone"?: string | null,"dining_mode": string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number": number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_account"?: string | null,"payment_intent_id"?: string | null,"payment_method": string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents": number,"table_label"?: string | null,"tenant_id": string,"total_cents": number
+                    "business_date": string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name": string,"customer_phone"?: string | null,"dining_mode": string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number": number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_account"?: string | null,"payment_intent_id"?: string | null,"payment_method": string,"payment_provider"?: string | null,"payment_status"?: string,"platform_fee_cents"?: number,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents": number,"table_label"?: string | null,"tenant_id": string,"total_cents": number
                   }
                   Update: {
-                    "business_date"?: string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name"?: string,"customer_phone"?: string | null,"dining_mode"?: string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number"?: number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_account"?: string | null,"payment_intent_id"?: string | null,"payment_method"?: string,"payment_provider"?: string | null,"payment_status"?: string,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents"?: number,"table_label"?: string | null,"tenant_id"?: string,"total_cents"?: number
+                    "business_date"?: string,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"client_ref"?: string | null,"completed_at"?: string | null,"created_at"?: string,"customer_name"?: string,"customer_phone"?: string | null,"dining_mode"?: string,"discount_cents"?: number,"estimated_ready_at"?: string | null,"id"?: string,"ip_hash"?: string | null,"locale"?: string,"net_hash"?: string | null,"note"?: string | null,"number"?: number,"paid_at"?: string | null,"paid_cents"?: number | null,"payment_account"?: string | null,"payment_intent_id"?: string | null,"payment_method"?: string,"payment_provider"?: string | null,"payment_status"?: string,"platform_fee_cents"?: number,"promo_code"?: string | null,"public_token"?: string,"ready_at"?: string | null,"scheduled_for"?: string | null,"status"?: string,"subtotal_cents"?: number,"table_label"?: string | null,"tenant_id"?: string,"total_cents"?: number
                   }
                   Relationships: [
                     {
@@ -405,6 +425,20 @@ isOneToOne: false
                   }
                   Update: {
                     "created_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"platform_company": {
+                  Row: {
+                    "data": NonNullable<Json>,"id": boolean,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "data"?: NonNullable<Json>,"id"?: boolean,"updated_at"?: string
+                  }
+                  Update: {
+                    "data"?: NonNullable<Json>,"id"?: boolean,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -723,14 +757,14 @@ isOneToOne: true
                   ]
                 },"tenant_payments": {
                   Row: {
-                    "charges_enabled": boolean,"platform_fee_bps": number,"stripe_account_id": string | null,"tenant_id": string,"updated_at": string
+                    "charges_enabled": boolean,"platform_fee_bps": number,"platform_fee_fixed_cents": number,"stripe_account_id": string | null,"tenant_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "charges_enabled"?: boolean,"platform_fee_bps"?: number,"stripe_account_id"?: string | null,"tenant_id": string,"updated_at"?: string
+                    "charges_enabled"?: boolean,"platform_fee_bps"?: number,"platform_fee_fixed_cents"?: number,"stripe_account_id"?: string | null,"tenant_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "charges_enabled"?: boolean,"platform_fee_bps"?: number,"stripe_account_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
+                    "charges_enabled"?: boolean,"platform_fee_bps"?: number,"platform_fee_fixed_cents"?: number,"stripe_account_id"?: string | null,"tenant_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -837,7 +871,7 @@ isOneToOne: false
                            },
 "platform_tenant_activity":
 { Args: { "p_from": string,"p_to": string }; Returns: {
-              "commission_base_cents": number,"last_order_at": string,"tenant_id": string
+              "commission_cents": number,"last_order_at": string,"tenant_id": string
             }[]
                            },
 "primary_domain":

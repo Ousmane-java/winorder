@@ -3,7 +3,7 @@ import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Check, Download, ExternalLink, FileUp, Palette, Settings, UtensilsCrossed, Users, Wallet } from 'lucide-react';
+import { Check, Download, ExternalLink, FileSignature, FileUp, Palette, Settings, UtensilsCrossed, Users, Wallet } from 'lucide-react';
 import { loadAlerts, loadAudit, loadTenantDetail, loadTenantSummaries, loadTickets } from '@/lib/data/platform';
 import { parseDeliveryLinks, platformName } from '@/lib/data/delivery';
 import { parseHours } from '@/lib/data/tenant';
@@ -14,6 +14,7 @@ import { runGoLiveChecks, summarizeGoLive } from '@/lib/golive';
 import { getOnboarding, loadStatusHistory } from '@/lib/onboarding/service';
 import { STATE_INFO, stateLabel } from '@/lib/onboarding/states';
 import { STEP_INFO, WIZARD_STEPS } from '@/lib/onboarding/wizard';
+import { feeLabel } from '@/lib/payments/fee';
 import { GoLivePanel } from '@/components/golive/golive-panel';
 import { buttonClasses } from '@/components/ui/button';
 import { Badge } from '@/components/ui/field';
@@ -74,6 +75,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
             <LiveRefresh seconds={20} />
             {resumable && <Link href={`/console/snacks/new?slug=${slug}`} className={buttonClasses('primary', 'sm')}>Continuer la création</Link>}
             <a href={`/fr/${slug}`} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'sm')}><ExternalLink className="size-4" aria-hidden />Site</a>
+            {!row.is_demo && <Link href={`/console/contracts/new?snack=${slug}`} className={buttonClasses('secondary', 'sm')}><FileSignature className="size-4" aria-hidden />Contrat</Link>}
             <a href={`/console/snacks/${slug}/export`} className={buttonClasses('secondary', 'sm')}><Download className="size-4" aria-hidden />Exporter</a>
           </>
         }
@@ -102,7 +104,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Abonnement" value={detail.billing && detail.billing.status !== 'none' ? euro(detail.billing.monthlyCents + detail.billing.marketingCents) : '—'} hint={detail.billing && detail.billing.status !== 'none' ? `par mois · ${BILLING_STATUS[detail.billing.status]}` : 'non renseigné'} />
         <Stat label="Prochaine échéance" value={detail.billing?.nextBillingAt ? new Date(detail.billing.nextBillingAt).toLocaleDateString('fr-FR') : '—'} />
-        <Stat label="Ma commission (30 j)" value={euro(s.feeCents)} hint={`taux ${(s.feeBps / 100).toFixed(1)} % sur le paiement en ligne`} />
+        <Stat label="Ma commission (30 j)" value={euro(s.feeCents)} hint={`tarif : ${feeLabel(s.feeBps, s.feeFixedCents)}`} />
         <Stat label="Dernière activité" value={ago(s.lastOrderAt)} hint="dernière commande reçue, sans détail" />
       </div>
 
@@ -170,7 +172,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
             <Info label="Préparation">{row.prep_minutes} min + {row.extra_minutes_per_order} min par commande en cours (coup de feu : +{row.rush_extra_minutes} min)</Info>
             <Info label="Commande minimum">{row.min_order_cents > 0 ? euro(row.min_order_cents) : 'Aucun'}</Info>
             <Info label="Expiration au comptoir">{row.counter_expiry_minutes} min</Info>
-            <Info label="Paiement en ligne">{detail.payments.account ? (detail.payments.chargesEnabled ? 'Compte Stripe prêt' : 'Compte Stripe incomplet') + ' · …' + detail.payments.account.slice(-4) + ' · commission ' + (detail.payments.feeBps / 100).toFixed(1) + ' %' : 'Aucun compte Stripe'}</Info>
+            <Info label="Paiement en ligne">{detail.payments.account ? (detail.payments.chargesEnabled ? 'Compte Stripe prêt' : 'Compte Stripe incomplet') + ' · …' + detail.payments.account.slice(-4) + ' · commission : ' + feeLabel(detail.payments.feeBps, detail.payments.feeFixedCents) : 'Aucun compte Stripe'}</Info>
           </dl>
         </Card>
         <Card title="Horaires d’ouverture">

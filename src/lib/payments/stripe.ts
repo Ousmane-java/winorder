@@ -1,6 +1,7 @@
 import 'server-only';
 import Stripe from 'stripe';
 import { CURRENCY } from './config';
+import { platformFee } from './fee';
 
 let client: Stripe | null = null;
 
@@ -52,6 +53,7 @@ export type IntentInput = {
   amountCents: number;
   accountId: string;
   feeBps: number;
+  feeFixedCents: number;
 };
 
 /**
@@ -59,12 +61,13 @@ export type IntentInput = {
  * n'a jamais deux paiements, même si la page est rechargée ou le serveur relancé.
  */
 export async function createIntent(input: IntentInput): Promise<Stripe.PaymentIntent> {
-  const fee = Math.min(Math.round((input.amountCents * input.feeBps) / 10_000), input.amountCents - 1);
+  const fee = platformFee(input.amountCents, input.feeBps, input.feeFixedCents);
   return getStripe().paymentIntents.create(
     {
       amount: input.amountCents,
       currency: CURRENCY,
-      automatic_payment_methods: { enabled: true },
+      // carte bancaire seulement : Apple Pay et Google Pay en font partie. Ni paiement en plusieurs fois, ni virement.
+      allowed_payment_method_types: ['card'],
       description: `Commande n°${input.orderNumber}`,
       metadata: { order_id: input.orderId, tenant_id: input.tenantId },
       ...(fee > 0 ? { application_fee_amount: fee } : {}),

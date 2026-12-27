@@ -8,6 +8,8 @@ import { createClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import type { Database } from '../src/lib/supabase/database.types';
 import { preparePayment, refundOnlineOrder, switchToCounter, syncPayment } from '../src/lib/payments/orders';
+import { feeLabel, platformFee } from '../src/lib/payments/fee';
+import { savePaymentSettings } from '../src/lib/payments/settings';
 import { canSell, newAccountParams, paysItsOwnFees, setStripeForTests } from '../src/lib/payments/stripe';
 import { handleStripeEvent } from '../src/lib/payments/webhook';
 
@@ -70,6 +72,11 @@ async function main() {
   assert.deepEqual([paysItsOwnFees(acct('account', true)), canSell(acct('account', true)), canSell(acct('application_express', true)), canSell(acct('account', false))], [true, true, false, false]);
   ok('un compte qui ferait payer les frais à Winorder, ou pas encore prêt, ne peut pas encaisser');
 
+  console.log('Commission');
+  assert.deepEqual([platformFee(1000, 0, 100), platformFee(1000, 200, 0), platformFee(1000, 200, 100), platformFee(80, 0, 100), platformFee(1000, 0, 0)], [100, 20, 120, 79, 0]);
+  assert.deepEqual([feeLabel(0, 100), feeLabel(500, 0), feeLabel(0, 0)], ['1,00 € par commande', '5 %', 'aucune']);
+  ok('montant fixe, pourcentage ou les deux, jamais plus que le paiement');
+
   console.log('Paiement d’une commande (base locale)');
   setStripeForTests(fake as unknown as Stripe);
   await admin.from('tenants').delete().eq('slug', 'check-stripe');
@@ -78,7 +85,10 @@ async function main() {
   const id = tenant!.id;
   const account = `acct_test${Date.now()}`;
   try {
-    await admin.from('tenant_payments').upsert({ tenant_id: id, stripe_account_id: account, charges_enabled: true, platform_fee_bps: 200 });
+    const fresh = (await admin.from('tenant_payments').select('platform_fee_fixed_cents, platform_fee_bps, stripe_account_id').eq('tenant_id', id).single()).data!;
+    assert.deepEqual(fresh, { platform_fee_fixed_cents: 50, platform_fee_bps: 0, stripe_account_id: null });
+    ok('un nouveau snack démarre à 0,50 € par commande, sans compte Stripe');
+    await admin.from('tenant_payments').upsert({ tenant_id: id, stripe_account_id: account, charges_enabled: true, platform_fee_bps: 200, platform_fee_fixed_cents: 100 });
     let number = 0;
     const order = async () => {
       number += 1;
@@ -98,7 +108,9 @@ async function main() {
     assert.equal(prepared.ok && prepared.session.provider === 'stripe' && prepared.session.accountId, account);
     const created = last('create')!;
     assert.equal(created.account, account);
-    assert.equal(created.params!.application_fee_amount, 20);
+    assert.equal(created.params!.application_fee_amount, 120);
+    assert.deepEqual(created.params!.allowed_payment_method_types, ['card']);
+    assert.equal(created.params!.payment_method_types, undefined);
     assert.equal(created.params!.transfer_data, undefined);
     assert.equal(created.params!.on_behalf_of, undefined);
     assert.equal((await row(a.id)).payment_account, account);
@@ -127,16 +139,24 @@ async function main() {
     ok('un paiement venu d’un autre compte, fabriqué à la main ou sans compte ne valide jamais une commande');
     await handleStripeEvent(event());
     await handleStripeEvent(event()); // rejoué par Stripe : rien ne change
+    const commission = async () => {
+      const { data } = await admin.rpc('platform_tenant_activity', { p_from: '2026-11-24', p_to: '2026-11-24' });
+      return Number(data!.find((r) => r.tenant_id === id)!.commission_cents);
+    };
     const paid = await row(a.id);
     assert.deepEqual([paid.status, paid.payment_status], ['preparing', 'paid']);
     assert.ok(paid.paid_at);
     ok('le bon paiement envoie la commande en cuisine, une seule fois');
+    assert.equal(await commission(), 120);
+    ok('la console compte la commission réellement demandée à Stripe');
 
     assert.equal(await refundOnlineOrder(a.id), true);
     const refund = last('refund')!;
     assert.equal(refund.account, account);
     assert.deepEqual(refund.params, { payment_intent: intentId, refund_application_fee: true });
-    ok('remboursement fait sur le compte du snack, commission rendue');
+    await admin.from('orders').update({ payment_status: 'refunded' }).eq('id', a.id);
+    assert.equal(await commission(), 0);
+    ok('remboursement fait sur le compte du snack, commission rendue et retirée du total');
 
     const b = await order();
     await preparePayment(b.public_token);
@@ -149,11 +169,22 @@ async function main() {
     assert.deepEqual([(await row(b.id)).status, (await row(b.id)).payment_status], ['awaiting_payment', 'unpaid']);
     ok('passée au comptoir puis payée quand même : remboursée d’office, la commande attend toujours « Encaisser »');
 
-    const updated = (over: object, from = account) => ({ id: `evt_${n++}`, type: 'account.updated', account: from, data: { object: { id: account, charges_enabled: false, controller: { fees: { payer: 'account' } }, ...over } } }) as unknown as Stripe.Event;
     const flags = async () => [
       (await admin.from('tenant_payments').select('charges_enabled').eq('tenant_id', id).single()).data!.charges_enabled,
       (await admin.from('tenants').select('pay_online_enabled').eq('id', id).single()).data!.pay_online_enabled,
     ];
+    const save = (accountId: string) => savePaymentSettings(admin, id, { accountId, feeBps: 0, feeFixedCents: 100 });
+    assert.deepEqual(await save(account), { ok: true, accountChanged: false });
+    assert.deepEqual(await flags(), [true, true]);
+    ok('changer la commission ne coupe pas le paiement en ligne');
+    assert.deepEqual(await save(`${account}c`), { ok: true, accountChanged: true });
+    assert.deepEqual(await flags(), [false, false]);
+    ok('changer de compte Stripe le coupe, le temps de vérifier le nouveau');
+    await save(account);
+    await admin.from('tenant_payments').update({ charges_enabled: true }).eq('tenant_id', id);
+    await admin.from('tenants').update({ pay_online_enabled: true }).eq('id', id);
+
+    const updated = (over: object, from = account) => ({ id: `evt_${n++}`, type: 'account.updated', account: from, data: { object: { id: account, charges_enabled: false, controller: { fees: { payer: 'account' } }, ...over } } }) as unknown as Stripe.Event;
     await handleStripeEvent(updated({}, 'acct_un_autre_snack'));
     assert.deepEqual(await flags(), [true, true]);
     await handleStripeEvent(updated({}));

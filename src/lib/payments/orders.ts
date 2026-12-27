@@ -76,11 +76,12 @@ export async function preparePayment(token: string): Promise<{ ok: true; session
           amountCents: order.total_cents,
           accountId,
           feeBps: pay.platform_fee_bps,
+          feeFixedCents: pay.platform_fee_fixed_cents,
         });
     if (!order.payment_intent_id) {
       const { error } = await admin()
         .from('orders')
-        .update({ payment_intent_id: intent.id, payment_provider: 'stripe', payment_account: accountId })
+        .update({ payment_intent_id: intent.id, payment_provider: 'stripe', payment_account: accountId, platform_fee_cents: intent.application_fee_amount ?? 0 })
         .eq('id', order.id)
         .is('payment_intent_id', null);
       // sans trace du paiement on ne pourrait pas le rattacher à la commande : on ne le laisse pas payer

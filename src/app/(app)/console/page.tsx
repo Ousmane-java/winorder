@@ -67,7 +67,7 @@ async function Overview() {
         <Stat label="Abonnements par mois" value={euro(money.mrrCents)} hint="ce que les snacks te paient" />
         <Stat label="Encaissé ce mois" value={euro(money.collectedMonthCents)} hint="abonnements et mises en place reçus" />
         <Stat label="Échéances en retard" value={euro(money.overdueCents)} hint={money.overdueCents > 0 ? 'à relancer' : 'aucun retard'} tone={money.overdueCents > 0 ? 'down' : 'neutral'} />
-        <Stat label="Commission en ligne" value={euro(commission)} hint="estimation, 30 derniers jours" />
+        <Stat label="Commission en ligne" value={euro(commission)} hint="30 derniers jours" />
       </div>
 
       <div className="mt-8">

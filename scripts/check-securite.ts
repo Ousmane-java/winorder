@@ -128,7 +128,7 @@ function pureRules() {
   const lib = read('src/lib/auth.ts');
   assert.ok(/export async function getAccess[\s\S]*mfaGateFor/.test(lib), 'getAccess contrôle la double authentification');
   assert.ok(/assertOperator[\s\S]*mfaGateFor\('operator'\)/.test(lib), 'assertOperator contrôle la double authentification');
-  for (const f of ['src/app/(app)/console/snacks/[slug]/export/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
+  for (const f of ['src/app/(app)/console/snacks/[slug]/export/route.ts', 'src/app/(app)/console/contracts/[id]/word/route.ts', 'src/app/(app)/console/contracts/[id]/signed/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
   assert.ok(read('next.config.ts').includes('buildSecurityHeaders'));
   ok('garde-fous de code : limites partagées, double authentification dans l’accès, exports opérateur protégés');
 
@@ -448,7 +448,7 @@ async function isolation() {
   ok(`${tables.length} tables : un visiteur ne lit que la carte des snacks en ligne (${[...PUBLIC_READ].join(', ')})`);
 
   // tables réservées au serveur : ni lecture ni écriture depuis le navigateur d'un gérant
-  const SERVER_ONLY = ['rate_limits', 'audit_log', 'platform_admins', 'platform_settings', 'tenant_payments', 'tenant_billing', 'billing_payments', 'blocked_clients', 'promo_codes', 'support_tickets', 'support_messages', 'demo_requests', 'announcements', 'email_outbox', 'notification_preferences'];
+  const SERVER_ONLY = ['rate_limits', 'audit_log', 'platform_admins', 'platform_settings', 'tenant_payments', 'tenant_billing', 'billing_payments', 'contracts', 'platform_company', 'blocked_clients', 'promo_codes', 'support_tickets', 'support_messages', 'demo_requests', 'announcements', 'email_outbox', 'notification_preferences'];
   for (const t of SERVER_ONLY.filter((x) => tables.includes(x))) {
     const read = await manager.from(t as never).select('*').limit(1);
     assert.equal(read.error ? 0 : ((read.data as unknown[] | null)?.length ?? 0), 0, `gérant lit ${t}`);

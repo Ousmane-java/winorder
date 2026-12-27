@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AlertTriangle, TestTube2 } from 'lucide-react';
 import { loadAudit, loadTenantSummaries } from '@/lib/data/platform';
 import { paymentsMode } from '@/lib/payments/config';
+import { feeLabel } from '@/lib/payments/fee';
 import { euro } from '@/components/admin/charts';
 import { Card, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 import { Td, Th, TenantStatus, ago } from '@/components/console/ui';
@@ -43,7 +44,7 @@ async function Payments() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
         <Stat label="Paiement en ligne proposé" value={`${offered.length} / ${rows.length}`} hint="snacks" />
         <Stat label="Comptes Stripe prêts" value={String(rows.filter((t) => t.chargesEnabled).length)} hint={offered.some((t) => !t.chargesEnabled) ? 'au moins un reste à terminer' : 'rien à terminer'} />
-        <Stat label="Ma commission (30 j)" value={euro(commission)} hint="estimation d’après le taux de chaque snack" />
+        <Stat label="Ma commission (30 j)" value={euro(commission)} hint="sur les paiements en ligne, remboursements exclus" />
       </div>
 
       <Card title="Snack par snack" className="mt-6" padded={false}>
@@ -59,7 +60,7 @@ async function Payments() {
                 Stripe : {t.stripeAccount ? (t.chargesEnabled ? 'prêt' : 'incomplet') : 'aucun'} · en ligne {t.payOnlineEnabled ? 'activé' : 'non activé'}
               </p>
               <p className="mt-1 tabular-nums">
-                Commission {(t.feeBps / 100).toFixed(1)} % · ma part <strong>{euro(t.feeCents)}</strong>
+                Commission : {feeLabel(t.feeBps, t.feeFixedCents)} · ma part <strong>{euro(t.feeCents)}</strong>
               </p>
             </li>
           ))}
@@ -76,7 +77,7 @@ async function Payments() {
                   <Td><span className="font-bold">{t.name}</span> <TenantStatus status={t.status} /></Td>
                   <Td>{t.stripeAccount ? (t.chargesEnabled ? <Badge tone="ok">Prêt · …{t.stripeAccount.slice(-4)}</Badge> : <Badge tone="warn">Incomplet · …{t.stripeAccount.slice(-4)}</Badge>) : <span className="text-muted">Aucun</span>}</Td>
                   <Td>{t.payOnlineEnabled ? <Badge tone="accent">Oui</Badge> : <span className="text-muted">Non</span>}</Td>
-                  <Td className="text-right tabular-nums">{(t.feeBps / 100).toFixed(1)} %</Td>
+                  <Td className="text-right tabular-nums">{feeLabel(t.feeBps, t.feeFixedCents)}</Td>
                   <Td className="text-right font-bold tabular-nums">{euro(t.feeCents)}</Td>
                   <Td><Link href={`/admin/${t.slug}/settings`} className="text-sm font-bold text-accent hover:underline">Configurer</Link></Td>
                 </tr>

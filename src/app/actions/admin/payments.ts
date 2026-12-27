@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { auditAccess } from '@/lib/audit';
 import { registerApplePayDomain } from '@/lib/domains/applepay';
 import { paymentsMode } from '@/lib/payments/config';
+import { savePaymentSettings } from '@/lib/payments/settings';
 import { canSell, getStripe, newAccountParams, paysItsOwnFees } from '@/lib/payments/stripe';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { fail, guard, invalidateSite, type ActionResult } from './shared';
@@ -11,33 +12,28 @@ import { fail, guard, invalidateSite, type ActionResult } from './shared';
 const accountSchema = z.object({
   accountId: z.union([z.literal(''), z.string().regex(/^acct_[A-Za-z0-9]{8,40}$/)]),
   feePercent: z.number().min(0).max(30),
+  feeFixed: z.number().min(0).max(5),
 });
 
 const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3210').replace(/\/$/, '');
 
 /** Compte Stripe du snack et commission de la plateforme : réservé à l'opérateur. */
-export async function saveStripeAccount(slug: string, input: { accountId: string; feePercent: number }): Promise<ActionResult> {
+export async function saveStripeAccount(slug: string, input: { accountId: string; feePercent: number; feeFixed: number }): Promise<ActionResult<{ accountChanged: boolean }>> {
   const g = await guard(slug, 'operator');
   if ('error' in g) return g.error;
   const parsed = accountSchema.safeParse(input);
-  if (!parsed.success) return fail('Identifiant Stripe invalide (il commence par « acct_ ») ou commission hors limites (0 à 30 %).');
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin.from('tenant_payments').upsert(
-    {
-      tenant_id: g.access.tenant.id,
-      stripe_account_id: parsed.data.accountId || null,
-      // un nouvel identifiant doit être revérifié auprès de Stripe avant d'encaisser
-      charges_enabled: false,
-      platform_fee_bps: Math.round(parsed.data.feePercent * 100),
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'tenant_id' },
-  );
-  if (error) return fail(error.code === '23505' ? 'Ce compte Stripe est déjà utilisé par un autre snack.' : 'Enregistrement impossible.');
-  await admin.from('tenants').update({ pay_online_enabled: false }).eq('id', g.access.tenant.id);
-  await auditAccess(g.access, 'payments.account_saved', { account: parsed.data.accountId ? `…${parsed.data.accountId.slice(-4)}` : null, feePercent: parsed.data.feePercent });
+  if (!parsed.success) return fail('Identifiant Stripe invalide (il commence par « acct_ ») ou commission hors limites (0 à 30 %, 0 à 5 € par commande).');
+  const fees = { feeBps: Math.round(parsed.data.feePercent * 100), feeFixedCents: Math.round(parsed.data.feeFixed * 100) };
+  const saved = await savePaymentSettings(createSupabaseAdminClient(), g.access.tenant.id, { accountId: parsed.data.accountId, ...fees });
+  if (!saved.ok) return fail(saved.error);
+  await auditAccess(g.access, 'payments.account_saved', {
+    account: parsed.data.accountId ? `…${parsed.data.accountId.slice(-4)}` : null,
+    accountChanged: saved.accountChanged,
+    feePercent: parsed.data.feePercent,
+    feeFixedCents: fees.feeFixedCents,
+  });
   invalidateSite(slug);
-  return { ok: true };
+  return { ok: true, accountChanged: saved.accountChanged };
 }
 
 /** Crée le compte Stripe du snack (s'il n'existe pas) et renvoie le lien où le gérant remplit ses informations bancaires. */

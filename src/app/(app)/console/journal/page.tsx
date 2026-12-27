@@ -29,6 +29,7 @@ const GROUPS: [string, string][] = [
   ['catalog', 'Carte et prix'],
   ['order', 'Remboursements échoués'],
   ['payments', 'Paiements'],
+  ['contract', 'Contrats'],
   ['billing', 'Facturation'],
   ['team', 'Équipes'],
   ['user', 'Comptes'],

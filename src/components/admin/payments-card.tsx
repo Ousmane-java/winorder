@@ -14,7 +14,7 @@ type Props = {
   slug: string;
   mode: PaymentsMode;
   isOperator: boolean;
-  stripe: { accountId: string; chargesEnabled: boolean; feeBps: number };
+  stripe: { accountId: string; chargesEnabled: boolean; feeBps: number; feeFixedCents: number };
 };
 
 export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
@@ -22,7 +22,38 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [accountId, setAccountId] = useState(stripe.accountId);
-  const [fee, setFee] = useState(String(stripe.feeBps / 100));
+  const [fee, setFee] = useState(String(stripe.feeBps / 100).replace('.', ','));
+  const [fixed, setFixed] = useState((stripe.feeFixedCents / 100).toFixed(2).replace('.', ','));
+  const run = (fn: () => Promise<void>) => start(fn);
+
+  const save = () =>
+    run(async () => {
+      const feePercent = Number(fee.replace(',', '.') || 0);
+      const feeFixed = Number(fixed.replace(',', '.') || 0);
+      if (!Number.isFinite(feePercent) || !Number.isFinite(feeFixed)) return toast('Commission invalide.', 'error');
+      const res = await saveStripeAccount(slug, { accountId, feePercent, feeFixed });
+      if (!res.ok) return toast(res.error, 'error');
+      toast(res.accountChanged ? 'Compte enregistré — touche « Actualiser l’état » puis réactive le paiement en ligne' : 'Commission enregistrée', 'ok');
+      router.refresh();
+    });
+
+  // Winorder : la commission se règle même quand le serveur n'est pas encore branché à Stripe.
+  const feeFields = (
+    <>
+      <Field label="Commission fixe (€)" hint="Par commande en ligne">
+        <Input inputMode="decimal" value={fixed} onChange={(e) => setFixed(e.target.value)} className="w-28" />
+      </Field>
+      <Field label="Commission (%)" hint="En plus, 0 si aucune">
+        <Input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} className="w-28" />
+      </Field>
+    </>
+  );
+  const feeOnly = isOperator && (
+    <div className="mt-4 space-y-4 border-t border-line pt-4">
+      <div className="flex flex-wrap gap-4">{feeFields}</div>
+      <Button variant="secondary" loading={pending} onClick={save}>Enregistrer la commission</Button>
+    </div>
+  );
 
   if (mode === 'demo') {
     return (
@@ -34,6 +65,7 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
             vrai débit. Pour encaisser pour de vrai, ajoute les clés Stripe (voir <code>.env.example</code>).
           </span>
         </p>
+        {feeOnly}
       </Card>
     );
   }
@@ -46,11 +78,10 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
           Le paiement en ligne n’est pas configuré sur ce serveur : les clients paient au comptoir. L’opérateur doit renseigner les clés
           Stripe (<code>STRIPE_SECRET_KEY</code>, <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>).
         </p>
+        {feeOnly}
       </Card>
     );
   }
-
-  const run = (fn: () => Promise<void>) => start(fn);
 
   return (
     <Card title="Paiements" description="Carte, Apple Pay et Google Pay, versés directement sur le compte bancaire du snack.">
@@ -105,28 +136,14 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
               </Button>
             </div>
             <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
-              <Field label="Identifiant du compte Stripe" hint="acct_… (créé automatiquement par le bouton ci-dessus)">
-                <Input value={accountId} onChange={(e) => setAccountId(e.target.value.trim())} placeholder="acct_…" />
-              </Field>
-              <Field label="Commission de la plateforme (%)" hint="Prélevée sur chaque paiement en ligne">
-                <Input inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} className="w-28" />
-              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Identifiant du compte Stripe" hint="acct_… (créé automatiquement par le bouton ci-dessus)">
+                  <Input value={accountId} onChange={(e) => setAccountId(e.target.value.trim())} placeholder="acct_…" />
+                </Field>
+              </div>
+              {feeFields}
             </div>
-            <Button
-              variant="secondary"
-              loading={pending}
-              onClick={() =>
-                run(async () => {
-                  const percent = Number(fee.replace(',', '.'));
-                  if (!Number.isFinite(percent)) return toast('Commission invalide.', 'error');
-                  const res = await saveStripeAccount(slug, { accountId, feePercent: percent });
-                  toast(res.ok ? 'Enregistré — actualise l’état du compte' : res.error, res.ok ? 'ok' : 'error');
-                  if (res.ok) router.refresh();
-                })
-              }
-            >
-              Enregistrer ces deux champs
-            </Button>
+            <Button variant="secondary" loading={pending} onClick={save}>Enregistrer la commission et le compte</Button>
           </>
         ) : (
           <p className="text-sm text-muted">La configuration du compte Stripe est gérée par l’opérateur. Contacte-le si le paiement en ligne doit être activé.</p>

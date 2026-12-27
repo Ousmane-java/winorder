@@ -29,6 +29,7 @@ export type TenantSummary = {
   stripeAccount: string | null;
   chargesEnabled: boolean;
   feeBps: number;
+  feeFixedCents: number;
   screenSeenAt: string | null;
   lastOrderAt: string | null;
   /** commission de la plateforme sur les paiements en ligne de la période (argent de Winorder, pas ventes du snack) */
@@ -46,7 +47,7 @@ export async function loadTenantSummaries(win: Window = windowDays(30)): Promise
   const [tenants, activity, pays, members] = await Promise.all([
     admin().from('tenants').select('id, slug, name, status, is_demo, created_at, ordering_enabled, pay_online_enabled, service_last_seen_at').order('created_at', { ascending: false }),
     admin().rpc('platform_tenant_activity', { p_from: win.from, p_to: win.to }),
-    admin().from('tenant_payments').select('tenant_id, stripe_account_id, charges_enabled, platform_fee_bps'),
+    admin().from('tenant_payments').select('tenant_id, stripe_account_id, charges_enabled, platform_fee_bps, platform_fee_fixed_cents'),
     admin().from('tenant_members').select('tenant_id'),
   ]);
   const activityBy = new Map((activity.data ?? []).map((r) => [r.tenant_id, r]));
@@ -70,9 +71,10 @@ export async function loadTenantSummaries(win: Window = windowDays(30)): Promise
       stripeAccount: p?.stripe_account_id ?? null,
       chargesEnabled: p?.charges_enabled ?? false,
       feeBps: p?.platform_fee_bps ?? 0,
+      feeFixedCents: p?.platform_fee_fixed_cents ?? 0,
       screenSeenAt: t.service_last_seen_at,
       lastOrderAt: a?.last_order_at ?? null,
-      feeCents: p?.stripe_account_id ? Math.round((num(a?.commission_base_cents) * (p?.platform_fee_bps ?? 0)) / 10_000) : 0,
+      feeCents: num(a?.commission_cents),
     };
   });
 }
@@ -592,7 +594,7 @@ export type TenantDetail = {
   members: { id: string; email: string; role: string; lastSignInAt: string | null; banned: boolean }[];
   counts: { products: number; categories: number; groups: number; options: number; photosPct: number };
   billing: BillingRow | null;
-  payments: { account: string | null; chargesEnabled: boolean; feeBps: number };
+  payments: { account: string | null; chargesEnabled: boolean; feeBps: number; feeFixedCents: number };
 };
 
 export async function loadTenantDetail(tenantId: string): Promise<TenantDetail> {
@@ -619,6 +621,6 @@ export async function loadTenantDetail(tenantId: string): Promise<TenantDetail> 
     }),
     counts: { products: products.length, categories: cats.count ?? 0, groups: groups.count ?? 0, options: options.length, photosPct: total ? Math.round((done / total) * 100) : 0 },
     billing: billing.find((b) => b.tenantId === tenantId) ?? null,
-    payments: { account: pay.data?.stripe_account_id ?? null, chargesEnabled: pay.data?.charges_enabled ?? false, feeBps: pay.data?.platform_fee_bps ?? 0 },
+    payments: { account: pay.data?.stripe_account_id ?? null, chargesEnabled: pay.data?.charges_enabled ?? false, feeBps: pay.data?.platform_fee_bps ?? 0, feeFixedCents: pay.data?.platform_fee_fixed_cents ?? 0 },
   };
 }
