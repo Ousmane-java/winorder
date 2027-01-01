@@ -38,7 +38,7 @@ export async function saveCategory(slug: string, input: z.infer<typeof categoryS
   const v = parsed.data;
   const admin = createSupabaseAdminClient();
   const tenantId = g.access.tenant.id;
-  if (!isOwnImage(v.imageUrl, tenantId)) return fail('Image non valide : envoie-la depuis l’admin.');
+  if (!isOwnImage(v.imageUrl, tenantId)) return fail('Image non valide : envoyez-la depuis l’admin.');
 
   if (v.id) {
     const { error } = await admin
@@ -79,7 +79,7 @@ export async function deleteCategory(slug: string, id: string): Promise<ActionRe
   if (!idSchema.safeParse(id).success) return fail('Catégorie invalide.');
   const admin = createSupabaseAdminClient();
   const { count } = await admin.from('products').select('id', { count: 'exact', head: true }).eq('category_id', id).eq('tenant_id', g.access.tenant.id);
-  if ((count ?? 0) > 0) return fail('Cette catégorie contient encore des produits : déplace-les ou supprime-les d’abord.');
+  if ((count ?? 0) > 0) return fail('Cette catégorie contient encore des produits : déplacez-les ou supprimez-les d’abord.');
   const { error } = await admin.from('categories').delete().eq('id', id).eq('tenant_id', g.access.tenant.id);
   if (error) return fail('Suppression impossible.');
   invalidateSite(slug);
@@ -137,11 +137,11 @@ export async function saveProduct(slug: string, input: ProductInput): Promise<Ac
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = productSchema.safeParse(input);
-  if (!parsed.success) return fail('Vérifie le nom et le prix du produit.');
+  if (!parsed.success) return fail('Vérifiez le nom et le prix du produit.');
   const v = parsed.data;
   const tenantId = g.access.tenant.id;
   const admin = createSupabaseAdminClient();
-  if (!isOwnImage(v.imageUrl, tenantId)) return fail('Image non valide : envoie-la depuis l’admin.');
+  if (!isOwnImage(v.imageUrl, tenantId)) return fail('Image non valide : envoyez-la depuis l’admin.');
 
   const { data: cat } = await admin.from('categories').select('id').eq('id', v.categoryId).eq('tenant_id', tenantId).maybeSingle();
   if (!cat) return fail('Catégorie introuvable.');
@@ -198,7 +198,7 @@ export async function declareNoAllergen(slug: string, id: string): Promise<Actio
     .eq('tenant_id', g.access.tenant.id)
     .filter('allergens', 'eq', '{}')
     .select('id');
-  if (error || !data?.length) return fail('Enregistrement impossible : recharge la page.');
+  if (error || !data?.length) return fail('Enregistrement impossible : rechargez la page.');
   invalidateSite(slug);
   return { ok: true };
 }
@@ -398,11 +398,11 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = groupSchema.safeParse(input);
-  if (!parsed.success) return fail('Vérifie les noms et les prix.');
+  if (!parsed.success) return fail('Vérifiez les noms et les prix.');
   const v = parsed.data;
   const tenantId = g.access.tenant.id;
   const admin = createSupabaseAdminClient();
-  if (v.options.some((o) => !isOwnImage(o.imageUrl, tenantId))) return fail('Image non valide : envoie-la depuis l’admin.');
+  if (v.options.some((o) => !isOwnImage(o.imageUrl, tenantId))) return fail('Image non valide : envoyez-la depuis l’admin.');
 
   if (v.rules && v.rules.min > v.rules.max) return fail('Le minimum ne peut pas dépasser le maximum.');
 
@@ -420,7 +420,7 @@ export async function saveGroup(slug: string, input: GroupInput): Promise<Action
     const { error } = await admin.from('option_groups').update(patch).eq('id', groupId);
     if (error) return fail('Enregistrement impossible.');
   } else {
-    if (!v.rules) return fail('Indique la règle de choix du groupe.');
+    if (!v.rules) return fail('Indiquez la règle de choix du groupe.');
     const { data: last } = await admin.from('option_groups').select('sort_order').eq('tenant_id', tenantId).order('sort_order', { ascending: false }).limit(1);
     const { data, error } = await admin
       .from('option_groups')
@@ -534,7 +534,7 @@ export async function setProductImage(slug: string, id: string, imageUrl: string
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Produit invalide.');
-  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoie-la depuis l’admin.');
+  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoyez-la depuis l’admin.');
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from('products').update({ image_url: imageUrl }).eq('id', id).eq('tenant_id', g.access.tenant.id);
   if (error) return fail('Enregistrement impossible.');
@@ -546,7 +546,7 @@ export async function setOptionImage(slug: string, id: string, imageUrl: string 
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   if (!idSchema.safeParse(id).success) return fail('Option invalide.');
-  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoie-la depuis l’admin.');
+  if (!isOwnImage(imageUrl, g.access.tenant.id)) return fail('Image non valide : envoyez-la depuis l’admin.');
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from('options').update({ image_url: imageUrl }).eq('id', id).eq('tenant_id', g.access.tenant.id);
   if (error) return fail('Enregistrement impossible.');

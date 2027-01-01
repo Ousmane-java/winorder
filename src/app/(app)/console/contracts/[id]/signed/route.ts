@@ -36,7 +36,7 @@ export async function POST(req: Request, ctx: RouteContext<'/console/contracts/[
   if (!user) return Response.json({ error: 'Non autorisé.' }, { status: 403 });
   if (Number(req.headers.get('content-length') ?? 0) > MAX_SIGNED_BYTES + 100_000) return Response.json({ error: 'Le fichier doit faire moins de 8 Mo.' }, { status: 413 });
   const file = (await req.formData()).get('file');
-  if (!(file instanceof File)) return Response.json({ error: 'Choisis un fichier.' }, { status: 400 });
+  if (!(file instanceof File)) return Response.json({ error: 'Choisissez un fichier.' }, { status: 400 });
   const { id } = await ctx.params;
   const db = createSupabaseAdminClient();
   const stored = await storeSignedFile(db, id, new Uint8Array(await file.arrayBuffer()));

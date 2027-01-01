@@ -43,7 +43,7 @@ async function Ticket({ params }: Pick<PageProps<'/console/support/[id]'>, 'para
       </Link>
       <PageHeader title={ticket.subject} description={ticket.tenantName + ' · ' + (CATEGORY[ticket.category] ?? ticket.category) + ' · ouverte ' + ago(ticket.createdAt)} actions={ticket.priority === 'urgent' ? <Badge tone="danger">Urgent</Badge> : undefined} />
       <p className="mb-4 text-sm">
-        <Link href={'/console/snacks/' + ticket.tenantSlug} className="font-bold text-accent hover:underline">
+        <Link href={'/console/restaurants/' + ticket.tenantSlug} className="font-bold text-accent hover:underline">
           Voir la fiche de {ticket.tenantName}
         </Link>
         {ticket.createdByEmail && <span className="text-muted"> · écrit par {ticket.createdByEmail}</span>}
@@ -52,7 +52,7 @@ async function Ticket({ params }: Pick<PageProps<'/console/support/[id]'>, 'para
         {messages.map((m) => (
           <li key={m.id} className={'max-w-2xl rounded-card border p-4 ' + (m.role === 'operator' ? 'ml-auto border-accent/30 bg-accent-soft' : 'border-line bg-surface')}>
             <p className="mb-1 text-xs font-bold text-muted">
-              {m.role === 'operator' ? 'Toi (Winorder)' : m.author ?? 'Le snack'} · {ago(m.at)}
+              {m.role === 'operator' ? 'Vous (Winorder)' : m.author ?? 'Le restaurant'} · {ago(m.at)}
             </p>
             <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{m.body}</p>
           </li>

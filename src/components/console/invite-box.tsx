@@ -38,13 +38,13 @@ export function ResendInvite({ slug }: { slug: string }) {
 
 export function InviteBox({ invite }: { invite: Invite }) {
   const toast = useToast();
-  if (invite.existing) return <p className="mt-4 rounded-card bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">{invite.email} avait déjà un compte : il est rattaché à ce snack comme gérant, son mot de passe n’a pas changé.{invite.emailed ? ' Un e-mail vient de l’en informer.' : ' Aucun e-mail n’est parti : préviens cette personne.'}</p>;
+  if (invite.existing) return <p className="mt-4 rounded-card bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">{invite.email} avait déjà un compte : il est rattaché à ce restaurant comme gérant, son mot de passe n’a pas changé.{invite.emailed ? ' Un e-mail vient de l’en informer.' : ' Aucun e-mail n’est parti : prévenez cette personne.'}</p>;
   return (
     <div className="mt-4 space-y-2 rounded-card border border-line bg-bg p-4">
       {invite.emailed ? (
         <p role="status" className="text-sm font-bold text-ok">Invitation envoyée par e-mail à {invite.email}.</p>
       ) : (
-        <p role="status" className="text-sm font-bold text-warn">L’e-mail n’est pas parti : transmets ce lien à {invite.email}.</p>
+        <p role="status" className="text-sm font-bold text-warn">L’e-mail n’est pas parti : transmettez ce lien à {invite.email}.</p>
       )}
       <p className="text-sm text-muted">{invite.emailed ? 'En secours, voici le même lien. ' : ''}Valable 1 heure, utilisable une seule fois. Canal sûr uniquement (message privé, pas un groupe).</p>
       <div className="flex gap-2">
@@ -57,7 +57,7 @@ export function InviteBox({ invite }: { invite: Invite }) {
               await navigator.clipboard.writeText(invite.link);
               toast('Lien copié');
             } catch {
-              toast('Copie impossible : sélectionne le lien et copie-le à la main.', 'error');
+              toast('Copie impossible : sélectionnez le lien et copiez-le à la main.', 'error');
             }
           }}
         >

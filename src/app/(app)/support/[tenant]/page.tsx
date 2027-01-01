@@ -33,7 +33,6 @@ async function Support({ params }: Pick<PageProps<'/support/[tenant]'>, 'params'
       </Link>
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Support Winorder</h1>
-        <p className="mt-1 text-[15px] text-muted">Écris-nous : panne, paiement, commandes, carte. Les messages urgents passent en premier.</p>
       </div>
       <AnnouncementBanner items={announcements} />
       <SupportCenter slug={slug} tickets={tickets} />

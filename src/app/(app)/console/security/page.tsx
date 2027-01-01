@@ -27,14 +27,13 @@ async function Security() {
     <>
       <PageHeader
         title="Sécurité des comptes"
-        description="Le code de sécurité sur téléphone."
       />
       {o.mode === 'off' && (
         <p role="note" className="mb-4 rounded-card border border-warn/30 bg-warn-soft px-4 py-3 text-sm font-semibold text-warn">
           Mode développement : les obligations ci-dessous ne sont pas appliquées (réglage MFA_POLICY). En production, elles le sont toujours.
         </p>
       )}
-      <Card title="Opérateurs de la plateforme" description="Obligatoire en production : sans double authentification, aucun accès à la console ni aux réglages des snacks." padded={false}>
+      <Card title="Opérateurs de la plateforme" padded={false}>
         <ul className="divide-y divide-line">
           {o.operators.map((op) => (
             <li key={op.userId} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
@@ -48,7 +47,7 @@ async function Security() {
         {o.tenants.map((t) => (
           <Card key={t.slug} title={t.name} description={`/${t.slug}`} padded={false}>
             <div className="border-b border-line px-5 py-4">
-              <p className="mb-1.5 text-sm font-semibold">Double authentification pour ce snack</p>
+              <p className="mb-1.5 text-sm font-semibold">Double authentification pour ce restaurant</p>
               <PolicySelect slug={t.slug} value={t.policy} />
             </div>
             <ul className="divide-y divide-line">

@@ -56,7 +56,7 @@ export async function setTenantOrdering(slug: string, enabled: boolean, reason?:
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const { data: tenant } = await admin().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
+  if (!tenant) return fail('Restaurant introuvable.');
   const parsedReason = reason ? z.object({ fr: z.string().trim().min(1).max(200), en: z.string().trim().max(200).optional() }).safeParse(reason) : null;
   if (reason && !parsedReason?.success) return fail('Le message est limité à 200 caractères.');
   const message = !enabled && parsedReason?.success ? { fr: parsedReason.data.fr, ...(parsedReason.data.en ? { en: parsedReason.data.en } : {}) } : null;
@@ -72,7 +72,7 @@ export async function setUserBanned(userId: string, banned: boolean): Promise<Re
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   if (!z.string().uuid().safeParse(userId).success) return fail('Requête invalide.');
-  if (userId === op.id) return fail('Tu ne peux pas suspendre ton propre compte.');
+  if (userId === op.id) return fail('Vous ne pouvez pas suspendre votre propre compte.');
   const { data: isOp } = await admin().from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle();
   if (isOp) return fail('Un compte opérateur ne peut pas être suspendu depuis ici.');
   const res = await admin().auth.admin.updateUserById(userId, { ban_duration: banned ? '876000h' : 'none' });
@@ -101,7 +101,7 @@ export async function createAnnouncement(input: z.infer<typeof announcementSchem
   let tenantId: string | null = null;
   if (v.tenant) {
     const { data } = await admin().from('tenants').select('id').eq('slug', v.tenant).maybeSingle();
-    if (!data) return fail('Snack introuvable.');
+    if (!data) return fail('Restaurant introuvable.');
     tenantId = data.id;
   }
   const { error } = await admin().from('announcements').insert({
@@ -146,7 +146,7 @@ export async function replyToTicket(input: z.infer<typeof replySchema>): Promise
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const parsed = replySchema.safeParse(input);
-  if (!parsed.success) return fail('Écris un message (4000 caractères maximum).');
+  if (!parsed.success) return fail('Écrivez un message (4000 caractères maximum).');
   const v = parsed.data;
   const { data: ticket } = await admin().from('support_tickets').select('id, tenant_id').eq('id', v.id).maybeSingle();
   if (!ticket) return fail('Conversation introuvable.');
@@ -192,10 +192,10 @@ export async function saveBilling(slug: string, input: z.infer<typeof billingSch
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const parsed = billingSchema.safeParse(input);
-  if (!parsed.success) return fail('Vérifie les montants et les dates.');
+  if (!parsed.success) return fail('Vérifiez les montants et les dates.');
   const v = parsed.data;
   const { data: tenant } = await admin().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
+  if (!tenant) return fail('Restaurant introuvable.');
   const { error } = await admin().from('tenant_billing').upsert(
     {
       tenant_id: tenant.id,
@@ -224,8 +224,8 @@ export async function purgeDemoOrders(slug: string): Promise<Result<{ deleted: n
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const { data: t } = await admin().from('tenants').select('id, is_demo').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
-  if (!t.is_demo) return fail('Seul un snack de démonstration peut être vidé ainsi.');
+  if (!t) return fail('Restaurant introuvable.');
+  if (!t.is_demo) return fail('Seul un restaurant de démonstration peut être vidé ainsi.');
   const { data, error } = await admin().from('orders').delete().eq('tenant_id', t.id).select('id');
   if (error) return fail('Suppression impossible.');
   await audit({ actorId: op.id, actorEmail: op.email, tenantId: t.id, tenantSlug: slug, action: 'tenant.demo_purged', details: { deleted: data?.length ?? 0 } });
@@ -238,10 +238,10 @@ export async function deleteTenantConsole(slug: string, confirmSlug: string): Pr
   if (!op) return fail('Action non autorisée.');
   if (confirmSlug.trim() !== slug) return fail('L’adresse recopiée ne correspond pas.');
   const { data: t } = await admin().from('tenants').select('id, status, name, is_demo').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
-  if (t.status === 'live') return fail('Mets d’abord ce snack hors ligne (brouillon ou suspendu) avant de le supprimer.');
+  if (!t) return fail('Restaurant introuvable.');
+  if (t.status === 'live') return fail('Mettez d’abord ce restaurant hors ligne (brouillon ou suspendu) avant de le supprimer.');
   const { count } = await admin().from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id).eq('payment_status', 'paid').gte('created_at', new Date(Date.now() - 90 * 86_400_000).toISOString());
-  if ((count ?? 0) > 0 && !t.is_demo) return fail('Ce snack a encaissé des commandes ces 90 derniers jours : exporte ses données puis suspends-le plutôt que de le supprimer.');
+  if ((count ?? 0) > 0 && !t.is_demo) return fail('Ce restaurant a encaissé des commandes ces 90 derniers jours : exportez ses données puis suspendez-le plutôt que de le supprimer.');
   // le journal est écrit AVANT : il garde la trace même si le snack disparaît
   await audit({ actorId: op.id, actorEmail: op.email, tenantId: t.id, tenantSlug: slug, action: 'tenant.deleted', details: { name: t.name } });
   const { error } = await admin().from('tenants').delete().eq('id', t.id);
@@ -269,7 +269,7 @@ export async function anonymizeOldOrders(days: number): Promise<Result<{ count: 
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const parsed = z.number().int().min(30).max(3650).safeParse(days);
-  if (!parsed.success) return fail('Choisis une durée entre 30 jours et 10 ans.');
+  if (!parsed.success) return fail('Choisissez une durée entre 30 jours et 10 ans.');
   const { data, error } = await admin().rpc('anonymize_old_orders', { p_days: parsed.data });
   if (error) return fail('Opération impossible.');
   await audit({ actorId: op.id, actorEmail: op.email, action: 'gdpr.anonymize', details: { days: parsed.data, orders: Number(data ?? 0) } });
@@ -283,7 +283,7 @@ export async function resetUserPassword(userId: string): Promise<Result<{ passwo
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   if (!z.string().uuid().safeParse(userId).success) return fail('Requête invalide.');
-  if (userId === op.id) return fail('Change ton propre mot de passe depuis ton compte.');
+  if (userId === op.id) return fail('Changez votre propre mot de passe depuis votre compte.');
   const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const password = Array.from({ length: 16 }, () => alphabet[randomInt(alphabet.length)]).join('') + '!7';
   const res = await admin().auth.admin.updateUserById(userId, { password, user_metadata: { must_change_password: true } });
@@ -298,7 +298,7 @@ export async function setOperator(userId: string, on: boolean): Promise<Result> 
   if (!op) return fail('Action non autorisée.');
   if (!z.string().uuid().safeParse(userId).success) return fail('Requête invalide.');
   if (!on) {
-    if (userId === op.id) return fail('Tu ne peux pas te retirer toi-même le rang d’opérateur.');
+    if (userId === op.id) return fail('Vous ne pouvez pas vous retirer vous-même le rang d’opérateur.');
     const { count } = await admin().from('platform_admins').select('user_id', { count: 'exact', head: true });
     if ((count ?? 0) <= 1) return fail('Il doit toujours rester au moins un opérateur.');
     const { error } = await admin().from('platform_admins').delete().eq('user_id', userId);
@@ -334,10 +334,10 @@ export async function recordBillingPayment(slug: string, input: z.infer<typeof p
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const parsed = paymentSchema.safeParse(input);
-  if (!parsed.success) return fail('Vérifie le montant et la date.');
+  if (!parsed.success) return fail('Vérifiez le montant et la date.');
   const v = parsed.data;
   const { data: t } = await admin().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
+  if (!t) return fail('Restaurant introuvable.');
   const { error } = await admin().from('billing_payments').insert({
     tenant_id: t.id, kind: v.kind, amount_cents: Math.round(v.amountEuros * 100), due_date: v.dueDate, paid_at: new Date().toISOString(), method: v.method, note: v.note || null, recorded_by: op.email ?? null,
   });
@@ -354,9 +354,9 @@ export async function sendPaymentReminder(slug: string): Promise<Result> {
   const op = await operator();
   if (!op) return fail('Action non autorisée.');
   const { data: t } = await admin().from('tenants').select('id, name').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
+  if (!t) return fail('Restaurant introuvable.');
   const { data: b } = await admin().from('tenant_billing').select('monthly_cents, marketing_monthly_cents, next_billing_at').eq('tenant_id', t.id).maybeSingle();
-  if (!b?.next_billing_at) return fail('Aucune échéance renseignée pour ce snack.');
+  if (!b?.next_billing_at) return fail('Aucune échéance renseignée pour ce restaurant.');
   const amount = ((b.monthly_cents + b.marketing_monthly_cents) / 100).toFixed(2).replace('.', ',');
   const date = new Date(b.next_billing_at).toLocaleDateString('fr-FR');
   const overdue = new Date(b.next_billing_at).getTime() < Date.now() - 86_400_000;
@@ -379,7 +379,7 @@ export async function markBillingStatus(slug: string, status: 'trial' | 'active'
   if (!op) return fail('Action non autorisée.');
   if (!z.enum(['trial', 'active', 'past_due', 'cancelled']).safeParse(status).success) return fail('Statut invalide.');
   const { data: t } = await admin().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  if (!t) return fail('Snack introuvable.');
+  if (!t) return fail('Restaurant introuvable.');
   const { error } = await admin().from('tenant_billing').upsert({ tenant_id: t.id, status, updated_at: new Date().toISOString() }, { onConflict: 'tenant_id' });
   if (error) return fail('Enregistrement impossible.');
   await audit({ actorId: op.id, actorEmail: op.email, tenantId: t.id, tenantSlug: slug, action: 'billing.status', details: { status } });

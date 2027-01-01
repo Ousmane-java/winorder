@@ -76,8 +76,8 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
               <span>
                 Les commandes en ligne sont en pause.{' '}
                 {tenant.pause_message && typeof tenant.pause_message === 'object' && (tenant.pause_message as { fr?: string }).fr
-                  ? 'Tes clients lisent : « ' + (tenant.pause_message as { fr?: string }).fr + ' »'
-                  : 'Tes clients voient le texte par défaut.'}{' '}
+                  ? 'Vos clients lisent : « ' + (tenant.pause_message as { fr?: string }).fr + ' »'
+                  : 'Vos clients voient le texte par défaut.'}{' '}
                 <Link href={`/service/${slug}`} className="underline underline-offset-4">Reprendre depuis l’écran de service</Link>
               </span>
             </p>

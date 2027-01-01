@@ -82,7 +82,6 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
       {report.ordered.orders === 0 ? (
         <EmptyState
           title={period.kind === 'month' ? 'Aucune commande ce mois-ci' : 'Aucune commande ce jour-là'}
-          text="Dès qu’une commande sera passée, le bilan se remplira tout seul."
         />
       ) : (
         <div className="space-y-6">
@@ -100,7 +99,7 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
           )}
           {period.kind === 'month' && <StatsDayTable days={visibleDays} />}
 
-          <Card title="Heures de pointe" description="Nombre de commandes encaissées selon l’heure où elles ont été passées">
+          <Card title="Heures de pointe">
             <BarChart data={hours.map((h) => ({ label: h.hour + 'h', value: h.orders, sub: h.hour + 'h' }))} format={(v) => v + ' commande' + (v > 1 ? 's' : '')} height={150} />
           </Card>
 
@@ -108,9 +107,8 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
           <StatsProducts report={report} />
 
           <p className="text-sm text-muted">
-            La journée va de minuit à minuit, à l’heure du snack. Comparaison avec {comparison.label}.{' '}
+            Comparaison avec {comparison.label}.{' '}
             <Link href={ordersHref} className="font-semibold text-accent underline underline-offset-4">Voir les {report.ordered.orders} commandes de cette période</Link>
-            {' '}: leur total encaissé est exactement celui de cette page.
           </p>
         </div>
       )}

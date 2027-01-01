@@ -12,9 +12,9 @@ import { SnackCards } from '@/components/console/snack-cards';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Mes snacks' };
+export const metadata: Metadata = { title: 'Mes restaurants' };
 
-export default function SnacksPage(props: PageProps<'/console/snacks'>) {
+export default function SnacksPage(props: PageProps<'/console/restaurants'>) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <List searchParams={props.searchParams} />
@@ -33,7 +33,7 @@ const FILTERS = [
   ['archived', 'Archivés'],
 ] as const;
 
-async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'searchParams'>) {
+async function List({ searchParams }: Pick<PageProps<'/console/restaurants'>, 'searchParams'>) {
   await connection();
   const sp = await searchParams;
   const filter = typeof sp.status === 'string' && FILTERS.some(([k]) => k === sp.status) ? sp.status : 'all';
@@ -43,20 +43,20 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
   return (
     <>
       <PageHeader
-        title="Mes snacks"
+        title="Mes restaurants"
         actions={
           <>
             <LiveRefresh seconds={20} />
-            <Link href="/console/snacks/new" className={buttonClasses('primary', 'md')}>
+            <Link href="/console/restaurants/new" className={buttonClasses('primary', 'md')}>
               <Plus className="size-4" aria-hidden />
-              Nouveau snack
+              Nouveau restaurant
             </Link>
           </>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtrer par statut">
         {FILTERS.filter(([key]) => key === 'all' || key === filter || all.some((t) => t.status === key)).map(([key, label]) => (
-          <Link key={key} href={key === 'all' ? '/console/snacks' : `/console/snacks?status=${key}`} role="tab" aria-selected={filter === key} className={`rounded-full border px-4 py-2 text-sm font-bold transition ${filter === key ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:border-ink/30'}`}>
+          <Link key={key} href={key === 'all' ? '/console/restaurants' : `/console/restaurants?status=${key}`} role="tab" aria-selected={filter === key} className={`rounded-full border px-4 py-2 text-sm font-bold transition ${filter === key ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:border-ink/30'}`}>
             {label} <span className="opacity-70">{key === 'all' ? all.length : all.filter((t) => t.status === key).length}</span>
           </Link>
         ))}

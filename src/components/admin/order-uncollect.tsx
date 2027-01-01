@@ -28,7 +28,7 @@ export function OrderUncollect({ slug, orderId, number }: { slug: string; orderI
   return (
     <div className="space-y-3 rounded-card border border-line bg-surface p-4">
       <p className="text-sm font-semibold">
-        La commande #{number} redeviendra « à encaisser » et ne sera plus comptée dans ton chiffre d’affaires. Si elle est déjà en préparation, la cuisine la verra de nouveau en attente de paiement.
+        La commande #{number} redeviendra « à encaisser » et ne sera plus comptée dans votre chiffre d’affaires. Si elle est déjà en préparation, la cuisine la verra de nouveau en attente de paiement.
       </p>
       <label className="block">
         <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-muted">Raison (facultatif)</span>

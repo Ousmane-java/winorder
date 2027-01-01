@@ -49,7 +49,6 @@ export function SupportCenter({ slug, tickets }: { slug: string; tickets: Tenant
     <div className="space-y-6">
       <section className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-base font-bold">Écrire à Winorder</h2>
-        <p className="mt-1 text-sm text-muted">Un problème, une question ? On te répond ici, tu verras un badge dans ton menu.</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="C’est à propos de…" htmlFor="sp-cat">
             <Select id="sp-cat" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
@@ -64,7 +63,7 @@ export function SupportCenter({ slug, tickets }: { slug: string; tickets: Tenant
             <Input id="sp-subject" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} placeholder="Ex. L’écran de cuisine ne sonne plus" />
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Explique-nous" htmlFor="sp-msg">
+            <Field label="Expliquez-nous" htmlFor="sp-msg">
               <Textarea id="sp-msg" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={4000} />
             </Field>
           </div>
@@ -81,7 +80,7 @@ export function SupportCenter({ slug, tickets }: { slug: string; tickets: Tenant
         )}
         {sent && (
           <p role="status" className="mt-4 rounded-[10px] bg-ok-soft px-3 py-2.5 text-sm font-semibold text-ok">
-            Message envoyé. Nous te répondons ici.
+            Message envoyé. Nous vous répondons ici.
           </p>
         )}
         <div className="mt-4">
@@ -135,13 +134,13 @@ export function SupportCenter({ slug, tickets }: { slug: string; tickets: Tenant
                     <div className="space-y-3 border-t border-line p-5">
                       {t.messages.map((m) => (
                         <div key={m.id} className={cn('max-w-xl rounded-[12px] px-4 py-3', m.role === 'operator' ? 'bg-accent-soft' : 'ml-auto bg-ink/[0.05]')}>
-                          <p className="mb-0.5 text-xs font-bold text-muted">{m.role === 'operator' ? 'Winorder' : 'Toi'} · {ago(m.at)}</p>
+                          <p className="mb-0.5 text-xs font-bold text-muted">{m.role === 'operator' ? 'Winorder' : 'Vous'} · {ago(m.at)}</p>
                           <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{m.body}</p>
                         </div>
                       ))}
                       {t.status !== 'resolved' && (
                         <div className="flex gap-2 pt-1">
-                          <Textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} aria-label="Ta réponse" placeholder="Ta réponse…" />
+                          <Textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} aria-label="Votre réponse" placeholder="Votre réponse…" />
                           <Button
                             loading={pending}
                             disabled={reply.trim().length === 0}

@@ -80,7 +80,7 @@ export function SiteEditor({
       const failed = results.find((r) => r && !r.ok);
       if (failed && !failed.ok) return toast(failed.error, 'error');
       const warn = results.some((r) => r && r.ok && 'warnings' in r && r.warnings.length > 0);
-      toast(warn ? 'Site enregistré — vérifie la lisibilité de tes couleurs' : 'Site enregistré — visible tout de suite');
+      toast(warn ? 'Site enregistré — vérifiez la lisibilité de vos couleurs' : 'Site enregistré — visible tout de suite');
       router.refresh();
     });
 
@@ -137,7 +137,7 @@ export function SiteEditor({
 
           {tab === 'texts' && (
             <>
-              <Card title="Nom du snack">
+              <Card title="Nom du restaurant">
                 <Field label="Nom affiché sur le site" htmlFor="s-name">
                   <Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
                 </Field>
@@ -147,7 +147,7 @@ export function SiteEditor({
           )}
 
           {tab === 'live' && (
-            <Card title={isOperator ? 'Mise en ligne' : 'Adresses du site'} description={isOperator ? 'Un site hors ligne n’est visible de personne : idéal pendant la préparation.' : 'Les liens de ton site, à partager à tes clients.'}>
+            <Card title={isOperator ? 'Mise en ligne' : 'Adresses du site'}>
               <div className="space-y-5">
                 <label className="flex items-center justify-between gap-4">
                   <span>
@@ -185,9 +185,7 @@ export function SiteEditor({
                     </div>
                   ))}
                 </div>
-                <p className="text-sm text-muted">
-                  {isOperator ? 'Le nom de domaine personnalisé (ex. monsnack.fr) se branche à la mise en production.' : 'La mise en ligne ou le retrait du site est géré avec l’équipe Winorder : écris-nous depuis Support si besoin.'}
-                </p>
+              {!isOperator && <p className="text-sm text-muted">Mise en ligne ou retrait : écrivez-nous depuis Support.</p>}
               </div>
             </Card>
           )}
@@ -195,14 +193,13 @@ export function SiteEditor({
 
         <div className="xl:sticky xl:top-6 xl:self-start">
           <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-muted">Aperçu en direct</p>
-          <ThemePreview theme={theme} template={template} name={name || 'Mon snack'} title={hero.title.fr} eyebrow={hero.eyebrow.fr} />
-          <p className="mt-3 text-sm text-muted">Les changements sont visibles sur le vrai site dès que tu enregistres.</p>
+          <ThemePreview theme={theme} template={template} name={name || 'Mon restaurant'} title={hero.title.fr} eyebrow={hero.eyebrow.fr} />
         </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-muted">{unreadable ? 'Couleurs illisibles : corrige-les pour enregistrer' : anyDirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</p>
+          <p className="text-sm font-semibold text-muted">{unreadable ? 'Couleurs illisibles : corrigez-les pour enregistrer' : anyDirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</p>
           <Button onClick={save} loading={pending} disabled={!anyDirty || unreadable}>
             Enregistrer
           </Button>

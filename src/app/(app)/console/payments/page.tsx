@@ -34,7 +34,7 @@ async function Payments() {
   const offered = rows.filter((t) => t.payOnlineEnabled);
   return (
     <>
-      <PageHeader title="Paiement en ligne" description="L’argent des ventes va directement à chaque snack." />
+      <PageHeader title="Paiement en ligne" />
       {mode !== 'stripe' && (
         <p className="mb-6 flex items-start gap-3 rounded-card border border-warn/40 bg-warn-soft px-4 py-3.5 text-[15px] font-semibold text-warn">
           {mode === 'demo' ? <TestTube2 className="mt-0.5 size-5 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />}
@@ -42,14 +42,14 @@ async function Payments() {
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
-        <Stat label="Paiement en ligne proposé" value={`${offered.length} / ${rows.length}`} hint="snacks" />
+        <Stat label="Paiement en ligne proposé" value={`${offered.length} / ${rows.length}`} hint="restaurants" />
         <Stat label="Comptes Stripe prêts" value={String(rows.filter((t) => t.chargesEnabled).length)} hint={offered.some((t) => !t.chargesEnabled) ? 'au moins un reste à terminer' : 'rien à terminer'} />
         <Stat label="Ma commission (30 j)" value={euro(commission)} hint="sur les paiements en ligne, remboursements exclus" />
       </div>
 
-      <Card title="Snack par snack" className="mt-6" padded={false}>
+      <Card title="Restaurant par restaurant" className="mt-6" padded={false}>
         <ul className="divide-y divide-line lg:hidden">
-          {rows.length === 0 && <li className="p-5 text-sm text-muted">Aucun snack.</li>}
+          {rows.length === 0 && <li className="p-5 text-sm text-muted">Aucun restaurant.</li>}
           {rows.map((t) => (
             <li key={t.id} className="px-4 py-3.5 text-sm">
               <div className="flex items-center justify-between gap-3">
@@ -68,10 +68,10 @@ async function Payments() {
         <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[720px]">
             <thead className="border-b border-line bg-bg/60">
-              <tr><Th>Snack</Th><Th>Compte Stripe</Th><Th>Option activée</Th><Th className="text-right">Commission</Th><Th className="text-right">Ma part (30 j)</Th><Th /></tr>
+              <tr><Th>Restaurant</Th><Th>Compte Stripe</Th><Th>Option activée</Th><Th className="text-right">Commission</Th><Th className="text-right">Ma part (30 j)</Th><Th /></tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.length === 0 && <tr><Td className="text-muted">Aucun snack.</Td></tr>}
+              {rows.length === 0 && <tr><Td className="text-muted">Aucun restaurant.</Td></tr>}
               {rows.map((t) => (
                 <tr key={t.id} className="hover:bg-bg/60">
                   <Td><span className="font-bold">{t.name}</span> <TenantStatus status={t.status} /></Td>
@@ -95,7 +95,7 @@ async function Payments() {
               {hooks.length === 0 ? <p className="mt-1 text-muted">Aucun appel reçu.</p> : <ul className="mt-1.5 space-y-0.5 text-muted">{hooks.map((h) => <li key={h.id}>{String(h.details.type ?? '')} · {ago(h.at)}</li>)}</ul>}
             </li>
             <li className="px-5 py-3 text-sm">
-              <strong>Remboursements échoués (préviens le snack)</strong>
+              <strong>Remboursements échoués (prévenez le restaurant)</strong>
               {failed.length === 0 ? <p className="mt-1 text-ok">Aucun.</p> : <ul className="mt-1.5 space-y-0.5 text-danger">{failed.map((h) => <li key={h.id}>{h.tenantSlug ?? '?'} · {ago(h.at)}</li>)}</ul>}
             </li>
           </ul>

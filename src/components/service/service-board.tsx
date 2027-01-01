@@ -338,7 +338,7 @@ export function ServiceBoard({
     try {
       res = await advanceOrder(slug, order.id, step);
     } catch {
-      warn('Connexion perdue : l’action n’a pas été enregistrée. Réessaie dans un instant.');
+      warn('Connexion perdue : l’action n’a pas été enregistrée. Réessayez dans un instant.');
       await refresh();
       return;
     }
@@ -366,7 +366,7 @@ export function ServiceBoard({
       if (!res.ok) {
         warn(
           res.error === 'refund_failed'
-            ? `Remboursement impossible pour #${order.number} : la commande n’est PAS annulée. Rembourse depuis Stripe ou réessaie.`
+            ? `Remboursement impossible pour #${order.number} : la commande n’est PAS annulée. Remboursez depuis Stripe ou réessayez.`
             : res.error === 'forbidden'
               ? 'Seul un gérant peut annuler une commande déjà payée.'
               : 'Cette commande a déjà changé.',
@@ -532,7 +532,7 @@ export function ServiceBoard({
         </div>
         {!board.ordering.enabled && (
           <p className="bg-warn-soft px-4 py-2 text-center text-sm font-bold text-warn">
-            Les commandes en ligne sont en pause : les clients le voient dès leur arrivée sur ton site, avec la raison, et ne peuvent rien ajouter au panier.
+            Commandes en ligne en pause.
           </p>
         )}
       </header>
@@ -541,7 +541,7 @@ export function ServiceBoard({
         <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-danger px-4 py-3 text-center text-base font-extrabold text-white">
           <WifiOff className="size-5" aria-hidden />
           {typeof navigator !== 'undefined' && !navigator.onLine ? (
-            <span>Plus d’internet : les commandes n’arrivent plus. Vérifie le Wi-Fi ou partage la connexion d’un téléphone.</span>
+            <span>Plus d’internet : les commandes n’arrivent plus. Vérifiez le Wi-Fi ou partagez la connexion d’un téléphone.</span>
           ) : (
             <>
               <span>Connexion à Winorder perdue : les commandes n’arrivent plus.</span>
@@ -556,7 +556,7 @@ export function ServiceBoard({
       {wake === 'unsupported' && started && (
         <p className="flex items-center justify-center gap-2 bg-warn-soft px-4 py-2 text-center text-sm font-bold text-warn">
           <MonitorOff className="size-4 shrink-0" aria-hidden />
-          Cet appareil ne peut pas garder l’écran allumé tout seul : règle la veille sur « jamais » dans les réglages de la tablette.
+          Cet appareil ne peut pas garder l’écran allumé tout seul : réglez la veille sur « jamais » dans les réglages de la tablette.
         </p>
       )}
       {pendingCount > 0 && (
@@ -566,7 +566,7 @@ export function ServiceBoard({
           className="anim-pulse flex w-full items-center justify-center gap-3 bg-accent px-4 py-4 text-center text-xl font-extrabold text-accent-fg"
         >
           <BellRing className="size-6" aria-hidden />
-          {pendingCount} nouvelle{pendingCount > 1 ? 's' : ''} commande{pendingCount > 1 ? 's' : ''} : touche ici pour couper l’alarme
+          {pendingCount} nouvelle{pendingCount > 1 ? 's' : ''} commande{pendingCount > 1 ? 's' : ''} : touchez ici pour couper l’alarme
         </button>
       )}
 
@@ -660,7 +660,7 @@ export function ServiceBoard({
         <div className="space-y-4 px-5 pb-6 pt-6 pr-16 md:px-7">
           <div>
             <h2 className="text-2xl font-extrabold leading-tight">Mettre les commandes en pause</h2>
-            <p className="mt-1 text-sm text-muted">Tes clients le voient tout de suite en arrivant sur ton site, avec la raison. Ils ne pourront rien ajouter au panier.</p>
+            <p className="mt-1 text-sm text-muted">Vos clients verront la raison sur le site.</p>
           </div>
           <div role="radiogroup" aria-label="Raison de la pause" className="space-y-2">
             {PAUSE_REASONS.map((r) => (
@@ -759,7 +759,7 @@ function StartGate({ name, onStart }: { name: string; onStart: () => void }) {
         </span>
         <h2 className="text-2xl font-extrabold tracking-tight">{name}</h2>
         <p className="mt-2 text-[15px] leading-snug text-muted">
-          Démarre le service pour recevoir les commandes avec un signal sonore et garder l’écran allumé.
+          Démarrez le service pour recevoir les commandes.
         </p>
         <button
           type="button"

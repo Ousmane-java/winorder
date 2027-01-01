@@ -25,7 +25,7 @@ export function AnnouncementForm({ tenants }: { tenants: { slug: string; name: s
       </Field>
       <Field label="Destinataires" htmlFor="an-tenant">
         <Select id="an-tenant" value={tenant} onChange={(e) => setTenant(e.target.value)}>
-          <option value="">Tous les snacks</option>
+          <option value="">Tous les restaurants</option>
           {tenants.map((t) => (
             <option key={t.slug} value={t.slug}>
               {t.name}
@@ -58,7 +58,7 @@ export function AnnouncementForm({ tenants }: { tenants: { slug: string; name: s
               if (!r.ok) return toast(r.error, 'error');
               setTitle('');
               setBody('');
-              toast('Annonce publiée : les snacks la voient en haut de leur espace');
+              toast('Annonce publiée : les restaurants la voient en haut de leur espace');
               router.refresh();
             })
           }

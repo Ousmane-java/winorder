@@ -24,7 +24,7 @@ async function Guard() {
   // on n'arrive ici qu'avec le lien reçu par e-mail (session de récupération ouverte par /auth/callback)
   if (!(await getCurrentUser())) redirect('/login?error=reset_link');
   return (
-    <AuthShell title="Choisis ton nouveau mot de passe">
+    <AuthShell title="Choisissez votre nouveau mot de passe">
       <ResetForm />
     </AuthShell>
   );

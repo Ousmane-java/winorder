@@ -13,9 +13,9 @@ import { resolveTemplate } from '@/lib/design/templates';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Nouveau snack' };
+export const metadata: Metadata = { title: 'Nouveau restaurant' };
 
-export default function NewSnackPage(props: PageProps<'/console/snacks/new'>) {
+export default function NewSnackPage(props: PageProps<'/console/restaurants/new'>) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Wizard searchParams={props.searchParams} />
@@ -23,7 +23,7 @@ export default function NewSnackPage(props: PageProps<'/console/snacks/new'>) {
   );
 }
 
-async function Wizard({ searchParams }: Pick<PageProps<'/console/snacks/new'>, 'searchParams'>) {
+async function Wizard({ searchParams }: Pick<PageProps<'/console/restaurants/new'>, 'searchParams'>) {
   await connection();
   const sp = await searchParams;
   const slug = typeof sp.slug === 'string' && /^[a-z0-9-]{2,60}$/.test(sp.slug) ? sp.slug : null;
@@ -32,9 +32,9 @@ async function Wizard({ searchParams }: Pick<PageProps<'/console/snacks/new'>, '
   if (slug) {
     const admin = createSupabaseAdminClient();
     const { data: t } = await admin.from('tenants').select('*').eq('slug', slug).maybeSingle();
-    if (!t) redirect('/console/snacks/new');
+    if (!t) redirect('/console/restaurants/new');
     // la création n'est reprise que pour un snack encore en préparation ; sinon, sa fiche
-    if (t.status !== 'draft' && t.status !== 'configuring') redirect(`/console/snacks/${slug}`);
+    if (t.status !== 'draft' && t.status !== 'configuring') redirect(`/console/restaurants/${slug}`);
     const ob = await getOnboarding(admin, t.id);
     const { count } = await admin.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', t.id);
     const parsedHours = parseHours(t.opening_hours);
@@ -56,7 +56,7 @@ async function Wizard({ searchParams }: Pick<PageProps<'/console/snacks/new'>, '
 
   return (
     <>
-      <PageHeader title="Nouveau snack" description="Crée le snack étape par étape. Tout est enregistré au fur et à mesure : tu peux quitter et reprendre quand tu veux." />
+      <PageHeader title="Nouveau restaurant" />
       <CreationWizard key={init.slug ?? 'new'} init={init} />
     </>
   );

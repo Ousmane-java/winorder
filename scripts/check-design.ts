@@ -221,7 +221,7 @@ section('Validation côté serveur de l’apparence', () => {
   const media = base();
   media.theme.heroImageUrl = 'https://own.test/a.webp';
   assert.ok(validateDesign(media, own).ok);
-  ok('médias : seul le stockage du snack est accepté');
+  ok('médias : seul le stockage du restaurant est accepté');
   const warn = base();
   warn.theme.colors.accent = '#F6F6F3';
   const w = validateDesign(warn, own);
@@ -261,7 +261,7 @@ section('Conformité visible : allergènes', () => {
   mem.set('winorder:allergen-filter:v', '{pas du json');
   assert.deepEqual(allergenFilterStore.get('v'), []);
   delete g.window;
-  ok('le filtre est mémorisé sur l’appareil (par snack), relu sans erreur même si le contenu est abîmé');
+  ok('le filtre est mémorisé sur l’appareil (par restaurant), relu sans erreur même si le contenu est abîmé');
 });
 
 section('Recherche et textes', () => {

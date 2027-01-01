@@ -21,7 +21,7 @@ export function MaisonInfo({ tenant, locale, dict }: { tenant: PublicTenant; loc
   if (!hasHours && !hasContact && !hasDelivery) return null;
 
   return (
-    <section id="infos" aria-labelledby="infos-title" className="scroll-mt-24 py-24 md:py-32">
+    <section id="infos" aria-labelledby="infos-title" className="-scroll-mt-[8.5rem] py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-5 md:px-6">
         <div className="mz-rv">
           <SectionHead id="infos-title" eyebrow={t.info.eyebrow} title={t.info.title} />
@@ -72,7 +72,6 @@ export function MaisonInfo({ tenant, locale, dict }: { tenant: PublicTenant; loc
                   <Bike className="size-5 text-accent-ink" aria-hidden />
                   {t.info.delivery}
                 </h3>
-                <p className="text-[15px] text-muted">{t.info.deliveryText}</p>
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   {tenant.deliveryLinks.map((l) => (
                     <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={btn('outline', '!min-h-11 !px-5 !text-[14px]')}>

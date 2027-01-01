@@ -40,7 +40,7 @@ export async function getEmailStatus(tenantId: string, deps: EmailStatusDeps = {
   try {
     ({ contactEmail, failed30d } = await (deps.readTenant ?? readTenant)(tenantId));
   } catch {
-    return { state: 'partial', summary: 'L’état des e-mails n’a pas pu être relu pour le moment.', next: 'Réessaie dans un instant.' };
+    return { state: 'partial', summary: 'L’état des e-mails n’a pas pu être relu pour le moment.', next: 'Réessayez dans un instant.' };
   }
 
   if (mode === 'log') {
@@ -54,26 +54,26 @@ export async function getEmailStatus(tenantId: string, deps: EmailStatusDeps = {
     return {
       state: 'partial',
       summary: 'L’envoi d’e-mails est activé, mais la clé ou l’adresse d’expédition du serveur est incomplète.',
-      next: 'Winorder termine la mise en place (clé Resend et adresse d’expédition) : rien à faire de ton côté.',
+      next: 'Winorder termine la mise en place (clé Resend et adresse d’expédition) : rien à faire de votre côté.',
     };
   }
   if (failed30d > 0) {
     return {
       state: 'partial',
       summary: `${failed30d} e-mail${failed30d > 1 ? 's' : ''} n’${failed30d > 1 ? 'ont' : 'a'} pas pu être livré${failed30d > 1 ? 's' : ''} ces 30 derniers jours.`,
-      next: 'Vérifie les adresses de ton équipe (comptes et adresse de contact). En cas de doute, écris au support.',
+      next: 'Vérifiez les adresses de votre équipe (comptes et adresse de contact). En cas de doute, écrivez au support.',
     };
   }
   if (!contactEmail) {
     return {
       state: 'partial',
-      summary: 'Les e-mails automatiques sont actifs, mais aucune adresse de contact n’est indiquée pour les réponses de tes clients et de ton équipe.',
-      next: 'Indique ton adresse de contact (par exemple contact@monsnack.fr) dans tes réglages d’e-mails.',
+      summary: 'Les e-mails automatiques sont actifs, mais aucune adresse de contact n’est indiquée pour les réponses de vos clients et de votre équipe.',
+      next: 'Indiquez votre adresse de contact (par exemple contact@monrestaurant.fr) dans vos réglages d’e-mails.',
     };
   }
   return {
     state: 'ready',
     summary: 'Les e-mails automatiques sont actifs : invitations d’équipe, mots de passe, alertes de service et résumés.',
-    next: 'Tu choisis ceux que tu veux recevoir dans tes réglages.',
+    next: 'Vous choisissez ceux que vous voulez recevoir dans vos réglages.',
   };
 }

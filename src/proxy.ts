@@ -126,9 +126,9 @@ export async function proxy(request: NextRequest) {
     case 'tenant':
       return tenantProxy(request, resolution);
     case 'error':
-      return plain(503, 'Service momentanément indisponible', 'Réessaie dans quelques instants.');
+      return plain(503, 'Service momentanément indisponible', 'Réessayez dans quelques instants.');
     default:
-      return plain(404, 'Domaine non relié', 'Ce nom de domaine n’est relié à aucun snack pour le moment.');
+      return plain(404, 'Domaine non relié', 'Ce nom de domaine n’est relié à aucun restaurant pour le moment.');
   }
 }
 

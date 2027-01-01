@@ -50,12 +50,12 @@ function normalisation() {
     assert.ok(r.ok, `${input} devrait être accepté : ${r.ok ? '' : r.message}`);
     assert.equal(r.domain, expected, input);
   };
-  good('commande.monsnack.fr', 'commande.monsnack.fr');
-  good('  HTTPS://Commande.MonSnack.fr:443/menu?x=1#haut  ', 'commande.monsnack.fr');
-  good('commande.monsnack.fr.', 'commande.monsnack.fr');
-  good('user:pass@www.monsnack.fr', 'www.monsnack.fr');
+  good('commande.monrestaurant.fr', 'commande.monrestaurant.fr');
+  good('  HTTPS://Commande.MonRestaurant.fr:443/menu?x=1#haut  ', 'commande.monrestaurant.fr');
+  good('commande.monrestaurant.fr.', 'commande.monrestaurant.fr');
+  good('user:pass@www.monrestaurant.fr', 'www.monrestaurant.fr');
   good('café-du-coin.fr', 'xn--caf-du-coin-dbb.fr');
-  good('monsnack.co.uk', 'monsnack.co.uk');
+  good('monrestaurant.co.uk', 'monrestaurant.co.uk');
   ok('adresses collées avec protocole, majuscules, port, chemin, identifiants ou accents : ramenées à la forme normalisée');
 
   const bad = (input: string, reason: string) => {
@@ -68,9 +68,9 @@ function normalisation() {
   };
   bad('', 'empty');
   bad('   ', 'empty');
-  bad('*.monsnack.fr', 'wildcard');
-  bad('monsnack', 'invalid');
-  bad('mon snack.fr', 'invalid');
+  bad('*.monrestaurant.fr', 'wildcard');
+  bad('monrestaurant', 'invalid');
+  bad('mon restaurant.fr', 'invalid');
   bad('mon_snack.fr', 'invalid');
   bad('-snack.fr', 'invalid');
   bad('snack.f1', 'invalid');
@@ -92,16 +92,16 @@ function normalisation() {
   bad(`${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(60)}.${'e'.repeat(20)}.fr`, 'too_long');
   ok('refus avec un message clair : vide, générique, IP, adresses internes, domaines de la plateforme et de ses services, noms invalides ou trop longs');
 
-  assert.equal(isApexDomain('monsnack.fr'), true);
-  assert.equal(isApexDomain('commande.monsnack.fr'), false);
-  assert.equal(isApexDomain('monsnack.co.uk'), true);
-  assert.equal(isApexDomain('commande.monsnack.co.uk'), false);
-  assert.equal(zoneOf('commande.monsnack.fr'), 'monsnack.fr');
-  assert.equal(zoneOf('a.b.monsnack.fr'), 'monsnack.fr');
-  assert.equal(zoneOf('commande.monsnack.co.uk'), 'monsnack.co.uk');
-  assert.equal(relativeName('commande.monsnack.fr', 'monsnack.fr'), 'commande');
-  assert.equal(relativeName('monsnack.fr', 'monsnack.fr'), '@');
-  assert.equal(relativeName('_winorder-verify.commande.monsnack.fr', 'monsnack.fr'), '_winorder-verify.commande');
+  assert.equal(isApexDomain('monrestaurant.fr'), true);
+  assert.equal(isApexDomain('commande.monrestaurant.fr'), false);
+  assert.equal(isApexDomain('monrestaurant.co.uk'), true);
+  assert.equal(isApexDomain('commande.monrestaurant.co.uk'), false);
+  assert.equal(zoneOf('commande.monrestaurant.fr'), 'monrestaurant.fr');
+  assert.equal(zoneOf('a.b.monrestaurant.fr'), 'monrestaurant.fr');
+  assert.equal(zoneOf('commande.monrestaurant.co.uk'), 'monrestaurant.co.uk');
+  assert.equal(relativeName('commande.monrestaurant.fr', 'monrestaurant.fr'), 'commande');
+  assert.equal(relativeName('monrestaurant.fr', 'monrestaurant.fr'), '@');
+  assert.equal(relativeName('_winorder-verify.commande.monrestaurant.fr', 'monrestaurant.fr'), '_winorder-verify.commande');
   ok('domaine nu / sous-domaine, zone DNS et noms relatifs (y compris .co.uk)');
 }
 
@@ -119,25 +119,25 @@ function configuration() {
   assert.deepEqual(getDomainConfig({ ...prodEnv, PLATFORM_CNAME_TARGETS: 'a.example.net', PLATFORM_APEX_IPS: '1.2.3.4,5.6.7.8' }).apexIps, ['1.2.3.4', '5.6.7.8']);
   ok('noms de la plateforme issus de la configuration (jamais de localhost en production), cibles DNS par défaut et personnalisables');
 
-  assert.equal(hostnameFromHeader('Monsnack.fr:3210'), 'monsnack.fr');
-  assert.equal(hostnameFromHeader('monsnack.fr.'), 'monsnack.fr');
+  assert.equal(hostnameFromHeader('Monrestaurant.fr:3210'), 'monrestaurant.fr');
+  assert.equal(hostnameFromHeader('monrestaurant.fr.'), 'monrestaurant.fr');
   assert.equal(hostnameFromHeader('[::1]:3210'), '[::1]');
   for (const weird of ['a.fr/evil', 'a b.fr', 'user@evil.fr', 'a.fr?x=1', '', 'a:b:c', 'é.fr']) assert.equal(hostnameFromHeader(weird), null, weird);
   ok('en-tête Host : normalisé, et refusé s’il contient un chemin, des espaces ou des identifiants');
 
   const h = (map: Record<string, string>) => ({ get: (n: string) => map[n.toLowerCase()] ?? null });
-  assert.equal(requestHostname(h({ host: 'monsnack.fr', 'x-forwarded-host': 'evil.fr' }), prod), 'monsnack.fr');
+  assert.equal(requestHostname(h({ host: 'monrestaurant.fr', 'x-forwarded-host': 'evil.fr' }), prod), 'monrestaurant.fr');
   const trusting = getDomainConfig({ ...prodEnv, TRUST_FORWARDED_HOST: '1' });
-  assert.equal(requestHostname(h({ host: 'internal.local', 'x-forwarded-host': 'monsnack.fr' }), trusting), 'monsnack.fr');
+  assert.equal(requestHostname(h({ host: 'internal.local', 'x-forwarded-host': 'monrestaurant.fr' }), trusting), 'monrestaurant.fr');
   ok('x-forwarded-host ignoré par défaut ; lu seulement si la configuration l’autorise');
 }
 
 async function resolution() {
-  console.log('Résolution hôte → snack (liste blanche)');
+  console.log('Résolution hôte → restaurant (liste blanche)');
   const calls: string[] = [];
   const lookup: HostLookup = async (host, root) => {
     calls.push(`${host}|${root}`);
-    if (host === 'commande.monsnack.fr') return hit('monsnack');
+    if (host === 'commande.monrestaurant.fr') return hit('monrestaurant');
     if (host === 'demo.winorder.app') return hit('demo', 'generic');
     if (host === 'boom.fr') throw new Error('base injoignable');
     return null;
@@ -146,19 +146,19 @@ async function resolution() {
   assert.deepEqual(await resolveHost('winorder.app', prod, lookup), { kind: 'platform' });
   assert.deepEqual(await resolveHost('app.winorder.app', prod, lookup), { kind: 'platform' });
   assert.equal(calls.length, 0, 'la plateforme ne fait aucune recherche en base');
-  const t = await resolveHost('commande.monsnack.fr', prod, lookup);
-  assert.deepEqual(t, { kind: 'tenant', slug: 'monsnack', source: 'custom', domain: 'commande.monsnack.fr', status: 'live', defaultLocale: 'fr' });
+  const t = await resolveHost('commande.monrestaurant.fr', prod, lookup);
+  assert.deepEqual(t, { kind: 'tenant', slug: 'monrestaurant', source: 'custom', domain: 'commande.monrestaurant.fr', status: 'live', defaultLocale: 'fr' });
   const g = await resolveHost('demo.winorder.app', prod, lookup);
   assert.equal(g.kind === 'tenant' && g.source, 'generic');
   assert.deepEqual(calls.slice(-1), ['demo.winorder.app|winorder.app']);
-  ok('plateforme reconnue sans base ; domaine personnalisé et adresse automatique résolus vers le bon snack');
+  ok('plateforme reconnue sans base ; domaine personnalisé et adresse automatique résolus vers le bon restaurant');
 
   for (const h of ['www.winorder.app', 'admin.winorder.app', 'console.winorder.app', 'checkout.winorder.app', 'a.b.winorder.app', 'x.winorder.app', '-ab.winorder.app']) {
     const r = await resolveHost(h, prod, lookup);
-    assert.ok(r.kind === 'unknown' || r.kind === 'platform', `${h} ne doit jamais désigner un snack`);
+    assert.ok(r.kind === 'unknown' || r.kind === 'platform', `${h} ne doit jamais désigner un restaurant`);
   }
   assert.equal((await resolveHost('admin.winorder.app', prod, lookup)).kind, 'unknown');
-  ok('sous-domaines réservés, à plusieurs niveaux ou invalides : jamais un snack');
+  ok('sous-domaines réservés, à plusieurs niveaux ou invalides : jamais un restaurant');
 
   assert.deepEqual(await resolveHost('evil.example.com', prod, lookup), { kind: 'unknown' });
   assert.deepEqual(await resolveHost(null, prod, lookup), { kind: 'unknown' });
@@ -170,13 +170,13 @@ async function resolution() {
   assert.deepEqual(await resolveHost('192.168.1.20', dev, lookup), { kind: 'platform' });
   const d = await resolveHost('demo.localhost', getDomainConfig({ NODE_ENV: 'development', NEXT_PUBLIC_SITE_URL: 'http://localhost:3210' }), async (host, root) => (host === 'demo.localhost' && root === 'localhost' ? hit('demo', 'generic') : null));
   assert.equal(d.kind, 'tenant');
-  assert.equal((await resolveHost('demo.localhost', prod, async () => null)).kind, 'unknown', '*.localhost n’est jamais un snack en production');
-  ok('développement : localhost, réseau local et <snack>.localhost ; ces facilités n’existent pas en production');
+  assert.equal((await resolveHost('demo.localhost', prod, async () => null)).kind, 'unknown', '*.localhost n’est jamais un restaurant en production');
+  ok('développement : localhost, réseau local et <restaurant>.localhost ; ces facilités n’existent pas en production');
 }
 
 function routage() {
-  console.log('Routage sur le domaine d’un snack');
-  const base = { slug: 'monsnack', tenantDefaultLocale: 'fr' as const, platformOrigin: 'https://winorder.app' };
+  console.log('Routage sur le domaine d’un restaurant');
+  const base = { slug: 'monrestaurant', tenantDefaultLocale: 'fr' as const, platformOrigin: 'https://winorder.app' };
   const r = (pathname: string, extra: Partial<Parameters<typeof routeTenantRequest>[0]> = {}) => routeTenantRequest({ pathname, search: '', ...base, ...extra });
 
   assert.deepEqual(r('/'), { type: 'redirect', location: '/fr', status: 307 });
@@ -184,25 +184,25 @@ function routage() {
   assert.deepEqual(r('/', { cookieLocale: 'en' }), { type: 'redirect', location: '/en', status: 307 });
   assert.deepEqual(r('/', { tenantDefaultLocale: 'en' }), { type: 'redirect', location: '/en', status: 307 });
   assert.deepEqual(r('/', { cookieLocale: 'xx' }), { type: 'redirect', location: '/fr', status: 307 });
-  assert.deepEqual(r('/fr'), { type: 'rewrite', pathname: '/fr/monsnack' });
-  assert.deepEqual(r('/en/'), { type: 'rewrite', pathname: '/en/monsnack' });
-  assert.deepEqual(r('/fr/checkout'), { type: 'rewrite', pathname: '/fr/monsnack/checkout' });
-  assert.deepEqual(r('/en/order/abc-123'), { type: 'rewrite', pathname: '/en/monsnack/order/abc-123' });
+  assert.deepEqual(r('/fr'), { type: 'rewrite', pathname: '/fr/monrestaurant' });
+  assert.deepEqual(r('/en/'), { type: 'rewrite', pathname: '/en/monrestaurant' });
+  assert.deepEqual(r('/fr/checkout'), { type: 'rewrite', pathname: '/fr/monrestaurant/checkout' });
+  assert.deepEqual(r('/en/order/abc-123'), { type: 'rewrite', pathname: '/en/monrestaurant/order/abc-123' });
   assert.deepEqual(r('/checkout'), { type: 'redirect', location: '/fr/checkout', status: 307 });
-  ok('/ → /fr (ou /en) ; /fr, /fr/checkout, /fr/order/<jeton> réécrits vers le snack sans changer l’adresse visible ; /checkout complété par la langue');
+  ok('/ → /fr (ou /en) ; /fr, /fr/checkout, /fr/order/<jeton> réécrits vers le restaurant sans changer l’adresse visible ; /checkout complété par la langue');
 
-  assert.deepEqual(r('/fr/monsnack'), { type: 'redirect', location: '/fr', status: 308 });
-  assert.deepEqual(r('/fr/monsnack/checkout'), { type: 'redirect', location: '/fr/checkout', status: 308 });
-  assert.deepEqual(r('/fr/monsnack/order/x'), { type: 'redirect', location: '/fr/order/x', status: 308 });
-  assert.deepEqual(r('/en/monsnack', { search: '?a=1' }), { type: 'redirect', location: '/en?a=1', status: 308 });
+  assert.deepEqual(r('/fr/monrestaurant'), { type: 'redirect', location: '/fr', status: 308 });
+  assert.deepEqual(r('/fr/monrestaurant/checkout'), { type: 'redirect', location: '/fr/checkout', status: 308 });
+  assert.deepEqual(r('/fr/monrestaurant/order/x'), { type: 'redirect', location: '/fr/order/x', status: 308 });
+  assert.deepEqual(r('/en/monrestaurant', { search: '?a=1' }), { type: 'redirect', location: '/en?a=1', status: 308 });
   // un snack qui s'appelle « order » : /fr/order/<jeton> reste le suivi de commande, pas l'ancienne forme
   assert.deepEqual(r('/fr/order/x', { slug: 'order' }), { type: 'rewrite', pathname: '/fr/order/order/x' });
-  ok('ancienne forme /fr/<snack>/… ramenée à l’adresse courte (308) ; pas de confusion si le snack s’appelle « order »');
+  ok('ancienne forme /fr/<restaurant>/… ramenée à l’adresse courte (308) ; pas de confusion si le restaurant s’appelle « order »');
 
   // un domaine n'affiche JAMAIS un autre snack : l'identifiant du snack vient du domaine, jamais de l'adresse
-  assert.deepEqual(r('/fr/autresnack'), { type: 'rewrite', pathname: '/fr/monsnack/autresnack' });
-  assert.deepEqual(r('/fr/autresnack/checkout'), { type: 'rewrite', pathname: '/fr/monsnack/autresnack/checkout' });
-  ok('impossible d’atteindre un autre snack depuis un domaine (l’adresse demandée devient une page inexistante de CE snack)');
+  assert.deepEqual(r('/fr/autresnack'), { type: 'rewrite', pathname: '/fr/monrestaurant/autresnack' });
+  assert.deepEqual(r('/fr/autresnack/checkout'), { type: 'rewrite', pathname: '/fr/monrestaurant/autresnack/checkout' });
+  ok('impossible d’atteindre un autre restaurant depuis un domaine (l’adresse demandée devient une page inexistante de CE restaurant)');
 
   for (const area of ['admin', 'admin/demo/orders', 'console', 'console/payments', 'login', 'auth/callback', 'service/demo', 'account', 'support/demo']) {
     const d = r(`/${area}`, { search: '?x=1' });
@@ -223,23 +223,23 @@ function routage() {
   ok('aucune redirection ouverte : toute adresse de redirection est reconstruite segment par segment');
 
   assert.deepEqual(r('/api/orders/abc'), { type: 'next' });
-  assert.deepEqual(r('/api/service/monsnack'), { type: 'next' });
+  assert.deepEqual(r('/api/service/monrestaurant'), { type: 'next' });
   assert.deepEqual(r('/api/stripe/webhook'), { type: 'not-found' });
   assert.deepEqual(r('/api/cron/daily'), { type: 'not-found' });
   assert.deepEqual(r('/api/domains/anything'), { type: 'not-found' });
   assert.deepEqual(r(APPLE_PAY_PATH), { type: 'rewrite', pathname: APPLE_PAY_ROUTE });
   assert.deepEqual(r('/.well-known/security.txt'), { type: 'not-found' });
-  ok('API : seules les routes utiles à un site de snack (suivi, état du service) ; webhook, cron et gestion des domaines refusés ; fichier Apple Pay servi');
+  ok('API : seules les routes utiles à un site de restaurant (suivi, état du service) ; webhook, cron et gestion des domaines refusés ; fichier Apple Pay servi');
 
   // liens internes : forme courte sur le domaine, forme complète sur la plateforme
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr'), '/fr');
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr/checkout'), '/fr');
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr/order/x'), '/fr');
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr/monsnack'), '/fr/monsnack');
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr/monsnack/checkout'), '/fr/monsnack');
-  assert.equal(siteBasePath('fr', 'monsnack', '/fr/monsnack-2'), '/fr', 'un autre nom qui commence pareil n’est pas le snack');
-  assert.equal(siteBasePath('fr', 'monsnack', ''), '/fr/monsnack', 'rendu serveur : forme complète');
-  ok('liens internes : /fr/checkout sur le domaine du snack, /fr/<snack>/checkout sur la plateforme');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr'), '/fr');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr/checkout'), '/fr');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr/order/x'), '/fr');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr/monrestaurant'), '/fr/monrestaurant');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr/monrestaurant/checkout'), '/fr/monrestaurant');
+  assert.equal(siteBasePath('fr', 'monrestaurant', '/fr/monrestaurant-2'), '/fr', 'un autre nom qui commence pareil n’est pas le restaurant');
+  assert.equal(siteBasePath('fr', 'monrestaurant', ''), '/fr/monrestaurant', 'rendu serveur : forme complète');
+  ok('liens internes : /fr/checkout sur le domaine du restaurant, /fr/<restaurant>/checkout sur la plateforme');
 }
 
 /** Résolveur DNS factice : on y décrit ce que « le DNS » répond. */
@@ -273,13 +273,13 @@ async function dns() {
   const target = { cnameTargets: ['cname.vercel-dns.com'], apexIps: ['76.76.21.21'] };
   const token = 'abcdef0123456789abcdef0123456789';
 
-  const sub = dnsInstructions('commande.monsnack.fr', token, target);
+  const sub = dnsInstructions('commande.monrestaurant.fr', token, target);
   assert.equal(sub.apex, false);
   assert.deepEqual(sub.records.map((r) => [r.type, r.name, r.value]), [
     ['CNAME', 'commande', 'cname.vercel-dns.com'],
     ['TXT', '_winorder-verify.commande', `winorder-verify=${token}`],
   ]);
-  const apex = dnsInstructions('monsnack.fr', token, target);
+  const apex = dnsInstructions('monrestaurant.fr', token, target);
   assert.equal(apex.apex, true);
   assert.deepEqual(apex.records.map((r) => [r.type, r.name, r.value]), [
     ['A', '@', '76.76.21.21'],
@@ -288,40 +288,40 @@ async function dns() {
   assert.ok(sub.steps.length >= 4 && sub.tips.length >= 2);
   ok('instructions : CNAME + TXT pour un sous-domaine, A + TXT pour un domaine nu, noms courts et complets');
 
-  const good = fakeDns({ txt: { [verifyHost('commande.monsnack.fr')]: [[verifyValue(token)]] }, cname: { 'commande.monsnack.fr': ['cname.vercel-dns.com.'] } });
-  const r1 = await checkDomainDns('commande.monsnack.fr', token, target, good);
+  const good = fakeDns({ txt: { [verifyHost('commande.monrestaurant.fr')]: [[verifyValue(token)]] }, cname: { 'commande.monrestaurant.fr': ['cname.vercel-dns.com.'] } });
+  const r1 = await checkDomainDns('commande.monrestaurant.fr', token, target, good);
   assert.equal(r1.ok, true);
   assert.equal(r1.txt.state, 'ok');
   assert.equal(r1.routing.state, 'ok');
   ok('DNS correct (CNAME avec point final, TXT) → vérifié');
 
-  const split = fakeDns({ txt: { [verifyHost('commande.monsnack.fr')]: [[`winorder-verify=${token.slice(0, 10)}`, token.slice(10)]] }, a: { 'commande.monsnack.fr': ['76.76.21.21'] } });
-  assert.equal((await checkDomainDns('commande.monsnack.fr', token, target, split)).ok, true);
+  const split = fakeDns({ txt: { [verifyHost('commande.monrestaurant.fr')]: [[`winorder-verify=${token.slice(0, 10)}`, token.slice(10)]] }, a: { 'commande.monrestaurant.fr': ['76.76.21.21'] } });
+  assert.equal((await checkDomainDns('commande.monrestaurant.fr', token, target, split)).ok, true);
   ok('TXT découpé en plusieurs morceaux et CNAME « aplati » en adresse A : acceptés');
 
-  const nothing = await checkDomainDns('commande.monsnack.fr', token, target, fakeDns({}));
+  const nothing = await checkDomainDns('commande.monrestaurant.fr', token, target, fakeDns({}));
   assert.equal(nothing.ok, false);
   assert.equal(nothing.txt.state, 'missing');
   assert.equal(nothing.routing.state, 'missing');
   assert.ok(nothing.messages.some((m) => m.includes('TXT')) && nothing.messages.some((m) => m.includes('CNAME')));
   ok('rien de configuré : messages précis (quel enregistrement ajouter), aucun jargon technique brut');
 
-  const wrongTxt = await checkDomainDns('commande.monsnack.fr', token, target, fakeDns({ txt: { [verifyHost('commande.monsnack.fr')]: [['winorder-verify=autre']] }, cname: { 'commande.monsnack.fr': ['cname.vercel-dns.com'] } }));
+  const wrongTxt = await checkDomainDns('commande.monrestaurant.fr', token, target, fakeDns({ txt: { [verifyHost('commande.monrestaurant.fr')]: [['winorder-verify=autre']] }, cname: { 'commande.monrestaurant.fr': ['cname.vercel-dns.com'] } }));
   assert.equal(wrongTxt.ok, false);
   assert.equal(wrongTxt.txt.state, 'mismatch');
-  const wrongRoute = await checkDomainDns('commande.monsnack.fr', token, target, fakeDns({ txt: { [verifyHost('commande.monsnack.fr')]: [[verifyValue(token)]] }, cname: { 'commande.monsnack.fr': ['autre.hebergeur.net'] } }));
+  const wrongRoute = await checkDomainDns('commande.monrestaurant.fr', token, target, fakeDns({ txt: { [verifyHost('commande.monrestaurant.fr')]: [[verifyValue(token)]] }, cname: { 'commande.monrestaurant.fr': ['autre.hebergeur.net'] } }));
   assert.equal(wrongRoute.ok, false);
   assert.equal(wrongRoute.routing.state, 'wrong');
   assert.ok(wrongRoute.messages.join(' ').includes('autre.hebergeur.net'));
   ok('mauvaise valeur TXT ou mauvaise cible CNAME : refusé, avec ce qui a été trouvé');
 
-  const apexOk = await checkDomainDns('monsnack.fr', token, target, fakeDns({ txt: { [verifyHost('monsnack.fr')]: [[verifyValue(token)]] }, a: { 'monsnack.fr': ['76.76.21.21'] } }));
+  const apexOk = await checkDomainDns('monrestaurant.fr', token, target, fakeDns({ txt: { [verifyHost('monrestaurant.fr')]: [[verifyValue(token)]] }, a: { 'monrestaurant.fr': ['76.76.21.21'] } }));
   assert.equal(apexOk.ok, true);
-  const apexWrong = await checkDomainDns('monsnack.fr', token, target, fakeDns({ txt: { [verifyHost('monsnack.fr')]: [[verifyValue(token)]] }, a: { 'monsnack.fr': ['1.2.3.4'] } }));
+  const apexWrong = await checkDomainDns('monrestaurant.fr', token, target, fakeDns({ txt: { [verifyHost('monrestaurant.fr')]: [[verifyValue(token)]] }, a: { 'monrestaurant.fr': ['1.2.3.4'] } }));
   assert.equal(apexWrong.routing.state, 'wrong');
   ok('domaine nu : adresse A vérifiée');
 
-  const down = await checkDomainDns('commande.monsnack.fr', token, target, fakeDns({ fail: ['txt', 'cname', 'a'] }));
+  const down = await checkDomainDns('commande.monrestaurant.fr', token, target, fakeDns({ fail: ['txt', 'cname', 'a'] }));
   assert.equal(down.ok, false);
   assert.equal(down.txt.state, 'error');
   assert.equal(down.routing.state, 'error');
@@ -333,10 +333,10 @@ async function hebergeur() {
   assert.deepEqual(hostingConfig({}), { mode: 'manual' });
   assert.deepEqual(hostingConfig({ VERCEL_API_TOKEN: 't' }), { mode: 'manual' });
   assert.equal(hostingConfig({ VERCEL_API_TOKEN: 't', VERCEL_PROJECT_ID: 'p', VERCEL_TEAM_ID: 'team' }).mode, 'vercel');
-  const manual = await hostingAdd('commande.monsnack.fr', { env: {} });
+  const manual = await hostingAdd('commande.monrestaurant.fr', { env: {} });
   assert.equal(manual.state, 'manual');
-  assert.equal((await hostingStatus('commande.monsnack.fr', { env: {} })).state, 'manual');
-  assert.equal(await hostingRemove('commande.monsnack.fr', { env: {} }), true);
+  assert.equal((await hostingStatus('commande.monrestaurant.fr', { env: {} })).state, 'manual');
+  assert.equal(await hostingRemove('commande.monrestaurant.fr', { env: {} }), true);
   ok('sans clés : mode manuel, rien ne casse (ajout, état et retrait répondent « manuel »)');
 
   const env = { VERCEL_API_TOKEN: 'secret-token', VERCEL_PROJECT_ID: 'prj_1', VERCEL_TEAM_ID: 'team_1' };
@@ -351,31 +351,31 @@ async function hebergeur() {
       return new Response(JSON.stringify(h.body), { status: h.status, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
 
-  const added = await hostingAdd('commande.monsnack.fr', {
+  const added = await hostingAdd('commande.monrestaurant.fr', {
     env,
-    fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 200, body: { name: 'commande.monsnack.fr', verified: true } }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: false } } }),
+    fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 200, body: { name: 'commande.monrestaurant.fr', verified: true } }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: false } } }),
   });
   assert.equal(added.state, 'ok');
-  assert.ok(seen[0]!.url.includes('teamId=team_1') && seen[0]!.auth === 'Bearer secret-token' && seen[0]!.body === JSON.stringify({ name: 'commande.monsnack.fr' }));
+  assert.ok(seen[0]!.url.includes('teamId=team_1') && seen[0]!.auth === 'Bearer secret-token' && seen[0]!.body === JSON.stringify({ name: 'commande.monrestaurant.fr' }));
   ok('API Vercel : le domaine est ajouté au projet (clé en en-tête, équipe en paramètre) puis son état est relu');
 
-  const pending = await hostingAdd('commande.monsnack.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 200, body: {} }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: true } } }) });
+  const pending = await hostingAdd('commande.monrestaurant.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 200, body: {} }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: true } } }) });
   assert.equal(pending.state, 'pending');
-  const already = await hostingAdd('commande.monsnack.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 409, body: { error: { code: 'domain_already_in_use_by_you', message: 'x' } } }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: false } } }) });
+  const already = await hostingAdd('commande.monrestaurant.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 409, body: { error: { code: 'domain_already_in_use_by_you', message: 'x' } } }, 'GET /v9/projects/prj_1/domains/': { status: 200, body: { verified: true } }, 'GET /v6/domains/': { status: 200, body: { misconfigured: false } } }) });
   assert.equal(already.state, 'ok');
-  const other = await hostingAdd('commande.monsnack.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 409, body: { error: { code: 'domain_already_in_use', message: 'Domain is already in use by another project' } } } }) });
+  const other = await hostingAdd('commande.monrestaurant.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 409, body: { error: { code: 'domain_already_in_use', message: 'Domain is already in use by another project' } } } }) });
   assert.equal(other.state, 'error');
-  const denied = await hostingAdd('commande.monsnack.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 403, body: { error: { code: 'forbidden', message: 'no' } } } }) });
+  const denied = await hostingAdd('commande.monrestaurant.fr', { env, fetchImpl: route({ 'POST /v10/projects/prj_1/domains': { status: 403, body: { error: { code: 'forbidden', message: 'no' } } } }) });
   assert.equal(denied.state, 'error');
   assert.ok(!denied.message.includes('secret-token'));
-  const boom = await hostingAdd('commande.monsnack.fr', { env, fetchImpl: (async () => { throw new Error('réseau'); }) as typeof fetch });
+  const boom = await hostingAdd('commande.monrestaurant.fr', { env, fetchImpl: (async () => { throw new Error('réseau'); }) as typeof fetch });
   assert.equal(boom.state, 'error');
-  assert.equal(await hostingRemove('commande.monsnack.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 200, body: {} } }) }), true);
-  assert.equal(await hostingRemove('commande.monsnack.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 404, body: {} } }) }), true);
-  assert.equal(await hostingRemove('commande.monsnack.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 500, body: {} } }) }), false);
+  assert.equal(await hostingRemove('commande.monrestaurant.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 200, body: {} } }) }), true);
+  assert.equal(await hostingRemove('commande.monrestaurant.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 404, body: {} } }) }), true);
+  assert.equal(await hostingRemove('commande.monrestaurant.fr', { env, fetchImpl: route({ 'DELETE /v9/projects/prj_1/domains/': { status: 500, body: {} } }) }), false);
   ok('hébergeur : en attente de DNS, déjà présent, utilisé ailleurs, accès refusé (sans fuite de la clé), panne réseau, retrait');
 
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: false })).state, 'manual');
+  assert.equal((await registerApplePayDomain('commande.monrestaurant.fr', 'acct_test12345678', { enabled: false })).state, 'manual');
   const created: string[] = [];
   const okStripe = {
     paymentMethodDomains: {
@@ -384,14 +384,14 @@ async function hebergeur() {
       validate: async () => ({ id: 'pmd_1', apple_pay: { status: 'active' } }),
     },
   };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: okStripe })).state, 'registered');
-  assert.deepEqual(created, ['commande.monsnack.fr']);
+  assert.equal((await registerApplePayDomain('commande.monrestaurant.fr', 'acct_test12345678', { enabled: true, stripe: okStripe })).state, 'registered');
+  assert.deepEqual(created, ['commande.monrestaurant.fr']);
   const existingStripe = { paymentMethodDomains: { create: async () => { throw new Error('exists'); }, list: async () => ({ data: [{ id: 'pmd_9' }] }), validate: async () => ({ id: 'pmd_9', apple_pay: { status: 'active' } }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: existingStripe })).state, 'registered');
+  assert.equal((await registerApplePayDomain('commande.monrestaurant.fr', 'acct_test12345678', { enabled: true, stripe: existingStripe })).state, 'registered');
   const inactive = { paymentMethodDomains: { create: async () => ({ id: 'pmd_2' }), list: async () => ({ data: [] }), validate: async () => ({ id: 'pmd_2', apple_pay: { status: 'inactive' } }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: inactive })).state, 'error');
+  assert.equal((await registerApplePayDomain('commande.monrestaurant.fr', 'acct_test12345678', { enabled: true, stripe: inactive })).state, 'error');
   const broken = { paymentMethodDomains: { create: async () => { throw new Error('x'); }, list: async () => ({ data: [] }), validate: async () => ({ id: '' }) } };
-  assert.equal((await registerApplePayDomain('commande.monsnack.fr', 'acct_test12345678', { enabled: true, stripe: broken })).state, 'error');
+  assert.equal((await registerApplePayDomain('commande.monrestaurant.fr', 'acct_test12345678', { enabled: true, stripe: broken })).state, 'error');
   ok('Apple Pay : mode manuel sans configuration ; enregistrement, domaine déjà connu, validation refusée, erreur Stripe');
 }
 
@@ -414,7 +414,7 @@ async function baseDeDonnees() {
     assert.equal(r1.data.status, 'pending');
     assert.match(r1.data.verification_token, /^[0-9a-f]{32}$/);
     assert.notEqual(r1.data.verification_token, r2.data.verification_token);
-    ok('deux snacks peuvent demander le même domaine en attente ; chacun reçoit son propre jeton secret');
+    ok('deux restaurants peuvent demander le même domaine en attente ; chacun reçoit son propre jeton secret');
 
     // pas servi tant qu'il n'est pas vérifié
     let lk = await anon.rpc('resolve_host', { p_host: domain });
@@ -424,8 +424,8 @@ async function baseDeDonnees() {
     const v1 = await admin.from('tenant_domains').update({ status: 'verified', verified_at: new Date().toISOString() }).eq('id', r1.data.id);
     assert.equal(v1.error, null);
     const v2 = await admin.from('tenant_domains').update({ status: 'verified' }).eq('id', r2.data.id);
-    assert.equal(v2.error?.code, '23505', 'un domaine vérifié appartient à un seul snack');
-    ok('un domaine vérifié appartient à un seul snack (index d’unicité) : le second est refusé');
+    assert.equal(v2.error?.code, '23505', 'un domaine vérifié appartient à un seul restaurant');
+    ok('un domaine vérifié appartient à un seul restaurant (index d’unicité) : le second est refusé');
 
     lk = await anon.rpc('resolve_host', { p_host: domain.toUpperCase() });
     assert.equal(lk.data?.[0]?.slug, a.slug);
@@ -439,7 +439,7 @@ async function baseDeDonnees() {
     assert.deepEqual(lk.data, [], 'un autre domaine racine ne donne pas une adresse automatique');
     lk = await anon.rpc('resolve_host', { p_host: `x.${a.slug}.winorder.test`, p_root: 'winorder.test' });
     assert.deepEqual(lk.data, [], 'un sous-domaine à deux niveaux n’est pas une adresse automatique');
-    ok('résolution publique : domaine vérifié (insensible à la casse), adresse automatique d’un snack existant, rien d’autre');
+    ok('résolution publique : domaine vérifié (insensible à la casse), adresse automatique d’un restaurant existant, rien d’autre');
 
     assert.equal((await anon.rpc('primary_domain', { p_slug: a.slug })).data, null, 'vérifié mais pas encore actif chez l’hébergeur : pas encore donné aux clients');
     await admin.from('tenant_domains').update({ hosting_state: 'ok' }).eq('tenant_id', a.id).eq('domain', domain);
@@ -465,14 +465,14 @@ async function baseDeDonnees() {
     const second = await admin.from('tenant_domains').insert({ tenant_id: a.id, domain: `deux-${stamp}.exemple-test.fr`, kind: 'custom', status: 'verified', is_primary: true });
     assert.equal(second.error, null);
     const firstPrimary = await admin.from('tenant_domains').update({ is_primary: true }).eq('id', r1.data.id);
-    assert.equal(firstPrimary.error?.code, '23505', 'un seul domaine principal par snack');
+    assert.equal(firstPrimary.error?.code, '23505', 'un seul domaine principal par restaurant');
     ok('la base refuse les noms de domaine mal formés et un second domaine principal');
 
     // suppression du snack → ses domaines disparaissent
     await admin.from('tenants').delete().eq('id', b.id);
     const left = await admin.from('tenant_domains').select('id').eq('tenant_id', b.id);
     assert.deepEqual(left.data, []);
-    ok('supprimer un snack supprime ses domaines');
+    ok('supprimer un restaurant supprime ses domaines');
   } finally {
     await admin.from('tenants').delete().in('id', [a.id, b.id]);
   }
@@ -589,8 +589,8 @@ async function verificationBoutEnBout() {
     clock = new Date(clock.getTime() + CHECK_THROTTLE_MS + 1000);
     const lost = await verifyDomainRow(rowB, { ...common, now: () => clock, resolver: goodFor(rowB) });
     assert.ok(!lost.throttled && lost.verified === false && lost.status === 'error');
-    assert.equal((await anon.rpc('resolve_host', { p_host: domain })).data?.[0]?.slug, a.slug, 'le domaine reste chez le premier snack');
-    ok('un second snack qui publie aussi la preuve ne peut pas prendre un domaine déjà vérifié');
+    assert.equal((await anon.rpc('resolve_host', { p_host: domain })).data?.[0]?.slug, a.slug, 'le domaine reste chez le premier restaurant');
+    ok('un second restaurant qui publie aussi la preuve ne peut pas prendre un domaine déjà vérifié');
 
     // une panne du DNS ne dégrade jamais un domaine vérifié ; un vrai changement le remet « à corriger »
     clock = new Date(clock.getTime() + CHECK_THROTTLE_MS + 1000);

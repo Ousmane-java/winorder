@@ -35,22 +35,22 @@ async function Billing() {
     <>
       <PageHeader title="Abonnements" actions={<LiveRefresh seconds={60} />} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Revenu mensuel récurrent" value={eur(o.mrrCents)} hint="abonnements + marketing des snacks actifs" />
+        <Stat label="Revenu mensuel récurrent" value={eur(o.mrrCents)} hint="abonnements + marketing des restaurants actifs" />
         <Stat label="Encaissé ce mois" value={eur(o.collectedMonthCents)} />
         <Stat label="En retard" value={eur(o.overdueCents)} hint={o.overdueCents > 0 ? 'à relancer' : 'rien en retard'} tone={o.overdueCents > 0 ? 'down' : 'up'} />
         <Stat label="À venir (30 jours)" value={eur(o.upcoming30Cents)} />
       </div>
 
-      <Card title="Échéances par snack" description="Les retards et les échéances proches d’abord." className="mt-6" padded={false}>
+      <Card title="Échéances par restaurant" className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
-          {lines.length === 0 && <li className="p-5 text-sm text-muted">Aucun snack.</li>}
+          {lines.length === 0 && <li className="p-5 text-sm text-muted">Aucun restaurant.</li>}
           {lines.map((l) => {
             const [label, tone] = STATUS[l.status];
             return (
               <li key={l.tenantId} className="space-y-3 px-5 py-4">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/console/snacks/${l.slug}`} className="font-bold hover:text-accent">{l.name}</Link>
+                    <Link href={`/console/restaurants/${l.slug}`} className="font-bold hover:text-accent">{l.name}</Link>
                     <p className="text-xs text-muted">{l.plan ?? 'Formule non renseignée'} · {eur(l.monthlyCents)}/mois{l.marketingCents > 0 ? ` + ${eur(l.marketingCents)} marketing` : ''}</p>
                   </div>
                   <Badge tone={tone}>{label}</Badge>

@@ -98,7 +98,7 @@ export function missingFields(data: ContractData): string[] {
     )
       .filter(([value]) => !value)
       .map(([, label]) => `${who} : ${label}`);
-  return [...check('Winorder', data.provider), ...check('Snack', data.client), ...(data.provider.city ? [] : ['Winorder : ville du siège'])];
+  return [...check('Winorder', data.provider), ...check('Restaurant', data.client), ...(data.provider.city ? [] : ['Winorder : ville du siège'])];
 }
 
 /** Ajoute des mois sans déborder (31 janvier + 1 mois = 28 ou 29 février). */

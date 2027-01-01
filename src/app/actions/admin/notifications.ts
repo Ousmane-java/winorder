@@ -18,7 +18,7 @@ const prefsSchema = z.record(z.string(), z.boolean());
 export async function saveNotificationPreferences(slug: string, input: Record<string, boolean>): Promise<ActionResult> {
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
-  if (g.access.role === 'operator') return fail('Les e-mails sont réglés par chaque membre du snack, depuis son propre compte.');
+  if (g.access.role === 'operator') return fail('Les e-mails sont réglés par chaque membre du restaurant, depuis son propre compte.');
   const parsed = prefsSchema.safeParse(input);
   if (!parsed.success) return fail('Requête invalide.');
   const allowed = new Set<string>(OPTIONAL_KINDS);
@@ -52,11 +52,11 @@ export async function sendTestEmail(slug: string): Promise<ActionResult<{ messag
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const to = parseEmail(g.access.email);
-  if (!to) return fail('Ton compte n’a pas d’adresse e-mail valide.');
+  if (!to) return fail('Votre compte n’a pas d’adresse e-mail valide.');
   const res = await enqueueEmail({ kind: 'test', to, tenantId: g.access.tenant.id, data: { settingsUrl: `${siteUrl()}/admin/${slug}/settings` } });
-  if (!res.ok) return fail(res.reason === 'rate_limited' ? 'Tu as déjà fait plusieurs essais aujourd’hui. Réessaie demain.' : 'Impossible d’envoyer l’e-mail de test.');
+  if (!res.ok) return fail(res.reason === 'rate_limited' ? 'Vous avez déjà fait plusieurs essais aujourd’hui. Réessayez demain.' : 'Impossible d’envoyer l’e-mail de test.');
   if (res.status === 'logged') return { ok: true, message: 'Mode test : l’e-mail a été enregistré dans le journal mais pas envoyé (l’envoi réel n’est pas encore activé sur cette installation).' };
-  if (res.status === 'sent') return { ok: true, message: `E-mail envoyé à ${maskEmail(to)}. Pense à regarder tes courriers indésirables.` };
+  if (res.status === 'sent') return { ok: true, message: `E-mail envoyé à ${maskEmail(to)}. Pensez à regarder vos courriers indésirables.` };
   if (res.status === 'failed') return fail('L’envoi a échoué : l’opérateur Winorder voit l’erreur dans son journal.');
   return { ok: true, message: 'E-mail mis en file : il part dans quelques instants.' };
 }

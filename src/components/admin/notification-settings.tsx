@@ -65,7 +65,6 @@ export function NotificationSettings({
   return (
     <Card
       title="E-mails automatiques"
-      description="Les alertes et résumés que Winorder t’envoie pour suivre ton snack sans rester devant l’écran."
       className="mb-6"
       actions={
         canChoose ? (
@@ -78,7 +77,7 @@ export function NotificationSettings({
     >
       {!realSending && (
         <p className="mb-4 rounded-[10px] bg-warn-soft px-3 py-2.5 text-sm font-medium text-warn">
-          L’envoi réel n’est pas encore activé sur cette installation : les e-mails sont seulement enregistrés dans le journal de Winorder. Tes choix ci-dessous seront pris en compte dès l’activation.
+          L’envoi des e-mails n’est pas encore activé.
         </p>
       )}
 
@@ -104,17 +103,17 @@ export function NotificationSettings({
           ))}
           <p className="flex items-start gap-2 text-sm text-muted">
             <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Les e-mails de compte et de sécurité (bienvenue, mot de passe réinitialisé) sont toujours envoyés : ils ne peuvent pas être désactivés. Winorder n’envoie aucun e-mail publicitaire.
+            Les e-mails de compte et de sécurité sont toujours envoyés.
           </p>
         </div>
       ) : (
-        <p className="text-sm text-muted">Chaque membre du snack choisit ses propres e-mails depuis son compte.</p>
+        <p className="text-sm text-muted">Chaque membre du restaurant choisit ses propres e-mails depuis son compte.</p>
       )}
 
       <div className="mt-6 border-t border-line pt-5">
-        <Field label="Adresse de contact du snack" hint="Les réponses aux e-mails envoyés au nom de ton snack arrivent ici. Facultatif." htmlFor="contact-email">
+        <Field label="Adresse de contact du restaurant" hint="Reçoit les réponses des clients. Facultatif." htmlFor="contact-email">
           <div className="flex flex-wrap gap-2">
-            <Input id="contact-email" type="email" inputMode="email" autoComplete="off" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="contact@monsnack.fr" maxLength={254} className="min-w-64 flex-1" />
+            <Input id="contact-email" type="email" inputMode="email" autoComplete="off" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="contact@monrestaurant.fr" maxLength={254} className="min-w-64 flex-1" />
             <Button variant="secondary" onClick={saveContact} loading={pending}>
               Enregistrer
             </Button>

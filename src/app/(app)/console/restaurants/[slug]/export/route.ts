@@ -4,7 +4,7 @@ import { audit } from '@/lib/audit';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 /** Export complet des données d'un snack (configuration, carte, équipe, facturation) en JSON. Opérateur uniquement. */
-export async function GET(_req: Request, ctx: RouteContext<'/console/snacks/[slug]/export'>) {
+export async function GET(_req: Request, ctx: RouteContext<'/console/restaurants/[slug]/export'>) {
   await connection();
   const admin = createSupabaseAdminClient();
   // opérateur uniquement, double authentification comprise (voir src/lib/auth.ts)

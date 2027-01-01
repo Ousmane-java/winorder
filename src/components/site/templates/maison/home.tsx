@@ -10,7 +10,7 @@ import { Story } from './story';
 
 /**
  * Accueil du gabarit « Maison » : un vrai site de marque.
- * héros plein écran → « Bienvenue chez… » → incontournables → la carte → infos pratiques.
+ * héros plein écran → incontournables → la carte → « Bienvenue chez… » → infos pratiques.
  * Chaque section se masque d'elle-même quand le snack n'a pas le contenu correspondant.
  */
 export function MaisonHome({ data, locale }: { data: SiteData; locale: Locale }) {
@@ -21,9 +21,10 @@ export function MaisonHome({ data, locale }: { data: SiteData; locale: Locale })
     <>
       <SiteReveal />
       <MaisonHero tenant={tenant} catalog={catalog} locale={locale} />
-      <Story tenant={tenant} catalog={catalog} locale={locale} />
       <Featured products={featured} />
-      <MaisonMenu />
+      {/* Sans incontournables (moins de trois), la carte suit directement la grande image. */}
+      <MaisonMenu followsHero={featured.length < 3} />
+      <Story tenant={tenant} catalog={catalog} locale={locale} />
       <MaisonInfo tenant={tenant} locale={locale} dict={dict} />
     </>
   );

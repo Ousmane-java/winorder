@@ -102,7 +102,7 @@ export function ContractActions({ id, number, status, email, clientName, today, 
         )}
       </div>
 
-      <p className="text-xs text-muted">PDF : dans la fenêtre d’impression, choisis « Enregistrer au format PDF ». « Préparer l’e-mail » ouvre ta messagerie : joins-y le fichier téléchargé.</p>
+      <p className="text-xs text-muted">PDF : dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ». « Préparer l’e-mail » ouvre votre messagerie : joignez-y le fichier téléchargé.</p>
 
       <div className="flex flex-wrap gap-2 border-t border-line pt-3">
         {can('sent') && (
@@ -148,7 +148,7 @@ export function ContractActions({ id, number, status, email, clientName, today, 
           {hasSnack && (
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={apply} onChange={(e) => setApply(e.target.checked)} />
-              <span>Reporter l’abonnement, les échéances et la commission de ce contrat sur le snack</span>
+              <span>Reporter l’abonnement, les échéances et la commission de ce contrat sur le restaurant</span>
             </label>
           )}
           <Button size="sm" loading={pending} onClick={() => run(() => changeContractStatus({ id, to: 'signed', date, apply: hasSnack && apply }), 'Contrat marqué signé')}>
@@ -167,7 +167,7 @@ export function ContractActions({ id, number, status, email, clientName, today, 
               <Input id="reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </Field>
           </div>
-          <p className="text-sm text-muted">La facturation et le site du snack ne sont pas coupés automatiquement.</p>
+          <p className="text-sm text-muted">La facturation et le site du restaurant ne sont pas coupés automatiquement.</p>
           <Button size="sm" variant="danger" loading={pending} onClick={() => run(() => changeContractStatus({ id, to: 'terminated', date, reason }), 'Contrat résilié')}>
             Confirmer la résiliation
           </Button>

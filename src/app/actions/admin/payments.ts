@@ -65,7 +65,7 @@ export async function createStripeOnboarding(slug: string): Promise<ActionResult
     return { ok: true, url: link.url };
   } catch (e) {
     console.error('createStripeOnboarding', e instanceof Error ? e.message : e);
-    return fail('Stripe a refusé la demande. Vérifie les clés et réessaie.');
+    return fail('Stripe a refusé la demande. Vérifiez les clés et réessayez.');
   }
 }
 
@@ -87,14 +87,14 @@ export async function refreshStripeStatus(slug: string): Promise<ActionResult<{ 
   if (paymentsMode() !== 'stripe') return fail('Stripe n’est pas configuré sur ce serveur (clés manquantes).');
   const admin = createSupabaseAdminClient();
   const { data: row } = await admin.from('tenant_payments').select('stripe_account_id').eq('tenant_id', g.access.tenant.id).maybeSingle();
-  if (!row?.stripe_account_id) return fail('Aucun compte Stripe n’est encore associé à ce snack.');
+  if (!row?.stripe_account_id) return fail('Aucun compte Stripe n’est encore associé à ce restaurant.');
   try {
     const account = await getStripe().accounts.retrieve(row.stripe_account_id);
     const enabled = canSell(account);
     await admin.from('tenant_payments').update({ charges_enabled: enabled, updated_at: new Date().toISOString() }).eq('tenant_id', g.access.tenant.id);
     if (!enabled) await admin.from('tenants').update({ pay_online_enabled: false }).eq('id', g.access.tenant.id);
     invalidateSite(slug);
-    if (!paysItsOwnFees(account)) return fail('Ce compte Stripe est d’un ancien type : les frais seraient payés par Winorder. Vide l’identifiant, enregistre, puis crée un nouveau compte.');
+    if (!paysItsOwnFees(account)) return fail('Ce compte Stripe est d’un ancien type : les frais seraient payés par Winorder. Videz l’identifiant, enregistrez, puis créez un nouveau compte.');
     if (enabled) await enableApplePay(g.access.tenant.id, row.stripe_account_id);
     return { ok: true, chargesEnabled: enabled };
   } catch (e) {

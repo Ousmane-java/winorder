@@ -98,7 +98,7 @@ export function ContractForm({ id, tenantId, initial }: { id?: string; tenantId:
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <Card title="Le snack" description="Repris de sa fiche légale. Vérifie avec le patron.">
+      <Card title="Le restaurant" description="Vérifiez avec le patron.">
         <PartyFields prefix="client" value={client} onChange={setClient} />
       </Card>
 
@@ -133,8 +133,8 @@ export function ContractForm({ id, tenantId, initial }: { id?: string; tenantId:
       </Card>
 
       <details className="rounded-card border border-line bg-surface px-5 py-4">
-        <summary className="cursor-pointer font-bold">Winorder (tes informations) : {provider.companyName || 'à compléter'}</summary>
-        <p className="mt-2 text-sm text-muted">Reprises de « Mes informations ». Une modification ici ne vaut que pour ce contrat.</p>
+        <summary className="cursor-pointer font-bold">Winorder (vos informations) : {provider.companyName || 'à compléter'}</summary>
+        <p className="mt-2 text-sm text-muted">Modifier ici ne change que ce contrat.</p>
         <div className="mt-4">
           <PartyFields prefix="provider" value={provider} onChange={setProvider} />
         </div>
@@ -207,7 +207,7 @@ export function CompanyForm({ initial }: { initial: Company }) {
         </div>
       </Card>
 
-      <Card title="Tes tarifs habituels" description="Proposés à chaque nouveau contrat, modifiables au cas par cas. La commission vient du réglage de chaque snack.">
+      <Card title="Vos tarifs habituels">
         <div className="grid gap-4 sm:grid-cols-3">
           <Num id="d-monthly" label="Abonnement par mois (€)" value={defaults.monthly} onChange={set('monthly')} />
           <Num id="d-free" label="Mois offerts" value={defaults.freeMonths} onChange={set('freeMonths')} />

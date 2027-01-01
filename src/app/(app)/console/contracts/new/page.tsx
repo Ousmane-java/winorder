@@ -26,7 +26,7 @@ export default function NewContractPage(props: PageProps<'/console/contracts/new
 async function NewContract({ searchParams }: Pick<PageProps<'/console/contracts/new'>, 'searchParams'>) {
   await connection();
   await requireOperator();
-  const raw = (await searchParams).snack;
+  const raw = (await searchParams).restaurant;
   const slug = typeof raw === 'string' && /^[a-z0-9-]{2,60}$/.test(raw) ? raw : null;
   const db = createSupabaseAdminClient();
   const [{ data: tenants }, initial] = await Promise.all([
@@ -37,12 +37,12 @@ async function NewContract({ searchParams }: Pick<PageProps<'/console/contracts/
 
   return (
     <>
-      <PageHeader title="Générer un contrat" description="Choisis le snack : ce que Winorder sait déjà est rempli." />
-      <div className="mb-6 flex flex-wrap gap-2" aria-label="Snack du contrat">
+      <PageHeader title="Générer un contrat" />
+      <div className="mb-6 flex flex-wrap gap-2" aria-label="Restaurant du contrat">
         {[...(tenants ?? []), { slug: '', name: 'Autre (pas encore créé)' }].map((t) => (
           <Link
             key={t.slug || 'autre'}
-            href={t.slug ? `/console/contracts/new?snack=${t.slug}` : '/console/contracts/new'}
+            href={t.slug ? `/console/contracts/new?restaurant=${t.slug}` : '/console/contracts/new'}
             className={cn('rounded-full border px-4 py-2 text-sm font-bold', (chosen ?? '') === t.slug ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:bg-ink/[0.04]')}
           >
             {t.name}

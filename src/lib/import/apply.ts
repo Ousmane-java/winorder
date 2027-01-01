@@ -67,10 +67,10 @@ export async function importMenu(
     return { ok: false, error: `Fichier trop lourd (${MAX_CSV_BYTES / 1024 / 1024} Mo maximum).`, issues: [] };
   }
   const { data: tenant } = await db.from('tenants').select('id, slug, status').eq('slug', input.slug).maybeSingle();
-  if (!tenant) return { ok: false, error: 'Snack introuvable.', issues: [] };
-  if (tenant.status === 'archived') return { ok: false, error: 'Ce snack est archivé.', issues: [] };
+  if (!tenant) return { ok: false, error: 'Restaurant introuvable.', issues: [] };
+  if (tenant.status === 'archived') return { ok: false, error: 'Ce restaurant est archivé.', issues: [] };
   if (input.mode === 'replace' && tenant.status === 'live') {
-    return { ok: false, error: 'Remplacer la carte d’un snack en ligne est refusé : mets-le d’abord en pause, ou choisis « Ajouter à la carte ».', issues: [] };
+    return { ok: false, error: 'Remplacer la carte d’un restaurant en ligne est refusé : mettez-le d’abord en pause, ou choisissez « Ajouter à la carte ».', issues: [] };
   }
 
   // en « remplacer », les noms existants n'existent plus : on valide comme pour une carte vide
@@ -83,13 +83,13 @@ export async function importMenu(
   if (error || !data) {
     const msg = error?.message ?? '';
     const known: Record<string, string> = {
-      replace_refused_orders: 'Cette carte a déjà servi à prendre des commandes : elle ne peut pas être remplacée. Choisis « Ajouter à la carte ».',
+      replace_refused_orders: 'Cette carte a déjà servi à prendre des commandes : elle ne peut pas être remplacée. Choisissez « Ajouter à la carte ».',
       too_many_products: 'Trop de produits dans le fichier.',
-      tenant_not_found: 'Snack introuvable.',
+      tenant_not_found: 'Restaurant introuvable.',
     };
     const hit = Object.keys(known).find((k) => msg.includes(k));
     if (!hit) console.error('import_menu_catalog failed', msg);
-    return { ok: false, error: hit ? known[hit]! : 'L’import a échoué : rien n’a été enregistré. Vérifie le fichier ou réessaie.', issues: parsed.issues, summary: parsed.summary };
+    return { ok: false, error: hit ? known[hit]! : 'L’import a échoué : rien n’a été enregistré. Vérifiez le fichier ou réessayez.', issues: parsed.issues, summary: parsed.summary };
   }
   const created = data as { categories: number; products: number; groups: number; options: number };
   await db.from('menu_imports').insert({

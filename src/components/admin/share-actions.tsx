@@ -17,7 +17,7 @@ export function ShareActions({ url, svg, filename }: { url: string; svg: string;
             setCopied(true);
             setTimeout(() => setCopied(false), 1800);
           } catch {
-            window.prompt('Copie ce lien :', url);
+            window.prompt('Copiez ce lien :', url);
           }
         }}
       >

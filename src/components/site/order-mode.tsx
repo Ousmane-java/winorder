@@ -74,7 +74,6 @@ export function OrderingBlockedSheet() {
           </span>
           <h2 className="heading mt-5 text-3xl leading-none">{blocked.title}</h2>
           <p className="mx-auto mt-3 max-w-sm text-[16px] leading-snug text-ink/85">{blocked.detail}</p>
-          <p className="mx-auto mt-3 max-w-sm text-sm text-muted">{dict.blocked.whyNot}</p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <button type="button" onClick={closeBlocked} className={buttonClasses('primary', 'lg')}>
               {dict.blocked.browse}
@@ -113,10 +112,10 @@ function Chooser() {
   };
 
   const options = [
-    tenant.acceptDineIn && { key: 'dine_in' as const, icon: Utensils, title: dict.mode.dineIn, hint: dict.mode.dineInHint },
-    tenant.acceptTakeaway && { key: 'takeaway' as const, icon: ShoppingBag, title: dict.mode.takeaway, hint: dict.mode.takeawayHint },
+    tenant.acceptDineIn && { key: 'dine_in' as const, icon: Utensils, title: dict.mode.dineIn },
+    tenant.acceptTakeaway && { key: 'takeaway' as const, icon: ShoppingBag, title: dict.mode.takeaway },
     tenant.deliveryLinks.length > 0 && { key: 'delivery' as const, icon: Bike, title: dict.mode.delivery, hint: fmt(dict.mode.deliveryHint, { platforms: platforms.join(' · ') }) },
-  ].filter(Boolean) as { key: OrderMode | 'delivery'; icon: typeof Bike; title: string; hint: string }[];
+  ].filter(Boolean) as { key: OrderMode | 'delivery'; icon: typeof Bike; title: string; hint?: string }[];
 
   if (step === 'delivery') {
     return <DeliveryPlatforms onBack={() => setStep('modes')} />;
@@ -125,7 +124,6 @@ function Chooser() {
   return (
     <div className="px-5 pb-7 pt-6 pr-16 md:px-8 md:pb-9">
       <h2 className="heading text-3xl leading-none md:text-4xl">{dict.mode.title}</h2>
-      <p className="mt-2 text-[15px] text-muted">{dict.mode.subtitle}</p>
       <ul className="mt-6 space-y-3">
         {options.map(({ key, icon: Icon, title, hint }, i) => {
           const selected = key === mode;
@@ -144,7 +142,7 @@ function Chooser() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[18px] font-bold leading-tight">{title}</span>
-                  <span className="mt-0.5 block text-sm leading-snug text-muted">{hint}</span>
+                  {hint && <span className="mt-0.5 block text-sm leading-snug text-muted">{hint}</span>}
                 </span>
                 <ArrowRight className="size-5 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent-ink" aria-hidden />
               </button>
@@ -168,7 +166,6 @@ export function DeliveryPlatforms({ onBack, embedded = false }: { onBack?: () =>
         </button>
       )}
       <h2 className={embedded ? 'heading text-xl' : 'heading text-3xl leading-none'}>{dict.mode.deliveryTitle}</h2>
-      <p className="mt-2 text-[15px] text-muted">{dict.mode.deliveryIntro}</p>
       <ul className="mt-5 space-y-3">
         {tenant.deliveryLinks.map((link, i) => (
           <li key={`${link.platform}-${i}`} className="anim-rise" style={{ animationDelay: `${i * 70}ms` }}>
@@ -189,7 +186,6 @@ export function DeliveryPlatforms({ onBack, embedded = false }: { onBack?: () =>
           </li>
         ))}
       </ul>
-      <p className="mt-5 text-sm leading-snug text-muted">{dict.mode.deliveryNote}</p>
     </div>
   );
 }

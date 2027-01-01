@@ -77,7 +77,7 @@ export async function getCompany(db: Db): Promise<Company> {
 
 export async function saveCompany(db: Db, input: unknown): Promise<{ ok: true } | Fail> {
   const parsed = companySchema.safeParse(input);
-  if (!parsed.success) return fail('Vérifie les champs : un texte est trop long ou un montant est invalide.');
+  if (!parsed.success) return fail('Vérifiez les champs : un texte est trop long ou un montant est invalide.');
   const { error } = await db.from('platform_company').upsert({ id: true, data: parsed.data as unknown as NonNullable<Json>, updated_at: new Date().toISOString() });
   return error ? fail('Enregistrement impossible.') : { ok: true };
 }
@@ -128,9 +128,9 @@ export async function prefill(db: Db, slug: string | null, today: string): Promi
 /** Crée un contrat, ou met à jour un brouillon. Le texte complet est reconstruit puis enregistré. */
 export async function saveContract(db: Db, input: { id?: string; tenantId: string | null; data: unknown }, by: string | null): Promise<{ ok: true; id: string; number: string } | Fail> {
   const parsed = contractSchema.safeParse(input.data);
-  if (!parsed.success) return fail('Vérifie les champs : une date ou un montant est invalide.');
+  if (!parsed.success) return fail('Vérifiez les champs : une date ou un montant est invalide.');
   const data = parsed.data;
-  if (!data.client.companyName) return fail('Indique au moins le nom du snack.');
+  if (!data.client.companyName) return fail('Indiquez au moins le nom du restaurant.');
   const row = {
     tenant_id: input.tenantId,
     client_name: data.client.tradeName || data.client.companyName,
@@ -150,7 +150,7 @@ export async function setContractStatus(db: Db, id: string, to: ContractStatus, 
   if (!current) return fail('Contrat introuvable.');
   if (!NEXT_STATUS[current.status].includes(to)) return fail('Ce changement d’état n’est pas possible.');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(extra.date ?? '') ? extra.date! : new Date().toISOString().slice(0, 10);
-  if (to === 'terminated' && !extra.reason?.trim()) return fail('Indique le motif de la résiliation.');
+  if (to === 'terminated' && !extra.reason?.trim()) return fail('Indiquez le motif de la résiliation.');
   const { data, error } = await db
     .from('contracts')
     .update({
@@ -170,7 +170,7 @@ export async function setContractStatus(db: Db, id: string, to: ContractStatus, 
 /** Reporte les conditions d'un contrat signé dans la facturation et la commission du snack. */
 export async function applyTerms(db: Db, contract: Contract): Promise<{ ok: true } | Fail> {
   if (contract.status !== 'signed') return fail('Le contrat doit d’abord être signé.');
-  if (!contract.tenantId) return fail('Ce contrat n’est rattaché à aucun snack.');
+  if (!contract.tenantId) return fail('Ce contrat n’est rattaché à aucun restaurant.');
   const t = contract.data.terms;
   const billing = await db.from('tenant_billing').upsert(
     {
@@ -211,10 +211,10 @@ export function signedFileType(bytes: Uint8Array): { ext: 'pdf' | 'jpg' | 'png';
 export async function storeSignedFile(db: Db, id: string, bytes: Uint8Array): Promise<{ ok: true } | Fail> {
   const contract = await getContract(db, id);
   if (!contract) return fail('Contrat introuvable.');
-  if (contract.status === 'draft' || contract.status === 'cancelled') return fail('Marque d’abord le contrat comme envoyé ou signé.');
+  if (contract.status === 'draft' || contract.status === 'cancelled') return fail('Marquez d’abord le contrat comme envoyé ou signé.');
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_SIGNED_BYTES) return fail('Le fichier doit faire moins de 8 Mo.');
   const type = signedFileType(bytes);
-  if (!type) return fail('Envoie un PDF, ou une photo JPG ou PNG du contrat signé.');
+  if (!type) return fail('Envoyez un PDF, ou une photo JPG ou PNG du contrat signé.');
   const path = `${id}/${Date.now()}.${type.ext}`;
   const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: type.mime });
   if (up.error) return fail('Envoi impossible.');

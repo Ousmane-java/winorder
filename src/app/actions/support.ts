@@ -25,14 +25,14 @@ export async function createTicket(slug: string, input: z.infer<typeof ticketSch
     return fail('Action non autorisée.');
   }
   const parsed = ticketSchema.safeParse(input);
-  if (!parsed.success) return fail('Indique un sujet (120 caractères max) et ton message.');
+  if (!parsed.success) return fail('Indiquez un sujet (120 caractères max) et votre message.');
   const v = parsed.data;
   const admin = createSupabaseAdminClient();
 
   // anti-abus : 10 conversations par heure et par snack au maximum
   const since = new Date(Date.now() - 3600_000).toISOString();
   const { count } = await admin.from('support_tickets').select('id', { count: 'exact', head: true }).eq('tenant_id', access.tenant.id).gte('created_at', since);
-  if ((count ?? 0) >= 10) return fail('Trop de messages en peu de temps. Appelle-nous si c’est urgent.');
+  if ((count ?? 0) >= 10) return fail('Trop de messages en peu de temps. Appelez-nous si c’est urgent.');
 
   const { data: ticket, error } = await admin
     .from('support_tickets')
@@ -55,7 +55,7 @@ export async function replyAsTenant(slug: string, input: z.infer<typeof replySch
     return fail('Action non autorisée.');
   }
   const parsed = replySchema.safeParse(input);
-  if (!parsed.success) return fail('Écris un message (4000 caractères maximum).');
+  if (!parsed.success) return fail('Écrivez un message (4000 caractères maximum).');
   const admin = createSupabaseAdminClient();
   // la conversation doit appartenir à CE snack
   const { data: ticket } = await admin.from('support_tickets').select('id').eq('id', parsed.data.ticketId).eq('tenant_id', access.tenant.id).maybeSingle();

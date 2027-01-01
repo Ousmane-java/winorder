@@ -41,7 +41,7 @@ export function ClosuresCard({ slug, initial, today }: { slug: string; initial: 
   };
 
   return (
-    <Card title="Fermetures exceptionnelles" description="Congés, travaux, jour férié : le site l’annonce dès l’arrivée du client et aucune commande n’est acceptée pendant cette période.">
+    <Card title="Fermetures exceptionnelles" description="Aucune commande pendant ces dates.">
       {list.length === 0 ? (
         <p className="mb-5 flex items-center gap-2 text-sm text-muted">
           <CalendarOff className="size-4" aria-hidden />

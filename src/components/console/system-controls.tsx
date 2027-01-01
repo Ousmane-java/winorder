@@ -18,16 +18,16 @@ export function KillSwitch({ paused, message }: { paused: boolean; message: stri
     <div className="space-y-4">
       <p className={'flex items-start gap-3 rounded-card border px-4 py-3.5 text-[15px] font-semibold ' + (paused ? 'border-danger/40 bg-danger-soft text-danger' : 'border-line bg-bg text-ink/80')}>
         <OctagonAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-        {paused ? 'ACTIVÉ : aucune commande ne peut être passée, sur aucun snack.' : 'Désactivé : toutes les commandes passent normalement.'}
+        {paused ? 'ACTIVÉ : aucune commande ne peut être passée, sur aucun restaurant.' : 'Désactivé : toutes les commandes passent normalement.'}
       </p>
-      <Field label="Note interne (facultative)" htmlFor="kill-msg" hint="Rappel pour toi, jamais montré aux clients">
+      <Field label="Note interne (facultative)" htmlFor="kill-msg" hint="Rappel pour vous, jamais montré aux clients">
         <Input id="kill-msg" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} />
       </Field>
       <Button
         variant={paused ? 'primary' : 'danger'}
         loading={pending}
         onClick={() => {
-          if (!paused && !window.confirm('Couper TOUTES les commandes de TOUS les snacks maintenant ?')) return;
+          if (!paused && !window.confirm('Couper TOUTES les commandes de TOUS les restaurants maintenant ?')) return;
           start(async () => {
             const r = await setPlatformPause(!paused, text);
             if (!r.ok) return toast(r.error, 'error');

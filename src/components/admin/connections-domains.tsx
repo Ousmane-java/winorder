@@ -39,7 +39,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
           setDone(true);
           setTimeout(() => setDone(false), 1500);
         } catch {
-          toast('Copie impossible : sélectionne le texte à la main.', 'error');
+          toast('Copie impossible : sélectionnez le texte à la main.', 'error');
         }
       }}
       className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-ink/[0.07] hover:text-ink"
@@ -77,7 +77,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
     start(async () => {
       const res = await addDomain(slug, input);
       if (!res.ok) return toast(res.error, 'error');
-      toast('Domaine ajouté : suis les étapes ci-dessous');
+      toast('Domaine ajouté : suivez les étapes ci-dessous');
       setInput('');
       router.refresh();
     });
@@ -88,7 +88,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
     setBusy(null);
     if (!res.ok) return toast(res.error, 'error');
     setReports((r) => ({ ...r, [id]: { messages: res.report.messages, txt: res.report.txt.state, routing: res.report.routing.state, verified: res.verified, hostingMessage: res.hostingMessage } }));
-    toast(res.verified ? 'Domaine vérifié !' : 'Pas encore prêt : regarde le détail', res.verified ? 'ok' : 'error');
+    toast(res.verified ? 'Domaine vérifié !' : 'Pas encore prêt : regardez le détail', res.verified ? 'ok' : 'error');
     router.refresh();
   };
 
@@ -96,7 +96,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
     <div className="mt-4 space-y-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-center gap-2 rounded-[12px] bg-bg px-3.5 py-3 text-sm">
         <Globe className="size-4 shrink-0 text-muted" aria-hidden />
-        <span className="text-muted">{rootConfigured ? 'Adresse automatique :' : 'Adresse de ton site :'}</span>
+        <span className="text-muted">{rootConfigured ? 'Adresse automatique :' : 'Adresse de votre site :'}</span>
         <code className="min-w-0 truncate font-semibold">{generic ? `https://${generic.domain}` : publicUrl}</code>
         <CopyButton value={generic ? `https://${generic.domain}` : publicUrl} label="l’adresse du site" />
       </div>
@@ -122,11 +122,11 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
                 <p className="text-sm text-muted">
                   {d.hostingState === 'ok' ? (
                     <>
-                      Ton site répond sur <strong className="text-ink">https://{d.domain}</strong>.
+                      Votre site répond sur <strong className="text-ink">https://{d.domain}</strong>.
                     </>
                   ) : (
                     <>
-                      Ton domaine est vérifié. L’équipe Winorder termine l’activation chez l’hébergeur (en général sous un jour ouvré). En attendant, partage et imprime ton adresse actuelle : <strong className="text-ink">https://{d.domain}</strong> ne répond pas encore.
+                      Votre domaine est vérifié. L’équipe Winorder termine l’activation chez l’hébergeur (en général sous un jour ouvré). En attendant, partagez et imprimez votre adresse actuelle : <strong className="text-ink">https://{d.domain}</strong> ne répond pas encore.
                     </>
                   )}
                 </p>
@@ -227,7 +227,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
                 type="button"
                 disabled={pending}
                 onClick={() => {
-                  if (!window.confirm(`Retirer ${d.domain} ? Ton site ne répondra plus sur cette adresse.`)) return;
+                  if (!window.confirm(`Retirer ${d.domain} ? Votre site ne répondra plus sur cette adresse.`)) return;
                   start(async () => {
                     const res = await removeDomain(slug, d.id);
                     if (!res.ok) return toast(res.error, 'error');
@@ -246,7 +246,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
       })}
 
       <div>
-        <Field label="Ajouter ton propre nom de domaine" hint="Par exemple commande.monsnack.fr" htmlFor="new-domain">
+        <Field label="Ajouter votre propre nom de domaine" hint="Par exemple commande.monrestaurant.fr" htmlFor="new-domain">
           <div className="flex gap-2">
             <Input
               id="new-domain"
@@ -258,7 +258,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
                   add();
                 }
               }}
-              placeholder="commande.monsnack.fr"
+              placeholder="commande.monrestaurant.fr"
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
@@ -270,7 +270,7 @@ export function DomainsPanel({ slug, publicUrl, domains, rootConfigured }: { slu
           </div>
         </Field>
         <p className="mt-2 text-xs text-muted">
-          Conseil : choisis un sous-domaine comme <strong>commande.monsnack.fr</strong> ou <strong>www.monsnack.fr</strong>. Ton site vitrine et tes e-mails professionnels (Zoho, Google…) ne sont pas touchés.
+          Conseil : un sous-domaine comme <strong>commande.monrestaurant.fr</strong> ou <strong>www.monrestaurant.fr</strong> ne touche ni votre site ni vos e-mails.
         </p>
       </div>
     </div>

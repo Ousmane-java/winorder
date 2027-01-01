@@ -61,7 +61,8 @@ export function SiteFrame({ data, locale, children }: { data: SiteData; locale: 
           {children}
         </main>
         <kit.Footer tenant={tenant} dict={dict} locale={locale} />
-        <div className="h-24 lg:hidden" aria-hidden />
+        {/* place réservée à la barre de panier : de la couleur du pied de page, pour ne pas laisser de bande claire */}
+        <div className="h-24 bg-[var(--c-deep)] lg:hidden" aria-hidden />
         <ProductSheet />
         <CartDrawer />
         <OrderModeSheet />

@@ -40,7 +40,7 @@ const MESSAGES: Record<string, string> = {
 
 export function validateDesign(raw: unknown, isOwnMedia: (url: string | null) => boolean): DesignResult {
   const parsed = input.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: 'Apparence invalide : vérifie les couleurs et les polices.' };
+  if (!parsed.success) return { ok: false, error: 'Apparence invalide : vérifiez les couleurs et les polices.' };
   const v = parsed.data;
 
   if (!isTemplateKey(v.template)) return { ok: false, error: 'Gabarit inconnu.' };
@@ -48,10 +48,10 @@ export function validateDesign(raw: unknown, isOwnMedia: (url: string | null) =>
   if (!isSelectableTemplate(key)) return { ok: false, error: `Le gabarit « ${TEMPLATES[key].label} » arrive bientôt : il n’est pas encore disponible.` };
 
   const pair = findFontPair(v.theme.fonts.heading, v.theme.fonts.body);
-  if (!pair) return { ok: false, error: 'Ce couple de polices n’est pas proposé. Choisis-en un dans la liste.' };
+  if (!pair) return { ok: false, error: 'Ce couple de polices n’est pas proposé. Choisissez-en un dans la liste.' };
 
   for (const u of [v.theme.logoUrl, v.theme.heroImageUrl, v.theme.heroVideoUrl]) {
-    if (u && (!/^https?:\/\//.test(u) || !isOwnMedia(u))) return { ok: false, error: 'Média non valide : envoie-le depuis cette page.' };
+    if (u && (!/^https?:\/\//.test(u) || !isOwnMedia(u))) return { ok: false, error: 'Média non valide : envoyez-le depuis cette page.' };
   }
 
   const c = v.theme.colors;

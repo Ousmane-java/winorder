@@ -59,7 +59,7 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
       const payload: LegalInput = { ...v, cgvCustom: customCgv ? { fr: v.cgvCustom.fr, en: v.cgvCustom.en || undefined } : { fr: '' } };
       const res = await saveLegal(slug, payload);
       if (!res.ok) return toast(res.error, 'error');
-      toast('Infos légales enregistrées — visibles tout de suite sur ton site');
+      toast('Infos légales enregistrées — visibles tout de suite sur votre site');
       router.refresh();
     });
 
@@ -87,7 +87,7 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
 
   return (
     <div className="space-y-6 pb-24">
-      <Card title="Où en est ta conformité ?" description="Ce que la loi attend d’un commerçant qui vend à des particuliers. Le gérant reste responsable de l’exactitude de ces informations.">
+      <Card title="Où en est votre conformité ?" description="Vous êtes responsable de l’exactitude de ces informations.">
         <ul className="space-y-3">
           {checks.map((c) => (
             <li key={c.id} className="flex items-start gap-3">
@@ -119,7 +119,7 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
         </div>
       </Card>
 
-      <Card title="Identité du vendeur" description="Les informations de ton entreprise, telles qu’elles figurent sur ton extrait Kbis ou ton avis de situation INSEE.">
+      <Card title="Identité du vendeur" description="Comme sur votre extrait Kbis.">
         <div className="grid gap-4 sm:grid-cols-2">
           {row('companyName', 'Raison sociale', { placeholder: 'SARL Chez Karim' })}
           {row('legalForm', 'Forme juridique', { placeholder: 'SARL, SAS, entreprise individuelle…', max: 80 })}
@@ -130,15 +130,15 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
         </div>
       </Card>
 
-      <Card title="Contact" description="Pour tes clients et pour l’exercice de leurs droits sur leurs données.">
+      <Card title="Contact">
         <div className="grid gap-4 sm:grid-cols-2">
-          {row('contactEmail', 'E-mail de contact', { placeholder: 'contact@monsnack.fr', inputMode: 'email', max: 200 })}
-          {row('phone', 'Téléphone', { hint: 'Facultatif : sinon celui de ton site', inputMode: 'tel', max: 30 })}
+          {row('contactEmail', 'E-mail de contact', { placeholder: 'contact@monrestaurant.fr', inputMode: 'email', max: 200 })}
+          {row('phone', 'Téléphone', { hint: 'Facultatif : sinon celui de votre site', inputMode: 'tel', max: 30 })}
           {row('privacyEmail', 'E-mail pour les données personnelles', { hint: 'Facultatif : sinon l’e-mail de contact', inputMode: 'email', max: 200 })}
         </div>
       </Card>
 
-      <Card title="Médiateur de la consommation" description="Obligatoire pour vendre à des particuliers. Tu peux souvent y adhérer via ta fédération professionnelle ou un organisme de médiation agréé.">
+      <Card title="Médiateur de la consommation" description="Obligatoire pour vendre à des particuliers.">
         <div className="grid gap-4 sm:grid-cols-2">
           {row('mediatorName', 'Nom du médiateur', { max: 160 })}
           {row('mediatorWebsite', 'Site internet du médiateur', { hint: 'Doit commencer par https://', placeholder: 'https://…', inputMode: 'url', max: 300 })}
@@ -146,17 +146,17 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
         </div>
       </Card>
 
-      <Card title="Hébergement et données" description="Winorder est par défaut l’hébergeur indiqué. Précise ses coordonnées si tu veux les afficher.">
+      <Card title="Hébergement et données">
         <div className="grid gap-4 sm:grid-cols-2">
           {row('hostName', 'Hébergeur', { max: 160 })}
           {row('hostDetails', 'Coordonnées de l’hébergeur', { hint: 'Facultatif', max: 400 })}
         </div>
         <p className="mt-4 rounded-card border border-line bg-bg px-4 py-3 text-sm text-muted">
-          <strong className="text-ink">Durée de conservation :</strong> les données qui identifient un client (prénom, téléphone, remarque) sont anonymisées automatiquement après <strong className="text-ink">{retentionDays} jours</strong>. C’est la même durée pour tous les snacks de Winorder ; ta politique de confidentialité l’indique toujours exactement.
+          <strong className="text-ink">Durée de conservation :</strong> les données qui identifient un client (prénom, téléphone, remarque) sont anonymisées automatiquement après <strong className="text-ink">{retentionDays} jours</strong>.
         </p>
       </Card>
 
-      <Card title="Conditions générales de vente" description="Par défaut, Winorder génère un modèle adapté à ton snack (modes de retrait, paiements acceptés). Tu peux le remplacer par tes propres conditions.">
+      <Card title="Conditions générales de vente">
         <label className="flex items-center justify-between gap-4">
           <span>
             <span className="block font-bold">Utiliser mes propres CGV</span>
@@ -176,12 +176,12 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
         )}
       </Card>
 
-      <Card title="Mes confirmations" description="Deux déclarations de ta part, qui engagent ton snack.">
+      <Card title="Mes confirmations" description="Deux déclarations de votre part, qui engagent votre restaurant.">
         <div className="space-y-5">
           <label className="flex items-start justify-between gap-4">
             <span>
               <span className="block font-bold">J’ai vérifié les allergènes de tous mes produits</span>
-              <span className="text-sm text-muted">Les 14 allergènes réglementaires sont affichés sur ton site.</span>
+              <span className="text-sm text-muted">Les 14 allergènes réglementaires sont affichés sur votre site.</span>
               {undeclared > 0 && (
                 <span className="mt-1 block text-sm font-semibold text-warn">
                   {undeclared} produit{undeclared > 1 ? 's' : ''} sans allergènes renseignés.{' '}
@@ -196,7 +196,7 @@ export function LegalEditor({ slug, legal, checks, retentionDays, undeclared }: 
           <label className="flex items-start justify-between gap-4">
             <span>
               <span className="block font-bold">J’ai relu et validé mes textes légaux</span>
-              <span className="text-sm text-muted">Retire l’avertissement « modèle à faire valider » de tes pages. Demande à un professionnel de les relire avant de confirmer.</span>
+              <span className="text-sm text-muted">Retire l’avertissement « modèle à faire valider » de vos pages. Demandez à un professionnel de les relire avant de confirmer.</span>
             </span>
             <Switch label="Textes légaux validés" checked={v.reviewConfirmed} onChange={(c) => set('reviewConfirmed', c)} />
           </label>

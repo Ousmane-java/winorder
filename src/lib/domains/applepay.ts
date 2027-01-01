@@ -38,8 +38,8 @@ export function applePayRegistrationEnabled(env: Record<string, string | undefin
 
 export async function registerApplePayDomain(domain: string, account: string | null, deps: { stripe?: StripeDomains; enabled?: boolean } = {}): Promise<ApplePayResult> {
   const enabled = deps.enabled ?? (applePayRegistrationEnabled() && paymentsMode() === 'stripe');
-  if (!enabled) return { state: 'manual', message: 'À enregistrer dans le tableau de bord Stripe du snack (mode manuel).' };
-  if (!account) return { state: 'manual', message: 'Crée d’abord le compte Stripe du snack, puis réessaie.' };
+  if (!enabled) return { state: 'manual', message: 'À enregistrer dans le tableau de bord Stripe du restaurant (mode manuel).' };
+  if (!account) return { state: 'manual', message: 'Créez d’abord le compte Stripe du restaurant, puis réessayez.' };
   const on = { stripeAccount: account };
   try {
     const stripe = deps.stripe ?? (getStripe() as unknown as StripeDomains);
@@ -56,7 +56,7 @@ export async function registerApplePayDomain(domain: string, account: string | n
     const checked = await stripe.paymentMethodDomains.validate(id, {}, on);
     const status = checked.apple_pay?.status;
     if (status === 'active') return { state: 'registered', message: 'Apple Pay est actif sur ce domaine.' };
-    return { state: 'error', message: 'Stripe n’a pas encore validé Apple Pay sur ce domaine (le site doit déjà répondre sur ce domaine). Réessaie plus tard.' };
+    return { state: 'error', message: 'Stripe n’a pas encore validé Apple Pay sur ce domaine (le site doit déjà répondre sur ce domaine). Réessayez plus tard.' };
   } catch (e) {
     console.error('registerApplePayDomain', e instanceof Error ? e.message : e);
     return { state: 'error', message: 'Stripe a refusé l’enregistrement du domaine pour Apple Pay.' };

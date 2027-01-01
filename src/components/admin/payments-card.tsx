@@ -33,7 +33,7 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
       if (!Number.isFinite(feePercent) || !Number.isFinite(feeFixed)) return toast('Commission invalide.', 'error');
       const res = await saveStripeAccount(slug, { accountId, feePercent, feeFixed });
       if (!res.ok) return toast(res.error, 'error');
-      toast(res.accountChanged ? 'Compte enregistré — touche « Actualiser l’état » puis réactive le paiement en ligne' : 'Commission enregistrée', 'ok');
+      toast(res.accountChanged ? 'Compte enregistré — touchez « Actualiser l’état » puis réactivez le paiement en ligne' : 'Commission enregistrée', 'ok');
       router.refresh();
     });
 
@@ -62,7 +62,7 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
           <TestTube2 className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             Ce serveur est en <strong>mode démonstration</strong> : le paiement en ligne utilise une fausse carte (4242 4242 4242 4242), aucun
-            vrai débit. Pour encaisser pour de vrai, ajoute les clés Stripe (voir <code>.env.example</code>).
+            vrai débit. Pour encaisser pour de vrai, ajoutez les clés Stripe (voir <code>.env.example</code>).
           </span>
         </p>
         {feeOnly}
@@ -84,22 +84,19 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
   }
 
   return (
-    <Card title="Paiements" description="Carte, Apple Pay et Google Pay, versés directement sur le compte bancaire du snack.">
+    <Card title="Paiements">
       <div className="space-y-5">
         <p
           className={`flex items-start gap-2.5 rounded-[10px] px-3.5 py-3 text-sm font-semibold ${stripe.chargesEnabled ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'}`}
         >
           {stripe.chargesEnabled ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />}
           {stripe.chargesEnabled
-            ? 'Le compte Stripe est prêt : ce snack peut encaisser en ligne.'
+            ? 'Le compte Stripe est prêt : ce restaurant peut encaisser en ligne.'
             : stripe.accountId
               ? 'Le compte Stripe existe mais n’est pas encore prêt à encaisser (informations ou pièce d’identité manquantes).'
-              : 'Aucun compte Stripe n’est associé à ce snack pour le moment.'}
+              : 'Aucun compte Stripe n’est associé à ce restaurant pour le moment.'}
         </p>
-        <p className="text-sm text-muted">
-          Le snack est le vendeur : l’argent va directement sur son compte Stripe, et les frais de carte et les litiges sont à sa charge. Pour
-          rembourser une commande, annule-la dans Winorder (pas depuis Stripe), sinon elle reste affichée comme payée.
-        </p>
+        <p className="text-sm text-muted">Pour rembourser, annulez la commande dans Winorder (pas dans Stripe).</p>
 
         {isOperator ? (
           <>
@@ -116,7 +113,7 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
                 }
               >
                 <ExternalLink className="size-4" aria-hidden />
-                {stripe.accountId ? 'Reprendre la configuration Stripe' : 'Créer le compte Stripe du snack'}
+                {stripe.accountId ? 'Reprendre la configuration Stripe' : 'Créer le compte Stripe du restaurant'}
               </Button>
               <Button
                 variant="secondary"
@@ -146,7 +143,7 @@ export function PaymentsCard({ slug, mode, isOperator, stripe }: Props) {
             <Button variant="secondary" loading={pending} onClick={save}>Enregistrer la commission et le compte</Button>
           </>
         ) : (
-          <p className="text-sm text-muted">La configuration du compte Stripe est gérée par l’opérateur. Contacte-le si le paiement en ligne doit être activé.</p>
+          <p className="text-sm text-muted">La configuration du compte Stripe est gérée par l’opérateur. Contactez-le si le paiement en ligne doit être activé.</p>
         )}
       </div>
     </Card>

@@ -69,7 +69,7 @@ function sampleData(kind: EmailKind): EmailData[EmailKind] {
     case 'screen_offline':
       return { minutes: 12, serviceUrl: 'https://winorder.test/service/x', reminder: 1, waiting: 3 };
     case 'screen_offline_platform':
-      return { minutes: 12, phone: EVIL, consoleUrl: 'https://winorder.test/console/snacks/x', reminder: 0 };
+      return { minutes: 12, phone: EVIL, consoleUrl: 'https://winorder.test/console/restaurants/x', reminder: 0 };
     case 'payment_blocked':
       return { reason: 'account_incomplete', settingsUrl: 'https://winorder.test/admin/x/settings' };
     case 'refund_failed':
@@ -103,7 +103,7 @@ function templates() {
     }
     assert.equal(subjects.size, 2, `${kind} : objets FR et EN différents`);
   }
-  ok('les 13 modèles, en FR et en EN : objet sur une ligne, HTML mobile, version texte, aucune balise injectée par un nom de snack, de produit ou de personne');
+  ok('les 13 modèles, en FR et en EN : objet sur une ligne, HTML mobile, version texte, aucune balise injectée par un nom de restaurant, de produit ou de personne');
 
   const danger = renderEmail('daily_digest', sampleData('daily_digest') as never, { locale: 'fr', tenantName: 'Test', settingsUrl: 'javascript:alert(1)' });
   assert.ok(danger.html.includes('&lt;script&gt;'), 'le nom du produit est affiché, échappé');
@@ -134,7 +134,7 @@ function templates() {
   assert.equal(buildFrom('pas une adresse', 'X'), null);
   assert.equal(sanitizeDisplayName('<<>>'), 'Winorder');
   restoreEnv();
-  ok('expéditeur « Nom du snack via Winorder » : nom nettoyé, adresse d’envoi toujours celle de la configuration');
+  ok('expéditeur « Nom du restaurant via Winorder » : nom nettoyé, adresse d’envoi toujours celle de la configuration');
 
   assert.equal(isEnabled('daily_digest', undefined), true);
   assert.equal(isEnabled('daily_digest', false), false);
@@ -201,7 +201,7 @@ function schedule() {
   assert.equal(serviceWindow(ALL_WEEK, 'Europe/Paris', '2026-03-29')!.closesAt.toISOString(), '2026-03-29T21:00:00.000Z');
   assert.equal(localToInstant('2026-12-09', 23 * 60, 'America/New_York').toISOString(), '2026-12-10T04:00:00.000Z');
   assert.equal(localToInstant('2026-12-09', 23 * 60, 'Pacific/Auckland').toISOString(), '2026-12-09T10:00:00.000Z');
-  ok('heure de fermeture dans le fuseau du snack : hiver, été, passages à l’heure d’été et d’hiver, New York, Auckland');
+  ok('heure de fermeture dans le fuseau du restaurant : hiver, été, passages à l’heure d’été et d’hiver, New York, Auckland');
 
   const at = (iso: string) => new Date(iso);
   assert.deepEqual(digestsDue(ALL_WEEK, [], 'Europe/Paris', at('2026-12-09T22:19:00Z')), []);
@@ -213,7 +213,7 @@ function schedule() {
   assert.deepEqual(digestsDue(ALL_WEEK, [], 'America/New_York', at('2026-12-10T04:21:00Z')), ['2026-12-09']);
   assert.deepEqual(digestsDue(ALL_WEEK, [], 'Pacific/Auckland', at('2026-12-09T10:19:00Z')), []);
   assert.deepEqual(digestsDue(ALL_WEEK, [], 'Pacific/Auckland', at('2026-12-09T10:21:00Z')), ['2026-12-09']);
-  ok('résumé du soir : envoyé 20 min après la fermeture, à l’heure locale de chaque snack (Paris, New York, Auckland), jamais plus de 12 h après');
+  ok('résumé du soir : envoyé 20 min après la fermeture, à l’heure locale de chaque restaurant (Paris, New York, Auckland), jamais plus de 12 h après');
 
   const night: OpeningHours = { fri: [['11:00', '01:00']] };
   assert.deepEqual(digestsDue(night, [], 'Europe/Paris', at('2026-12-04T23:59:00Z')), []);
@@ -289,7 +289,7 @@ async function database() {
     const m1 = await mkUser('m1');
     const m2 = await mkUser('m2');
     const staff = await mkUser('staff');
-    const { data: tenant } = await admin.from('tenants').insert({ slug: `chk-mail-${rand}`, name: `Snack <b>Test</b> ${rand}`, status: 'live', is_demo: false, timezone: 'Europe/Paris', opening_hours: ALL_WEEK as never }).select('id, slug').single();
+    const { data: tenant } = await admin.from('tenants').insert({ slug: `chk-mail-${rand}`, name: `Restaurant <b>Test</b> ${rand}`, status: 'live', is_demo: false, timezone: 'Europe/Paris', opening_hours: ALL_WEEK as never }).select('id, slug').single();
     assert.ok(tenant);
     created.tenantId = tenant.id;
     await admin.from('tenant_members').insert([
@@ -361,7 +361,7 @@ async function database() {
     const sentRows = await rows({ status: 'sent' });
     assert.equal(sentRows.length, 1);
     assert.equal(sentRows[0]!.provider_id, 'resend-id-1');
-    ok('envoi simulé : « Nom du snack via Winorder », Reply-To = contact du snack, clé d’idempotence, identifiant du fournisseur conservé');
+    ok('envoi simulé : « Nom du restaurant via Winorder », Reply-To = contact du restaurant, clé d’idempotence, identifiant du fournisseur conservé');
 
     // lien secret (invitation du gérant) : envoyé avec le lien, jamais gardé dans le journal, jamais relancé
     const secretCalls: Call[] = [];
@@ -528,7 +528,7 @@ async function database() {
     assert.equal((await ny(`${nyDay}T04:00:00Z`)).filter((p) => p.kind === 'daily_digest').length, 0);
     assert.ok((await ny(`${nyDay}T04:30:00Z`)).some((p) => p.kind === 'daily_digest' && p.key.endsWith(`:${dayOne}`)), 'New York : le résumé du jour J part à 23 h 20 heure locale');
     await admin.from('tenants').update({ timezone: 'Europe/Paris' }).eq('id', tenant.id);
-    ok('fuseau horaire : le même snack à New York reçoit son résumé selon SA fermeture, pas celle de Paris');
+    ok('fuseau horaire : le même restaurant à New York reçoit son résumé selon SA fermeture, pas celle de Paris');
 
     const { data: cat } = await admin.from('categories').insert({ tenant_id: tenant.id, name: { fr: 'Test' } }).select('id').single();
     await admin.from('products').insert({ tenant_id: tenant.id, category_id: cat!.id, name: { fr: 'Frites <b>x</b>' }, price_cents: 300, is_available: false });

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { scrollTopIfHere } from '@/lib/scroll-top';
 import { usePathname } from 'next/navigation';
 import { ArrowLeftRight, ExternalLink, LifeBuoy, LogOut, Menu, MonitorSmartphone, Store, UserCircle, X } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
@@ -78,7 +79,7 @@ export function AdminNav({
         {multi && !operator && (
           <Link href={`/admin?espace=${slug}`} className={small}>
             <ArrowLeftRight className="size-4" aria-hidden />
-            Changer de snack
+            Changer de restaurant
           </Link>
         )}
         <Link href={`/account?espace=${operator ? 'winorder' : slug}`} className={small}>
@@ -96,8 +97,16 @@ export function AdminNav({
     </>
   );
 
+  const adminHome = `/admin/${slug}`;
   const identity = (
-    <div className="flex min-w-0 items-center gap-3">
+    <Link
+      href={adminHome}
+      onClick={(e) => {
+        setOpen(false);
+        scrollTopIfHere(e, pathname, adminHome);
+      }}
+      className="flex min-w-0 items-center gap-3 rounded-[12px] transition hover:opacity-80"
+    >
       <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-ink text-bg">
         <Store className="size-5" aria-hidden />
       </span>
@@ -108,7 +117,7 @@ export function AdminNav({
           {status === 'live' ? 'En ligne' : status === 'draft' ? 'Brouillon' : 'Hors ligne'}
         </Badge>
       </div>
-    </div>
+    </Link>
   );
 
   return (

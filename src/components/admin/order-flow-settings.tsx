@@ -37,7 +37,7 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
     });
 
   return (
-    <Card title="Parcours de commande" description="Commander pour plus tard, numéro de table, annulation par le client et alertes de la cuisine.">
+    <Card title="Parcours de commande">
       <div className="space-y-7">
         <section aria-labelledby="of-later" className="space-y-4">
           <div className="flex items-start justify-between gap-4">
@@ -46,14 +46,13 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
                 <CalendarClock className="size-4 text-accent" aria-hidden />
                 Commander pour plus tard
               </h3>
-              <p className="text-sm text-muted">Le client choisit une heure aujourd’hui (dans tes horaires). Chaque créneau a un nombre de places : quand il est plein, il se grise.</p>
             </div>
             <Switch label="Commander pour plus tard" checked={v.scheduleEnabled} onChange={(c) => set('scheduleEnabled', c)} />
           </div>
           <div className="flex items-start justify-between gap-4">
             <div>
               <h4 className="font-bold">Commander quand c’est fermé</h4>
-              <p className="text-sm text-muted">Le client choisit une heure de ton prochain jour d’ouverture. Paiement en ligne obligatoire : sans paiement en ligne activé, cette option reste sans effet (sauf si tu autorises le comptoir).</p>
+              <p className="text-sm text-muted">Paiement en ligne obligatoire (sauf si vous autorisez le comptoir).</p>
             </div>
             <Switch label="Commander quand c’est fermé" checked={v.preorderEnabled} onChange={(c) => set('preorderEnabled', c)} />
           </div>
@@ -81,7 +80,7 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
               <Field label="Commandes par créneau" hint="0 = pas de limite">
                 <Input {...num('scheduleCapacity', 0, 200)} />
               </Field>
-              <Field label="Passe en préparation (min avant)" hint="Avant, elle reste « À venir »">
+              <Field label="Passage en préparation (min avant)" hint="Avant, elle reste « À venir »">
                 <Input {...num('scheduleReleaseMinutes', 0, 120)} />
               </Field>
             </div>
@@ -94,7 +93,6 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
               <Utensils className="size-4 text-accent" aria-hidden />
               Numéro de table
             </h3>
-            <p className="text-sm text-muted">Pour la consommation sur place : affiché sur l’écran de service et sur le suivi du client. Les QR codes par table sont sur la page « Partager ».</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Demander le numéro de table" htmlFor="of-tablemode">
@@ -119,7 +117,7 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
               Annulation par le client
             </h3>
             <p className="text-sm text-muted">
-              Une commande pas encore réglée peut toujours être annulée par le client. Une commande payée en ligne peut l’être pendant ce court délai, et elle est remboursée automatiquement ; une commande « à venir » peut l’être jusqu’à son passage en préparation. Jamais une fois prête.
+              Une commande payée en ligne et annulée par le client est remboursée automatiquement.
             </p>
           </div>
           <Field label="Délai après paiement en ligne (min)" hint="0 = le client ne peut pas annuler">
@@ -133,7 +131,7 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
               <Timer className="size-4 text-accent" aria-hidden />
               Chronomètre de la cuisine
             </h3>
-            <p className="text-sm text-muted">Sur l’écran de service, une commande en préparation passe à l’orange puis au rouge après ces durées.</p>
+            <p className="text-sm text-muted">Couleur de l’écran de service : orange, puis rouge.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Orange après (min)">

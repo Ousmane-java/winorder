@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Your shop’s website, ordering, payment and marketing, all in one place.';
+export const alt = 'Your restaurant’s website, ordering, payment and marketing, all in one place.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -23,7 +23,7 @@ export default function OpengraphImage() {
             You <span style={{ color: '#a8895a', fontStyle: 'italic', marginLeft: 24 }}>cook.</span>
           </span>
         </div>
-        <div style={{ display: 'flex', fontSize: 30, color: '#6b665e' }}>Your shop’s website, ordering, payment and marketing, all in one place.</div>
+        <div style={{ display: 'flex', fontSize: 30, color: '#6b665e' }}>Your restaurant’s website, ordering, payment and marketing, all in one place.</div>
       </div>
     ),
     size,

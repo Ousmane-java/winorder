@@ -43,7 +43,7 @@ async function Account({ searchParams }: Pick<PageProps<'/account'>, 'searchPara
       <div className="space-y-4">
         {mfa === 'required' && !assurance.hasVerifiedFactor && (
           <p role="status" className="rounded-[10px] bg-warn-soft px-3 py-2.5 text-sm font-semibold text-warn">
-            La double authentification est obligatoire pour ton compte. Active-la ci-dessous pour accéder à ton espace.
+            La double authentification est obligatoire pour votre compte. Activez-la ci-dessous pour accéder à votre espace.
           </p>
         )}
         <AccountForm forced={forced} home={homeOf(space)} />

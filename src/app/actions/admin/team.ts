@@ -18,9 +18,9 @@ import { fail, guard, type ActionResult } from './shared';
 async function authorizeTarget(access: Access, userId: string): Promise<{ role: 'manager' | 'staff' } | { error: string }> {
   const admin = createSupabaseAdminClient();
   const { data } = await admin.from('tenant_members').select('role').eq('tenant_id', access.tenant.id).eq('user_id', userId).maybeSingle();
-  if (!data) return { error: 'Ce compte ne fait pas partie de ton équipe.' };
+  if (!data) return { error: 'Ce compte ne fait pas partie de votre équipe.' };
   if (access.role === 'manager') {
-    if (userId === access.userId) return { error: 'Utilise « Mon compte » pour modifier ton propre accès.' };
+    if (userId === access.userId) return { error: 'Utilisez « Mon compte » pour modifier votre propre accès.' };
     if (data.role !== 'staff') return { error: 'Seule l’équipe Winorder peut modifier un compte gérant.' };
   }
   return { role: data.role as 'manager' | 'staff' };
@@ -54,7 +54,7 @@ export async function addMember(slug: string, input: z.infer<typeof addSchema>):
     userId = created.data.user.id;
   } else {
     // un gérant ne peut pas rattacher un compte qui existe ailleurs : ce serait donner accès à quelqu'un sans son accord
-    if (g.access.role === 'manager') return fail('Cette adresse e-mail est déjà utilisée. Contacte le support Winorder pour la rattacher.');
+    if (g.access.role === 'manager') return fail('Cette adresse e-mail est déjà utilisée. Contactez le support Winorder pour la rattacher.');
     // le compte existe déjà : on le rattache sans toucher à son mot de passe
     const list = await admin.auth.admin.listUsers({ perPage: 1000 });
     userId = list.data.users.find((u) => u.email?.toLowerCase() === email)?.id ?? null;

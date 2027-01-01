@@ -59,7 +59,6 @@ export function CartView({ panel = false }: { panel?: boolean }) {
               <ShoppingBag className="size-7" aria-hidden />
             </span>
             <p className="heading text-xl">{dict.cart.empty}</p>
-            <p className="max-w-64 text-sm text-muted">{dict.cart.emptyHint}</p>
             {!panel && (
               <Button variant="secondary" onClick={closeCart} className="mt-2">
                 {dict.cart.keepShopping}

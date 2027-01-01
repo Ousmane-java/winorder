@@ -50,17 +50,17 @@ export async function loadConnections(tenant: TenantRow, slug: string): Promise<
   let payments: ConnectionRow;
   const settings = `/admin/${slug}/settings`;
   if (mode === 'off') {
-    payments = { key: 'payments', title: 'Paiement en ligne', state: 'todo', summary: 'Le paiement en ligne n’est pas configuré sur ce serveur : tes clients paient au comptoir.', next: 'Winorder doit renseigner les clés Stripe du serveur.', link: { label: 'Voir les réglages de paiement', href: settings } };
+    payments = { key: 'payments', title: 'Paiement en ligne', state: 'todo', summary: 'Le paiement en ligne n’est pas configuré sur ce serveur : vos clients paient au comptoir.', next: 'Winorder doit renseigner les clés Stripe du serveur.', link: { label: 'Voir les réglages de paiement', href: settings } };
   } else if (mode === 'demo') {
-    payments = { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Mode démonstration : une fausse carte, aucun vrai débit.', next: 'Pour encaisser pour de vrai, Winorder branche les clés Stripe du serveur et ton compte.', link: { label: 'Voir les réglages de paiement', href: settings } };
+    payments = { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Mode démonstration : une fausse carte, aucun vrai débit.', next: 'Pour encaisser pour de vrai, Winorder branche les clés Stripe du serveur et votre compte.', link: { label: 'Voir les réglages de paiement', href: settings } };
   } else if (pay?.stripe_account_id && pay.charges_enabled) {
     payments = tenant.pay_online_enabled
-      ? { key: 'payments', title: 'Paiement en ligne', state: 'ok', summary: 'Ton compte Stripe est prêt et le paiement en ligne est ouvert à tes clients (carte, Apple Pay, Google Pay).', next: null, link: { label: 'Réglages de paiement', href: settings } }
-      : { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Ton compte Stripe est prêt, mais le paiement en ligne n’est pas encore ouvert à tes clients.', next: 'Active « Paiement en ligne » dans tes réglages.', link: { label: 'Ouvrir les réglages', href: settings } };
+      ? { key: 'payments', title: 'Paiement en ligne', state: 'ok', summary: 'Votre compte Stripe est prêt et le paiement en ligne est ouvert à vos clients (carte, Apple Pay, Google Pay).', next: null, link: { label: 'Réglages de paiement', href: settings } }
+      : { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Votre compte Stripe est prêt, mais le paiement en ligne n’est pas encore ouvert à vos clients.', next: 'Activez « Paiement en ligne » dans vos réglages.', link: { label: 'Ouvrir les réglages', href: settings } };
   } else if (pay?.stripe_account_id) {
-    payments = { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Ton compte Stripe existe, mais Stripe attend encore des informations (identité, compte bancaire).', next: 'Termine la démarche chez Stripe, puis touche « Actualiser » dans les réglages de paiement.', link: { label: 'Terminer la démarche', href: settings } };
+    payments = { key: 'payments', title: 'Paiement en ligne', state: 'warn', summary: 'Votre compte Stripe existe, mais Stripe attend encore des informations (identité, compte bancaire).', next: 'Terminez la démarche chez Stripe, puis touchez « Actualiser » dans les réglages de paiement.', link: { label: 'Terminer la démarche', href: settings } };
   } else {
-    payments = { key: 'payments', title: 'Paiement en ligne', state: 'todo', summary: 'Aucun compte Stripe n’est encore relié à ton snack. L’argent des paiements en ligne arrivera directement sur ton compte bancaire.', next: 'Winorder crée ton compte Stripe avec toi (5 minutes).', link: { label: 'Voir les réglages de paiement', href: settings } };
+    payments = { key: 'payments', title: 'Paiement en ligne', state: 'todo', summary: 'Aucun compte Stripe n’est encore relié à votre restaurant. L’argent des paiements en ligne arrivera directement sur votre compte bancaire.', next: 'Winorder crée votre compte Stripe avec vous (5 minutes).', link: { label: 'Voir les réglages de paiement', href: settings } };
   }
 
   // ---- Domaine
@@ -70,13 +70,13 @@ export async function loadConnections(tenant: TenantRow, slug: string): Promise<
   const url = publicAddress(slug, domains);
   let domain: ConnectionRow;
   if (verified && verified.hosting_state !== 'ok') {
-    domain = { key: 'domain', title: 'Nom de domaine', state: 'warn', summary: `${verified.domain} est vérifié, mais il n’est pas encore actif chez l’hébergeur.`, next: verified.hosting_state === 'manual' ? 'L’équipe Winorder l’ajoute à l’hébergeur (en général sous un jour ouvré).' : (verified.hosting_error ?? 'Touche « Vérifier maintenant » pour relire l’état.') };
+    domain = { key: 'domain', title: 'Nom de domaine', state: 'warn', summary: `${verified.domain} est vérifié, mais il n’est pas encore actif chez l’hébergeur.`, next: verified.hosting_state === 'manual' ? 'L’équipe Winorder l’ajoute à l’hébergeur (en général sous un jour ouvré).' : (verified.hosting_error ?? 'Touchez « Vérifier maintenant » pour relire l’état.') };
   } else if (verified) {
-    domain = { key: 'domain', title: 'Nom de domaine', state: 'ok', summary: `Ton site répond sur ${verified.domain}.`, next: null };
+    domain = { key: 'domain', title: 'Nom de domaine', state: 'ok', summary: `Votre site répond sur ${verified.domain}.`, next: null };
   } else if (waiting) {
-    domain = { key: 'domain', title: 'Nom de domaine', state: 'warn', summary: `${waiting.domain} attend ta configuration chez ton hébergeur de domaine.`, next: 'Ajoute les enregistrements indiqués ci-dessous, puis touche « Vérifier maintenant ».' };
+    domain = { key: 'domain', title: 'Nom de domaine', state: 'warn', summary: `${waiting.domain} attend votre configuration chez votre hébergeur de domaine.`, next: 'Ajoutez les enregistrements indiqués ci-dessous, puis touchez « Vérifier maintenant ».' };
   } else {
-    domain = { key: 'domain', title: 'Nom de domaine', state: 'ok', summary: `Ton site est en ligne sur ${url.replace(/^https?:\/\//, '')}.`, next: 'Facultatif : tu peux ajouter ton propre nom de domaine (par exemple commande.monsnack.fr).' };
+    domain = { key: 'domain', title: 'Nom de domaine', state: 'ok', summary: `Votre site est en ligne sur ${url.replace(/^https?:\/\//, '')}.`, next: 'Facultatif : vous pouvez ajouter votre propre nom de domaine (par exemple commande.monrestaurant.fr).' };
   }
 
   // ---- E-mails
@@ -96,18 +96,18 @@ export async function loadConnections(tenant: TenantRow, slug: string): Promise<
   const goLivePage = { label: 'Voir la liste complète', href: `/admin/${slug}/mise-en-ligne` };
   let golive: ConnectionRow;
   if (tenant.status === 'live') {
-    golive = { key: 'golive', title: 'Mise en ligne', state: summary.warnings.length ? 'warn' : 'ok', summary: summary.warnings.length ? `Ton snack est en ligne. ${summary.warnings.length} point${summary.warnings.length > 1 ? 's' : ''} à améliorer.` : 'Ton snack est en ligne : tes clients peuvent commander.', next: summary.warnings.length ? 'Ces points ne bloquent rien, mais ils améliorent ton site.' : null, link: summary.warnings.length ? goLivePage : undefined, checks: summary.warnings.length ? checks : undefined };
+    golive = { key: 'golive', title: 'Mise en ligne', state: summary.warnings.length ? 'warn' : 'ok', summary: summary.warnings.length ? `Votre restaurant est en ligne. ${summary.warnings.length} point${summary.warnings.length > 1 ? 's' : ''} à améliorer.` : 'Votre restaurant est en ligne : vos clients peuvent commander.', next: summary.warnings.length ? 'Ces points ne bloquent rien, mais ils améliorent votre site.' : null, link: summary.warnings.length ? goLivePage : undefined, checks: summary.warnings.length ? checks : undefined };
   } else if (tenant.status === 'pending_review') {
-    golive = { key: 'golive', title: 'Mise en ligne', state: 'warn', summary: 'Winorder vérifie ton snack avant de l’ouvrir au public.', next: 'Rien à faire : tu seras prévenu dès l’ouverture.', link: goLivePage, checks };
+    golive = { key: 'golive', title: 'Mise en ligne', state: 'warn', summary: 'Winorder vérifie votre restaurant avant de l’ouvrir au public.', next: 'Rien à faire : vous serez prévenu dès l’ouverture.', link: goLivePage, checks };
   } else if (tenant.status === 'suspended') {
-    golive = { key: 'golive', title: 'Mise en ligne', state: 'warn', summary: 'Ton snack est suspendu par Winorder : il n’est pas visible.', next: 'Contacte le support pour en connaître la raison.', link: { label: 'Écrire au support', href: `/support/${slug}` } };
+    golive = { key: 'golive', title: 'Mise en ligne', state: 'warn', summary: 'Votre restaurant est suspendu par Winorder : il n’est pas visible.', next: 'Contactez le support pour en connaître la raison.', link: { label: 'Écrire au support', href: `/support/${slug}` } };
   } else {
     golive = {
       key: 'golive',
       title: 'Mise en ligne',
       state: summary.ready ? 'warn' : 'todo',
-      summary: summary.ready ? 'Tout ce qui bloque est réglé : ton snack peut être soumis à Winorder pour ouverture.' : `Ton snack n’est pas encore ouvert au public : ${summary.blockers.length} point${summary.blockers.length > 1 ? 's' : ''} à régler.`,
-      next: summary.ready ? 'Demande l’ouverture à Winorder depuis « Aide et support ».' : 'Règle les points ci-dessous.',
+      summary: summary.ready ? 'Tout ce qui bloque est réglé : votre restaurant peut être soumis à Winorder pour ouverture.' : `Votre restaurant n’est pas encore ouvert au public : ${summary.blockers.length} point${summary.blockers.length > 1 ? 's' : ''} à régler.`,
+      next: summary.ready ? 'Demandez l’ouverture à Winorder depuis « Aide et support ».' : 'Réglez les points ci-dessous.',
       link: goLivePage,
       checks,
     };

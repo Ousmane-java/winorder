@@ -132,7 +132,7 @@ export function DesignTab({
 
   return (
     <>
-      <Card title="Gabarit" description="La mise en page du site : couverture, navigation, cartes de produits, fiche produit, panier. Tes couleurs, tes photos et tes textes s’appliquent à tous les gabarits ; changer de gabarit peut te proposer ses polices (tu peux les changer ensuite).">
+      <Card title="Gabarit">
         <div role="radiogroup" aria-label="Gabarit du site" className="grid gap-3 sm:grid-cols-3">
           {TEMPLATE_KEYS.map((k) => {
             const def = TEMPLATES[k];
@@ -168,7 +168,7 @@ export function DesignTab({
         </div>
       </Card>
 
-      <Card title="Logo et couverture" description="Les vraies photos font vendre : c’est ce qui change le plus l’allure du site.">
+      <Card title="Logo et couverture">
         <div className="grid gap-5 sm:grid-cols-2">
           <ImageUpload slug={slug} value={theme.logoUrl} onChange={(url) => setTheme((t) => ({ ...t, logoUrl: url }))} label="Logo" hint="Carré, fond uni ou transparent" aspect="aspect-square max-w-40" />
           <ImageUpload slug={slug} value={theme.heroImageUrl} onChange={(url) => setTheme((t) => ({ ...t, heroImageUrl: url }))} label="Photo de couverture" hint="Horizontale, 1400 px ou plus" aspect="aspect-[16/9]" />
@@ -178,7 +178,7 @@ export function DesignTab({
         </div>
       </Card>
 
-      <Card title="Couleurs" description="Le contraste est contrôlé automatiquement (norme d’accessibilité AA).">
+      <Card title="Couleurs">
         <div className="space-y-6">
           <Group title="Couleur principale">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -265,22 +265,19 @@ export function DesignTab({
             </ul>
             {issues.some((i) => i.level === 'error') && (
               <p className="mt-3 rounded-[10px] bg-danger-soft px-3.5 py-2.5 text-sm font-semibold text-danger">
-                Ces couleurs rendent le site difficile à lire : choisis une ambiance ci-dessus ou rapproche le texte du noir (fond clair) ou du blanc (fond sombre). L’enregistrement est bloqué tant que c’est illisible.
+                Texte illisible avec ces couleurs : enregistrement bloqué.
               </p>
             )}
             {issues.some((i) => i.id === 'accent-bg') && (
               <p className="mt-3 rounded-[10px] bg-warn-soft px-3.5 py-2.5 text-sm font-medium text-warn">
-                Ta couleur principale ressort peu sur le fond choisi : les boutons restent lisibles (le texte est ajusté automatiquement), mais une teinte plus foncée ou plus claire serait plus visible.
+                Votre couleur principale ressort peu sur ce fond.
               </p>
-            )}
-            {issues.some((i) => i.id === 'accent-text') && !issues.some((i) => i.id === 'accent-bg') && (
-              <p className="mt-3 text-xs text-muted">Quand la couleur principale sert de texte (prix, liens), elle est automatiquement assombrie ou éclaircie pour rester lisible.</p>
             )}
           </Group>
         </div>
       </Card>
 
-      <Card title="Polices" description="Des couples testés pour la lisibilité (accents, prix), choisis pour ce gabarit.">
+      <Card title="Polices">
         <div className="grid gap-2.5 sm:grid-cols-2">
           {pairs.map((p) => {
             const active = theme.fonts.heading === p.heading && theme.fonts.body === p.body;
@@ -310,7 +307,7 @@ export function DesignTab({
         </div>
       </Card>
 
-      <Card title="Ton des textes" description="Choisis l’ambiance de tes phrases : on te propose un titre d’accroche et une présentation à adapter.">
+      <Card title="Ton des textes">
         <div role="radiogroup" aria-label="Ton des textes" className="flex flex-wrap gap-2">
           {TONES.map((t: Tone) => (
             <button
@@ -335,7 +332,6 @@ export function DesignTab({
           >
             Utiliser ces textes sur mon accueil
           </button>
-          <p className="mt-2 text-xs text-muted">Les textes sont modifiables dans l’onglet « Textes ». Pense à enregistrer.</p>
         </div>
       </Card>
     </>
@@ -389,7 +385,6 @@ function CoverVideoField({ slug, value, onChange }: { slug: string; value: strin
         </button>
       )}
       <input ref={input} type="file" accept="video/mp4,video/webm" className="sr-only" tabIndex={-1} onChange={(e) => pick(e.target.files?.[0])} aria-label="Choisir une vidéo" />
-      <p className="mt-1.5 text-xs text-muted">La photo ci-dessus s’affiche en attendant la vidéo, et pour les visiteurs qui ont demandé moins d’animations.</p>
     </div>
   );
 }

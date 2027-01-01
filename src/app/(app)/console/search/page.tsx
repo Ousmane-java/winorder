@@ -20,7 +20,7 @@ export default function SearchPage(props: PageProps<'/console/search'>) {
 }
 
 const KIND: Record<SearchHit['kind'], [string, typeof Store]> = {
-  snack: ['Snack', Store],
+  snack: ['Restaurant', Store],
   user: ['Compte', User],
   lead: ['Demande de démo', Inbox],
   ticket: ['Support', LifeBuoy],
@@ -33,12 +33,12 @@ async function Results({ searchParams }: Pick<PageProps<'/console/search'>, 'sea
   const hits = await globalSearch(q);
   return (
     <>
-      <PageHeader title="Recherche" description="Snacks, comptes, demandes de démo et conversations." />
+      <PageHeader title="Recherche" />
       <form method="get" className="mb-6">
-        <input name="q" defaultValue={q} autoFocus placeholder="Cherche un snack, un e-mail, une conversation…" aria-label="Recherche" className="h-12 w-full rounded-[12px] border border-line bg-surface px-4 text-[16px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
+        <input name="q" defaultValue={q} autoFocus placeholder="Cherchez un restaurant, un e-mail, une conversation…" aria-label="Recherche" className="h-12 w-full rounded-[12px] border border-line bg-surface px-4 text-[16px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15" />
       </form>
       {q.length < 2 ? (
-        <p className="text-sm text-muted">Tape au moins 2 caractères.</p>
+        <p className="text-sm text-muted">Tapez au moins 2 caractères.</p>
       ) : hits.length === 0 ? (
         <p className="text-sm text-muted">Aucun résultat pour « {q} ».</p>
       ) : (

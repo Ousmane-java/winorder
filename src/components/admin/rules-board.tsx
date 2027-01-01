@@ -64,7 +64,7 @@ export function RulesBoard({
   return (
     <div className="space-y-6">
       <p className="max-w-3xl text-[15px] text-muted">
-        Toutes les règles de choix de ta carte, en un coup d’œil : obligatoire ou facultatif, combien sont inclus dans le prix, combien le client peut en prendre. Clique sur une case pour la régler.
+        Cliquez sur une case pour la régler.
       </p>
 
       {categories.map((cat) => {

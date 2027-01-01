@@ -25,7 +25,7 @@ export default function JournalPage(props: PageProps<'/console/journal'>) {
 const GROUPS: [string, string][] = [
   ['', 'Tout'],
   ['auth', 'Connexions'],
-  ['tenant', 'Snacks'],
+  ['tenant', 'Restaurants'],
   ['settings', 'Réglages'],
   ['catalog', 'Carte et prix'],
   ['order', 'Remboursements échoués'],
@@ -50,7 +50,7 @@ async function Journal({ searchParams }: Pick<PageProps<'/console/journal'>, 'se
   const [rows, tenants] = await Promise.all([loadAudit({ tenant: tenant || undefined, prefix: prefix || undefined, limit: 300 }), createSupabaseAdminClient().from('tenants').select('slug, name').order('name')]);
   return (
     <>
-      <PageHeader title="Journal d’activité" description="Qui a fait quoi, et quand." />
+      <PageHeader title="Journal d’activité" />
       <form method="get" className="mb-4 grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-3">
         <Select name="type" defaultValue={prefix} aria-label="Type d’événement">
           {GROUPS.map(([value, label]) => (
@@ -59,8 +59,8 @@ async function Journal({ searchParams }: Pick<PageProps<'/console/journal'>, 'se
             </option>
           ))}
         </Select>
-        <Select name="tenant" defaultValue={tenant} aria-label="Snack">
-          <option value="">Tous les snacks</option>
+        <Select name="tenant" defaultValue={tenant} aria-label="Restaurant">
+          <option value="">Tous les restaurants</option>
           {(tenants.data ?? []).map((t) => (
             <option key={t.slug} value={t.slug}>
               {t.name}

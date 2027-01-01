@@ -24,12 +24,12 @@ export async function addDomain(slug: string, input: string): Promise<ActionResu
   const admin = createSupabaseAdminClient();
   const tenantId = g.access.tenant.id;
   const { data: mine } = await admin.from('tenant_domains').select('id, domain, kind').eq('tenant_id', tenantId);
-  if ((mine ?? []).some((d) => d.domain === norm.domain)) return fail('Tu as déjà ajouté ce domaine.');
-  if ((mine ?? []).filter((d) => d.kind === 'custom').length >= MAX_CUSTOM_DOMAINS) return fail(`Tu peux relier jusqu’à ${MAX_CUSTOM_DOMAINS} domaines. Supprime-en un avant d’en ajouter un autre.`);
+  if ((mine ?? []).some((d) => d.domain === norm.domain)) return fail('Vous avez déjà ajouté ce domaine.');
+  if ((mine ?? []).filter((d) => d.kind === 'custom').length >= MAX_CUSTOM_DOMAINS) return fail(`Vous pouvez relier jusqu’à ${MAX_CUSTOM_DOMAINS} domaines. Supprimez-en un avant d’en ajouter un autre.`);
 
   // un domaine déjà VÉRIFIÉ chez un autre snack est refusé ; une simple demande en attente ne bloque personne
   const { data: taken } = await admin.from('tenant_domains').select('id').eq('domain', norm.domain).eq('status', 'verified').maybeSingle();
-  if (taken) return fail('Ce domaine est déjà utilisé par un autre snack.');
+  if (taken) return fail('Ce domaine est déjà utilisé par un autre restaurant.');
 
   const { data, error } = await admin.from('tenant_domains').insert({ tenant_id: tenantId, domain: norm.domain, kind: 'custom' }).select('id').single();
   if (error || !data) return fail('Ajout impossible pour le moment.');
@@ -56,13 +56,13 @@ export async function checkDomain(slug: string, id: string): Promise<ActionResul
 
   try {
     const outcome = await verifyDomainRow(row);
-    if (outcome.throttled) return fail(`Patiente ${outcome.retryInSeconds} seconde${outcome.retryInSeconds > 1 ? 's' : ''} avant de relancer la vérification.`);
+    if (outcome.throttled) return fail(`Patientez ${outcome.retryInSeconds} seconde${outcome.retryInSeconds > 1 ? 's' : ''} avant de relancer la vérification.`);
     await auditAccess(g.access, 'domain.checked', { domain: row.domain, verified: outcome.verified, txt: outcome.report.txt.state, routing: outcome.report.routing.state });
     invalidateSite(slug);
     return { ok: true, verified: outcome.verified, status: outcome.status, report: outcome.report, hostingMessage: outcome.hosting?.message ?? null };
   } catch (e) {
     console.error('checkDomain', e instanceof Error ? e.message : e);
-    return fail('La vérification n’a pas pu aboutir. Réessaie dans un instant.');
+    return fail('La vérification n’a pas pu aboutir. Réessayez dans un instant.');
   }
 }
 
@@ -74,7 +74,7 @@ export async function removeDomain(slug: string, id: string): Promise<ActionResu
   const admin = createSupabaseAdminClient();
   const { data: row } = await admin.from('tenant_domains').select('*').eq('id', id).eq('tenant_id', g.access.tenant.id).maybeSingle();
   if (!row) return fail('Domaine introuvable.');
-  if (row.kind !== 'custom') return fail('L’adresse automatique de ton snack ne peut pas être supprimée.');
+  if (row.kind !== 'custom') return fail('L’adresse automatique de votre restaurant ne peut pas être supprimée.');
 
   await hostingRemove(row.domain); // au mieux : l'opérateur peut finir à la main (visible dans la console)
   const { error } = await admin.from('tenant_domains').delete().eq('id', id).eq('tenant_id', g.access.tenant.id);
@@ -99,7 +99,7 @@ export async function setPrimaryDomain(slug: string, id: string): Promise<Action
   const tenantId = g.access.tenant.id;
   const { data: row } = await admin.from('tenant_domains').select('id, domain, kind, status').eq('id', id).eq('tenant_id', tenantId).maybeSingle();
   if (!row || row.kind !== 'custom') return fail('Domaine introuvable.');
-  if (row.status !== 'verified') return fail('Vérifie d’abord ce domaine : seul un domaine actif peut devenir le principal.');
+  if (row.status !== 'verified') return fail('Vérifiez d’abord ce domaine : seul un domaine actif peut devenir le principal.');
   // l'index d'unicité n'autorise qu'un principal : on retire l'ancien avant de poser le nouveau
   await admin.from('tenant_domains').update({ is_primary: false }).eq('tenant_id', tenantId).eq('is_primary', true);
   const { error } = await admin.from('tenant_domains').update({ is_primary: true }).eq('id', id);

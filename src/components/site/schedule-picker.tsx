@@ -85,9 +85,9 @@ export function SchedulePicker({
     <section className="rounded-card border border-line bg-surface p-5 md:p-6" aria-labelledby="c-when">
       <h2 id="c-when" className="heading text-xl">{dineIn ? dict.checkout.whenTitleDineIn : dict.checkout.whenTitle}</h2>
       {!preorder && (
-        <div className="mt-3 grid grid-cols-2 gap-2.5" role="radiogroup" aria-labelledby="c-when">
+        <div className="mt-3 grid gap-2.5 min-[480px]:grid-cols-2" role="radiogroup" aria-labelledby="c-when">
           <Choice active={when === 'asap'} onClick={() => onWhen('asap')} icon={<Zap className="size-5" aria-hidden />} title={dict.checkout.whenAsap} hint={asapHint} />
-          <Choice active={when === 'later'} onClick={() => onWhen('later')} icon={<CalendarClock className="size-5" aria-hidden />} title={dict.checkout.whenLater} hint={dict.checkout.whenLaterHint} />
+          <Choice active={when === 'later'} onClick={() => onWhen('later')} icon={<CalendarClock className="size-5" aria-hidden />} title={dict.checkout.whenLater} hint={null} />
         </div>
       )}
 
@@ -143,7 +143,7 @@ function Choice({ active, onClick, icon, title, hint }: { active: boolean; onCli
       aria-checked={active}
       onClick={onClick}
       className={cn(
-        'flex min-h-[5.5rem] flex-col items-start justify-between gap-1 rounded-card border-2 p-3.5 text-left transition',
+        'flex min-h-[4.5rem] flex-col items-start justify-center gap-1 rounded-card border-2 p-3.5 text-left transition min-[480px]:min-h-[5.5rem] min-[480px]:justify-between',
         active ? 'border-accent bg-accent-soft' : 'border-line bg-bg hover:border-ink/30',
       )}
     >

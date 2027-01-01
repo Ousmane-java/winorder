@@ -20,8 +20,8 @@ export const STATE_INFO: Record<TenantState, { label: string; tone: Tone; hint: 
   pending_review: { label: 'Prêt à vérifier', tone: 'warn', hint: 'Tout est prêt : l’opérateur vérifie avant de publier.' },
   live: { label: 'En ligne', tone: 'ok', hint: 'Les clients voient la carte et peuvent commander.' },
   paused: { label: 'En pause', tone: 'warn', hint: 'Retiré temporairement : le site affiche « momentanément indisponible ».' },
-  suspended: { label: 'Suspendu', tone: 'danger', hint: 'Retiré par Winorder (impayé, abus, demande du snack…).' },
-  archived: { label: 'Archivé', tone: 'neutral', hint: 'Fermé définitivement : le snack n’apparaît plus nulle part.' },
+  suspended: { label: 'Suspendu', tone: 'danger', hint: 'Retiré par Winorder (impayé, abus, demande du restaurant…).' },
+  archived: { label: 'Archivé', tone: 'neutral', hint: 'Fermé définitivement : le restaurant n’apparaît plus nulle part.' },
 };
 
 export const stateLabel = (status: string): string => (isTenantState(status) ? STATE_INFO[status].label : status);
@@ -47,7 +47,7 @@ export type TransitionVerdict = { ok: true; needsReason: boolean; checksRequired
 
 export function canTransition(from: string, to: string): TransitionVerdict {
   if (!isTenantState(from) || !isTenantState(to)) return { ok: false, error: 'État inconnu.' };
-  if (from === to) return { ok: false, error: `Ce snack est déjà « ${STATE_INFO[to].label.toLowerCase()} ».` };
+  if (from === to) return { ok: false, error: `Ce restaurant est déjà « ${STATE_INFO[to].label.toLowerCase()} ».` };
   if (!TRANSITIONS[from].includes(to)) {
     return { ok: false, error: `Passage impossible : de « ${STATE_INFO[from].label.toLowerCase()} » à « ${STATE_INFO[to].label.toLowerCase()} ».` };
   }
@@ -57,7 +57,7 @@ export function canTransition(from: string, to: string): TransitionVerdict {
 /** Raison valide ? (retourne le texte nettoyé ou un message d'erreur) */
 export function cleanReason(raw: unknown, required: boolean): { ok: true; reason: string | null } | { ok: false; error: string } {
   const text = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
-  if (!text) return required ? { ok: false, error: 'Indique une raison (elle est conservée dans l’historique).' } : { ok: true, reason: null };
+  if (!text) return required ? { ok: false, error: 'Indiquez une raison (elle est conservée dans l’historique).' } : { ok: true, reason: null };
   if (text.length < MIN_REASON_LENGTH) return { ok: false, error: `La raison est trop courte (${MIN_REASON_LENGTH} caractères minimum).` };
   if (text.length > MAX_REASON_LENGTH) return { ok: false, error: `La raison est trop longue (${MAX_REASON_LENGTH} caractères maximum).` };
   return { ok: true, reason: text };

@@ -63,7 +63,7 @@ export function PromosEditor({ slug, items, today }: { slug: string; items: Prom
     start(async () => {
       const res = await createPromo(slug, { code, kind, value: Math.round(amount), minOrderCents: minCents, startsOn, endsOn, maxUses: uses });
       if (!res.ok) return toast(res.error, 'error');
-      toast('Code créé — tes clients peuvent l’utiliser tout de suite');
+      toast('Code créé — vos clients peuvent l’utiliser tout de suite');
       setCode('');
       setMin('');
       setStartsOn('');
@@ -84,7 +84,7 @@ export function PromosEditor({ slug, items, today }: { slug: string; items: Prom
     <div className="space-y-6">
       <Card title="Mes codes" padded={false}>
         {items.length === 0 ? (
-          <p className="p-5 text-sm text-muted">Aucun code pour l’instant. Crée-en un ci-dessous : « BIENVENUE10 », « MIDI », « ETE2026 »…</p>
+          <p className="p-5 text-sm text-muted">Aucun code pour l’instant.</p>
         ) : (
           <ul className="divide-y divide-line">
             {items.map((p) => {
@@ -145,7 +145,7 @@ export function PromosEditor({ slug, items, today }: { slug: string; items: Prom
         )}
       </Card>
 
-      <Card title="Créer un code" description="Le client le tape dans son panier, avant de payer. Tu peux le mettre en pause à tout moment.">
+      <Card title="Créer un code">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Code" hint="3 à 20 lettres ou chiffres" htmlFor="p-code">
             <div className="flex gap-2">

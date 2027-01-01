@@ -67,11 +67,11 @@ const last = (what: string) => calls.filter((c) => c.what === what).at(-1);
 /* ------------------------------------------------------------------ vérifications */
 
 async function main() {
-  console.log('Compte du snack');
-  const params = newAccountParams({ id: 't', slug: 's', name: 'Snack' });
+  console.log('Compte du restaurant');
+  const params = newAccountParams({ id: 't', slug: 's', name: 'Restaurant' });
   assert.equal(params.type, undefined);
   assert.deepEqual(params.controller, { fees: { payer: 'account' }, losses: { payments: 'stripe' }, requirement_collection: 'stripe', stripe_dashboard: { type: 'full' } });
-  ok('le snack paie ses frais de carte, Stripe porte les soldes négatifs, il a son tableau de bord');
+  ok('le restaurant paie ses frais de carte, Stripe porte les soldes négatifs, il a son tableau de bord');
   const acct = (payer: string, charges_enabled: boolean) => ({ controller: { fees: { payer } }, charges_enabled }) as unknown as Stripe.Account;
   assert.deepEqual([paysItsOwnFees(acct('account', true)), canSell(acct('account', true)), canSell(acct('application_express', true)), canSell(acct('account', false))], [true, true, false, false]);
   ok('un compte qui ferait payer les frais à Winorder, ou pas encore prêt, ne peut pas encaisser');
@@ -91,7 +91,7 @@ async function main() {
   try {
     const fresh = (await admin.from('tenant_payments').select('platform_fee_fixed_cents, platform_fee_bps, stripe_account_id').eq('tenant_id', id).single()).data!;
     assert.deepEqual(fresh, { platform_fee_fixed_cents: 50, platform_fee_bps: 0, stripe_account_id: null });
-    ok('un nouveau snack démarre à 0,50 € par commande, sans compte Stripe');
+    ok('un nouveau restaurant démarre à 0,50 € par commande, sans compte Stripe');
     await admin.from('tenant_payments').upsert({ tenant_id: id, stripe_account_id: account, charges_enabled: true, platform_fee_bps: 200, platform_fee_fixed_cents: 100 });
     let number = 0;
     const order = async () => {
@@ -118,7 +118,7 @@ async function main() {
     assert.equal(created.params!.transfer_data, undefined);
     assert.equal(created.params!.on_behalf_of, undefined);
     assert.equal((await row(a.id)).payment_account, account);
-    ok('le paiement est créé sur le compte du snack (vendeur), avec la seule commission pour Winorder');
+    ok('le paiement est créé sur le compte du restaurant (vendeur), avec la seule commission pour Winorder');
 
     // le snack change de compte : un paiement déjà créé reste suivi sur son compte d'origine
     await admin.from('tenant_payments').update({ stripe_account_id: `${account}b` }).eq('tenant_id', id);
@@ -160,7 +160,7 @@ async function main() {
     assert.deepEqual(refund.params, { payment_intent: intentId, refund_application_fee: true });
     await admin.from('orders').update({ payment_status: 'refunded' }).eq('id', a.id);
     assert.equal(await commission(), 0);
-    ok('remboursement fait sur le compte du snack, commission rendue et retirée du total');
+    ok('remboursement fait sur le compte du restaurant, commission rendue et retirée du total');
 
     const b = await order();
     await preparePayment(b.public_token);
@@ -186,7 +186,7 @@ async function main() {
     assert.ok(!(await list()).includes(c.id));
     const report = await loadOrdersBetween(id, '2026-11-24', '2026-11-24', false);
     assert.ok(!report.some((o) => o.id === c.id));
-    ok('paiement ouvert mais pas terminé : le snack ne voit la commande ni dans la liste ni dans les chiffres');
+    ok('paiement ouvert mais pas terminé : le restaurant ne voit la commande ni dans la liste ni dans les chiffres');
 
     await age(c.id);
     await expireStaleOnlineOrders(id);

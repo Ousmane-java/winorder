@@ -26,7 +26,7 @@ export function GoLivePanel({ results, showPassed = true, live = false, classNam
       >
         {blockers.length === 0
           ? warnings.length === 0
-            ? 'Tout est prêt : ce snack peut être mis en ligne.'
+            ? 'Tout est prêt : ce restaurant peut être mis en ligne.'
             : `${live ? '' : 'Prêt à être mis en ligne. '}${warnings.length} point${warnings.length > 1 ? 's' : ''} à améliorer.`
           : `${blockers.length} point${blockers.length > 1 ? 's' : ''} bloquant${blockers.length > 1 ? 's' : ''} à régler${live ? '' : ' avant la mise en ligne'}.`}
       </p>

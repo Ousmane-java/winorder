@@ -74,10 +74,10 @@ export async function verifyDomainRow(row: DomainRow, deps: VerifyDeps = {}): Pr
       const taken = error.code === '23505';
       await admin
         .from('tenant_domains')
-        .update({ status: 'error', last_checked_at: checkedAt, last_error: taken ? 'Ce domaine a déjà été vérifié par un autre snack.' : 'Enregistrement impossible.' })
+        .update({ status: 'error', last_checked_at: checkedAt, last_error: taken ? 'Ce domaine a déjà été vérifié par un autre restaurant.' : 'Enregistrement impossible.' })
         .eq('id', row.id);
       invalidateHostCache(row.domain);
-      return { throttled: false, verified: false, status: 'error', report: { ...report, ok: false, messages: [taken ? 'Ce domaine est déjà utilisé par un autre snack.' : 'Enregistrement impossible, réessaie.'] }, hosting, applePay };
+      return { throttled: false, verified: false, status: 'error', report: { ...report, ok: false, messages: [taken ? 'Ce domaine est déjà utilisé par un autre restaurant.' : 'Enregistrement impossible, réessayez.'] }, hosting, applePay };
     }
     // premier domaine vérifié du snack : il devient le principal
     const { data: primary } = await admin.from('tenant_domains').select('id').eq('tenant_id', row.tenant_id).eq('kind', 'custom').eq('is_primary', true).maybeSingle();

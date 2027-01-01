@@ -30,7 +30,7 @@ export function validateSlug(raw: unknown): SlugVerdict {
     return { ok: false, error: 'Adresse invalide : 2 à 41 caractères, lettres minuscules, chiffres et tirets, sans commencer par un tiret.' };
   }
   if (slug.endsWith('-') || slug.includes('--')) return { ok: false, error: 'Adresse invalide : pas de tiret en fin ni de double tiret.' };
-  if (RESERVED_SLUGS.has(slug)) return { ok: false, error: 'Cette adresse est réservée, choisis-en une autre.' };
+  if (RESERVED_SLUGS.has(slug)) return { ok: false, error: 'Cette adresse est réservée, choisissez-en une autre.' };
   return { ok: true, slug };
 }
 

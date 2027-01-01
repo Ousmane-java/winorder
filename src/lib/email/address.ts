@@ -49,6 +49,6 @@ export function buildFrom(configuredFrom: string | undefined, tenantName: string
   const address = extractAddress(configuredFrom);
   if (!address) return null;
   const configuredName = configuredFrom.includes('<') ? sanitizeDisplayName(configuredFrom.split('<')[0], 'Winorder') : 'Winorder';
-  const name = tenantName ? `${sanitizeDisplayName(tenantName, 'Snack')} via Winorder` : configuredName;
+  const name = tenantName ? `${sanitizeDisplayName(tenantName, 'Restaurant')} via Winorder` : configuredName;
   return `${name} <${address}>`;
 }

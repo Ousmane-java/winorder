@@ -81,7 +81,7 @@ function pureRules() {
   assert.equal(isMfaRequired('staff', 'managers', 'enforce'), false);
   assert.equal(isMfaRequired('staff', 'all', 'enforce'), true);
   assert.equal(isMfaRequired('staff', 'all', 'off'), false);
-  ok('politique MFA : opérateur obligatoire en production ; gérant selon le snack ; équipe seulement si « tous »');
+  ok('politique MFA : opérateur obligatoire en production ; gérant selon le restaurant ; équipe seulement si « tous »');
 
   assert.equal(mfaGate({ required: false, hasVerifiedFactor: false, level: 'aal1' }), 'ok');
   assert.equal(mfaGate({ required: true, hasVerifiedFactor: false, level: 'aal1' }), 'enroll');
@@ -130,7 +130,7 @@ function pureRules() {
   const lib = read('src/lib/auth.ts');
   assert.ok(/export async function getAccess[\s\S]*mfaGateFor/.test(lib), 'getAccess contrôle la double authentification');
   assert.ok(/assertOperator[\s\S]*mfaGateFor\('operator'\)/.test(lib), 'assertOperator contrôle la double authentification');
-  for (const f of ['src/app/(app)/console/snacks/[slug]/export/route.ts', 'src/app/(app)/console/contracts/[id]/word/route.ts', 'src/app/(app)/console/contracts/[id]/signed/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
+  for (const f of ['src/app/(app)/console/restaurants/[slug]/export/route.ts', 'src/app/(app)/console/contracts/[id]/word/route.ts', 'src/app/(app)/console/contracts/[id]/signed/route.ts']) assert.ok(read(f).includes('getOperatorForRoute'), `${f} : opérateur + double authentification`);
   assert.ok(read('next.config.ts').includes('buildSecurityHeaders'));
   ok('garde-fous de code : limites partagées, double authentification dans l’accès, exports opérateur protégés');
 
@@ -140,9 +140,9 @@ function pureRules() {
   assert.ok(consoleFiles.length > 20);
   for (const f of consoleFiles) {
     const found = read(f).match(/customer_name|customer_phone|order_items|loadStats|searchAllOrders|searchOrders|loadOrdersBetween|data\/orders|data\/stats|data\/service-report/);
-    assert.ok(!found, `${f} : la console ne doit pas toucher aux commandes des snacks (${found?.[0]})`);
+    assert.ok(!found, `${f} : la console ne doit pas toucher aux commandes des restaurants (${found?.[0]})`);
   }
-  ok('console opérateur : aucun fichier ne charge les commandes, les clients ou les ventes d’un snack');
+  ok('console opérateur : aucun fichier ne charge les commandes, les clients ou les ventes d’un restaurant');
 }
 
 /* ------------------------------------------------------------------ limitation de débit partagée */
@@ -429,15 +429,15 @@ async function mfaFlow(up: boolean) {
 /* ------------------------------------------------------------------ plusieurs comptes dans le même navigateur */
 
 function spaces() {
-  console.log('Comptes séparés : Winorder et chaque snack dans le même navigateur');
-  assert.equal(spaceFor('/console/snacks/demo'), 'winorder');
+  console.log('Comptes séparés : Winorder et chaque restaurant dans le même navigateur');
+  assert.equal(spaceFor('/console/restaurants/demo'), 'winorder');
   for (const p of ['/admin/demo', '/admin/demo/orders', '/service/demo', '/support/demo']) assert.equal(spaceFor(p), 'snack:demo');
   assert.equal(spaceFor('/account', 'demo'), 'snack:demo');
   assert.equal(spaceFor('/console', 'demo'), 'winorder', 'le chemin passe avant le paramètre');
   assert.equal(spaceFor('/auth/reset', 'demo'), 'reinit');
   for (const bad of ['../x', 'A B', 'x;y', '', 'x'.repeat(61)]) assert.equal(spaceFor('/login', bad), 'auto');
   assert.equal(parseSpace('snack:demo'), 'snack:demo');
-  assert.equal(parseSpace('auto'), 'auto', 'les pages communes ne sont pas un snack nommé « auto »');
+  assert.equal(parseSpace('auto'), 'auto', 'les pages communes ne sont pas un restaurant nommé « auto »');
   assert.equal(parseSpace(spaceFor('/auth/mfa')), 'auto');
   assert.equal(parseSpace('snack:..'), 'auto');
   assert.equal(withSpace('/account?mfa=required', 'snack:demo'), '/account?mfa=required&espace=demo');
@@ -446,12 +446,12 @@ function spaces() {
   const both = [`${WINORDER_COOKIE}.0`, snackCookie('demo'), snackCookie('autre'), 'wo-lang'];
   assert.equal(cookieFor('winorder', both), WINORDER_COOKIE);
   assert.equal(cookieFor('snack:demo', both), snackCookie('demo'));
-  assert.equal(cookieFor('snack:sans-connexion', both), WINORDER_COOKIE, 'Winorder peut configurer un snack');
-  assert.equal(cookieFor('winorder', [snackCookie('demo')]), WINORDER_COOKIE, 'la console n’emprunte jamais la connexion d’un snack');
-  assert.equal(cookieFor('snack:autre', [snackCookie('demo')]), snackCookie('autre'), 'un snack n’emprunte jamais la connexion d’un autre');
+  assert.equal(cookieFor('snack:sans-connexion', both), WINORDER_COOKIE, 'Winorder peut configurer un restaurant');
+  assert.equal(cookieFor('winorder', [snackCookie('demo')]), WINORDER_COOKIE, 'la console n’emprunte jamais la connexion d’un restaurant');
+  assert.equal(cookieFor('snack:autre', [snackCookie('demo')]), snackCookie('autre'), 'un restaurant n’emprunte jamais la connexion d’un autre');
   assert.equal(cookieFor('reinit', both), RESET_COOKIE);
   assert.deepEqual(sessionNames(['wo-snack-demo.0', 'wo-snack-demo.1', 'wo-lang', 'sb-x-auth-token']), ['wo-snack-demo']);
-  ok('la console et chaque snack utilisent leur propre connexion, sans jamais se la prêter entre snacks');
+  ok('la console et chaque restaurant utilisent leur propre connexion, sans jamais se la prêter entre restaurants');
 
   const manager = (slug: string) => ({ slug, role: 'manager' as const });
   assert.deepEqual(loginTargets({ operator: true, snacks: [], next: '/admin' }), { cookies: [WINORDER_COOKIE], next: '/console', space: 'winorder' });
@@ -488,7 +488,7 @@ async function isolation() {
     const rows = res.error ? 0 : ((res.data as unknown[] | null)?.length ?? 0);
     if (!PUBLIC_READ.has(t)) assert.equal(rows, 0, `un visiteur lit « ${t} »`);
   }
-  ok(`${tables.length} tables : un visiteur ne lit que la carte des snacks en ligne (${[...PUBLIC_READ].join(', ')})`);
+  ok(`${tables.length} tables : un visiteur ne lit que la carte des restaurants en ligne (${[...PUBLIC_READ].join(', ')})`);
 
   // tables réservées au serveur : ni lecture ni écriture depuis le navigateur d'un gérant
   const SERVER_ONLY = ['rate_limits', 'audit_log', 'platform_admins', 'platform_settings', 'tenant_payments', 'tenant_billing', 'billing_payments', 'contracts', 'platform_company', 'blocked_clients', 'promo_codes', 'support_tickets', 'support_messages', 'demo_requests', 'announcements', 'email_outbox', 'notification_preferences'];
@@ -505,7 +505,7 @@ async function isolation() {
   assert.equal(policy.data?.length ?? 0, 0);
   const grant = await manager.from('platform_admins').insert({ user_id: login.data.user!.id });
   assert.ok(grant.error, 'un gérant ne peut pas se nommer opérateur');
-  ok('un gérant ne peut ni modifier la politique de sécurité du snack ni se nommer opérateur');
+  ok('un gérant ne peut ni modifier la politique de sécurité du restaurant ni se nommer opérateur');
 
   // stockage : pas de liste, pas d'envoi direct depuis un navigateur (les envois passent par le serveur, qui vérifie le fichier)
   const listing = await anon.storage.from('tenant-assets').list('', { limit: 5 });

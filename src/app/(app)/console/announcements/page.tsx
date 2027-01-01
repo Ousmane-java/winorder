@@ -28,7 +28,7 @@ async function Announcements() {
   const [items, tenants] = await Promise.all([loadAnnouncements(), createSupabaseAdminClient().from('tenants').select('slug, name').order('name')]);
   return (
     <>
-      <PageHeader title="Annonces aux snacks" description="Un message affiché en haut de l’espace de tes snacks." />
+      <PageHeader title="Annonces aux restaurants" />
       <Card title="Nouvelle annonce" className="mb-6">
         <AnnouncementForm tenants={tenants.data ?? []} />
       </Card>
@@ -44,7 +44,7 @@ async function Announcements() {
                   <p className="flex flex-wrap items-center gap-2 font-bold">
                     {a.title}
                     <Badge tone={tone}>{label}</Badge>
-                    <Badge tone="neutral">{a.tenantName ?? 'Tous les snacks'}</Badge>
+                    <Badge tone="neutral">{a.tenantName ?? 'Tous les restaurants'}</Badge>
                     {expired && <Badge tone="neutral">Expirée</Badge>}
                   </p>
                   {a.body && <p className="mt-1 text-sm text-muted">{a.body}</p>}

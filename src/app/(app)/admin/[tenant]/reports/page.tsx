@@ -89,7 +89,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
       </div>
 
       {stats.totals.orders === 0 ? (
-        <EmptyState title="Pas encore de données" text="Les tendances se remplissent dès que des commandes sont payées." />
+        <EmptyState title="Pas encore de données" />
       ) : (
         <div className="space-y-6">
           <Card title="Chiffre d’affaires par jour">
@@ -101,7 +101,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
           </Card>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Affluence par heure" description="Nombre de commandes selon l’heure de la journée">
+            <Card title="Affluence par heure">
               <BarChart data={hours.map((h) => ({ label: h.hour + 'h', value: h.orders, sub: h.hour + 'h' }))} format={(v) => v + ' commande' + (v > 1 ? 's' : '')} height={150} />
             </Card>
             <div className="space-y-6">

@@ -37,12 +37,12 @@ export function MfaSettings({ factors, required, next }: { factors: Factor[]; re
       const res = await confirmMfaEnrollment(enroll.factorId, code);
       if (!res.ok) return setMessage({ tone: 'error', text: res.error });
       setEnroll(null);
-      setMessage({ tone: 'ok', text: 'Double authentification activée. Elle te sera demandée à chaque connexion.' });
+      setMessage({ tone: 'ok', text: 'Double authentification activée. Elle vous sera demandée à chaque connexion.' });
       router.refresh();
     });
 
   const remove = (f: Factor) => {
-    if (!window.confirm(`Retirer « ${f.name} » ? Tu ne pourras plus l’utiliser pour te connecter.`)) return;
+    if (!window.confirm(`Retirer « ${f.name} » ? Vous ne pourrez plus l’utiliser pour vous connecter.`)) return;
     start(async () => {
       const res = await removeMfaFactor(f.id);
       if (!res.ok) return setMessage({ tone: 'error', text: res.error });
@@ -63,10 +63,10 @@ export function MfaSettings({ factors, required, next }: { factors: Factor[]; re
           </h2>
           <p className="mt-0.5 text-sm text-muted">
             {active
-              ? 'Pour entrer, il faut ton mot de passe ET le code de ton application. Un mot de passe volé ne suffit plus.'
+              ? 'Un code vous est demandé à chaque connexion.'
               : required
-                ? 'Elle est obligatoire pour ton compte : active-la pour continuer.'
-                : 'Ajoute une protection : même si ton mot de passe est volé, personne ne pourra entrer sans ton téléphone. Recommandé.'}
+                ? 'Elle est obligatoire pour votre compte : activez-la pour continuer.'
+                : 'Recommandé : un code sur votre téléphone en plus du mot de passe.'}
           </p>
         </div>
       </div>
@@ -97,14 +97,14 @@ export function MfaSettings({ factors, required, next }: { factors: Factor[]; re
       {enroll ? (
         <div className="space-y-4 rounded-[12px] border border-accent/30 bg-accent-soft/40 p-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <li>Ouvre une application d’authentification (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).</li>
-            <li>Scanne ce QR code, ou saisis la clé ci-dessous.</li>
-            <li>Saisis le code à 6 chiffres qu’elle affiche.</li>
+            <li>Ouvrez une application d’authentification (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).</li>
+            <li>Scannez ce QR code, ou saisissez la clé ci-dessous.</li>
+            <li>Saisissez le code à 6 chiffres qu’elle affiche.</li>
           </ol>
           <div className="mx-auto w-44 rounded-[12px] bg-white p-2">
             {/* QR code fourni par Supabase (SVG en data: URL) */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={enroll.qr} alt="QR code à scanner avec ton application d’authentification" className="size-full" />
+            <img src={enroll.qr} alt="QR code à scanner avec votre application d’authentification" className="size-full" />
           </div>
           <p className="text-center text-xs text-muted">
             Clé de secours à saisir à la main : <code className="select-all break-all rounded bg-white px-1.5 py-0.5 font-mono text-[12px] text-ink">{enroll.secret}</code>
@@ -137,7 +137,7 @@ export function MfaSettings({ factors, required, next }: { factors: Factor[]; re
       )}
 
       {active && factors.length < 2 && (
-        <p className="text-xs text-muted">Conseil : enregistre aussi un second appareil (ou une seconde application) pour ne pas être bloqué si tu perds ton téléphone.</p>
+        <p className="text-xs text-muted">Conseil : ajoutez un second appareil en secours.</p>
       )}
 
       {message && (

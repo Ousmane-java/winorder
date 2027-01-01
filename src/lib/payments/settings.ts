@@ -27,7 +27,7 @@ export async function savePaymentSettings(
     },
     { onConflict: 'tenant_id' },
   );
-  if (error) return { ok: false, error: error.code === '23505' ? 'Ce compte Stripe est déjà utilisé par un autre snack.' : 'Enregistrement impossible.' };
+  if (error) return { ok: false, error: error.code === '23505' ? 'Ce compte Stripe est déjà utilisé par un autre restaurant.' : 'Enregistrement impossible.' };
   if (accountChanged) await admin.from('tenants').update({ pay_online_enabled: false }).eq('id', tenantId);
   return { ok: true, accountChanged };
 }

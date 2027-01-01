@@ -22,11 +22,7 @@ export function GroupsEditor({ slug, groups }: { slug: string; groups: AdminGrou
   const [creating, setCreating] = useState(false);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[15px] text-muted">
-          Un groupe regroupe des choix réutilisables (viandes, sauces…). Tu le règles une fois, puis tu le relies à plusieurs produits.
-          La règle ci-dessous est celle par défaut : tu peux la changer pour un produit précis (ex. 2 sauces pour un tacos, 1 pour un burger) dans la fiche du produit.
-        </p>
+      <div className="flex justify-end">
         <Button onClick={() => setCreating(true)} disabled={creating}>
           <Plus className="size-4" aria-hidden />
           Nouveau groupe
@@ -59,7 +55,7 @@ function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string;
   const setOpt = (i: number, change: Partial<DraftOption>) => setOptions((l) => l.map((o, j) => (j === i ? { ...o, ...change } : o)));
 
   const save = () => {
-    if (!fr.trim()) return toast('Donne un nom au groupe.', 'error');
+    if (!fr.trim()) return toast('Donnez un nom au groupe.', 'error');
     if (min > max) return toast('Le minimum ne peut pas dépasser le maximum.', 'error');
     const parsed: GroupInput['options'] = [];
     for (const o of options) {
@@ -146,7 +142,7 @@ function GroupCard({ slug, group, defaultOpen = false, onDone }: { slug: string;
               </label>
             </div>
             <p className="mt-3 text-sm text-muted">
-              « Offerts » : nombre de choix gratuits ; au-delà, le prix de chaque option s’applique. Minimum 0 = facultatif ; minimum 1 ou plus = le client doit choisir (ex. 2 sauces obligatoires).
+              « Offerts » : gratuits, les suivants sont payants. Minimum 0 = facultatif.
             </p>
           </div>
 

@@ -54,7 +54,7 @@ async function main() {
     .from('tenants')
     .insert({
       slug: 'demo',
-      name: 'Snack Démo',
+      name: 'Restaurant Démo',
       status: 'live',
       is_demo: true,
       pay_online_enabled: true,
@@ -66,9 +66,9 @@ async function main() {
       content: {
         hero: {
           eyebrow: { fr: 'Tacos · Burgers · Sandwichs', en: 'Tacos · Burgers · Sandwiches' },
-          title: { fr: 'Faim ? Commande en deux minutes.', en: 'Hungry? Order in two minutes.' },
+          title: { fr: 'Faim ? Commandez en deux minutes.', en: 'Hungry? Order in two minutes.' },
           subtitle: {
-            fr: 'Compose ton tacos, ton burger ou ton sandwich. On te prévient dès que c’est prêt.',
+            fr: 'Composez votre tacos, votre burger ou votre sandwich. On vous prévient dès que c’est prêt.',
             en: 'Build your tacos, burger or sandwich. We’ll tell you as soon as it’s ready.',
           },
         },
@@ -94,7 +94,7 @@ async function main() {
             icon: 'clock',
             title: { fr: 'Un retrait rapide', en: 'Fast pickup' },
             text: {
-              fr: 'Tu vois l’heure de retrait avant de commander, et tu suis ta commande en direct.',
+              fr: 'Vous voyez l’heure de retrait avant de commander, et vous suivez votre commande en direct.',
               en: 'You see the pickup time before ordering, and follow your order live.',
             },
           },
@@ -102,7 +102,7 @@ async function main() {
       },
       phone: '01 23 45 67 89',
       address: '12 rue de l’Exemple, 00000 Ville',
-      instagram: '@snackdemo',
+      instagram: '@restaurantdemo',
       opening_hours: { mon: daily, tue: daily, wed: daily, thu: daily, fri: late, sat: late, sun: daily },
     })
     .select('id')
@@ -120,16 +120,16 @@ async function main() {
   const { error: legalError } = await admin.from('tenant_legal').upsert(
     {
       tenant_id: tenant.id,
-      company_name: 'Snack Démo SARL',
+      company_name: 'Restaurant Démo SARL',
       legal_form: 'SARL (exemple)',
       siret: '12345678900007',
       head_office_address: '12 rue de l’Exemple, 00000 Ville',
       phone: '01 23 45 67 89',
-      contact_email: 'contact@snack-demo.test',
+      contact_email: 'contact@restaurant-demo.test',
       publication_director: 'Prénom Nom (exemple)',
       mediator_name: 'Médiateur de démonstration',
       mediator_website: 'https://mediateur.example.com',
-      privacy_email: 'donnees@snack-demo.test',
+      privacy_email: 'donnees@restaurant-demo.test',
     },
     { onConflict: 'tenant_id' },
   );
@@ -137,7 +137,7 @@ async function main() {
 
   await applyDemoPhotos(admin);
 
-  console.log(`\nSnack de démo prêt : ${products} produits.`);
+  console.log(`\nRestaurant de démo prêt : ${products} produits.`);
   console.log('Site        : http://localhost:3210/fr/demo');
   console.log('Connexion   : http://localhost:3210/login');
   console.log(`  opérateur : ${USERS.operator}`);

@@ -9,11 +9,11 @@ const fr = {
   htmlLang: 'fr',
   demoPath: '/fr/demo',
   meta: {
-    title: 'Winorder by Wincom · La commande en ligne pour les snacks',
+    title: 'Winorder by Wincom · La commande en ligne pour les restaurants',
     description:
-      'Winorder donne à votre snack un site à son image, une commande guidée, le paiement en ligne, un écran de cuisine, et Wincom vous accompagne sur votre marketing et vos réseaux sociaux pour générer plus de commandes.',
-    ogTitle: 'Winorder by Wincom · La commande en ligne pour les snacks',
-    ogDescription: 'Vos clients commandent. Vous cuisinez. Le site, la commande, le paiement, la cuisine et le marketing de votre snack, au même endroit.',
+      'Winorder donne à votre restaurant un site à son image, une commande guidée, le paiement en ligne, un écran de cuisine, et Wincom vous accompagne sur votre marketing et vos réseaux sociaux pour générer plus de commandes.',
+    ogTitle: 'Winorder by Wincom · La commande en ligne pour les restaurants',
+    ogDescription: 'Vos clients commandent. Vous cuisinez. Le site, la commande, le paiement, la cuisine et le marketing de votre restaurant, au même endroit.',
     locale: 'fr_FR',
   },
   nav: {
@@ -35,18 +35,18 @@ const fr = {
     otherLangLabel: 'Switch to English',
   },
   hero: {
-    eyebrow: 'Winorder by Wincom · Commande en ligne pour snacks',
+    eyebrow: 'Winorder by Wincom · Commande en ligne pour restaurants',
     line1: 'Vos clients commandent.',
     line2: 'Vous *cuisinez.*',
-    sub: 'Winorder donne à votre snack **un site à son image**, une commande guidée pour les tacos, burgers et sandwichs, **le paiement en ligne** et un écran de cuisine. Wincom vous aide en plus à **attirer les clients** grâce à vos réseaux sociaux. Installé par nous, prêt en quelques jours.',
+    sub: 'Winorder donne à votre restaurant **un site à son image**, une commande guidée pour les tacos, burgers et sandwichs, **le paiement en ligne** et un écran de cuisine. Wincom vous aide en plus à **attirer les clients** grâce à vos réseaux sociaux. Installé par nous, prêt en quelques jours.',
     cta: 'Demander une démo',
     how: 'Voir comment ça marche',
     points: ['Réponse sous 24 h', 'Premier échange offert', 'Sur place, à emporter, livraison'],
   },
   phone: {
-    iframeTitle: 'Démonstration Winorder : le site de commande d’un snack',
+    iframeTitle: 'Démonstration Winorder : le site de commande d’un restaurant',
     loading: 'Chargement de la démo…',
-    caption: 'C’est un vrai snack de démonstration : **commandez un tacos**.',
+    caption: 'C’est un vrai restaurant de démonstration : **commandez un tacos**.',
     fullscreen: 'Ouvrir en plein écran',
     chips: [
       { title: 'Nouvelle commande', text: 'Payée en ligne · 8,00 €' },
@@ -126,7 +126,7 @@ const fr = {
     eyebrow: 'Fonctions',
     title: 'Tout ce qu’il faut pour vendre. *Rien de plus.*',
     items: [
-      { title: 'Un site à l’image de votre snack', text: 'Couleurs, polices, textes, français et anglais : chaque snack a son propre site, jamais un modèle générique.' },
+      { title: 'Un site à l’image de votre restaurant', text: 'Couleurs, polices, textes, français et anglais : chaque restaurant a son propre site, jamais un modèle générique.' },
       { title: 'Une commande guidée, sans erreur', text: 'Vous fixez les règles (2 viandes, 2 sauces, un menu…). Winorder les fait respecter, y compris côté serveur : le client ne peut pas se tromper.' },
       { title: 'Sur place, à emporter ou livraison', text: 'Au clic sur « Je passe ma commande », le client choisit. Pour la livraison, il est renvoyé vers votre plateforme (Uber Eats, Deliveroo ou autre, une ou plusieurs).' },
       { title: 'Paiement en ligne ou au comptoir', text: 'Carte, Apple Pay, Google Pay, ou espèces au comptoir : le client choisit. L’argent arrive sur votre compte.' },
@@ -148,7 +148,7 @@ const fr = {
     note: 'Accompagnement proposé par Wincom, selon la formule choisie. Nous ne promettons pas de chiffres : nous mesurons et nous ajustons avec vous.',
     cta: 'Parler marketing avec nous',
     mock: {
-      handle: '@votre_snack',
+      handle: '@votre_restaurant',
       reel: 'Le tacos du jour, en direct.',
       reelCta: 'Commandez via le lien en bio',
       story: 'Nouveau : commandez en ligne',
@@ -163,12 +163,12 @@ const fr = {
     eyebrow: 'Méthode',
     title: 'De la démo à la *première commande.*',
     items: [
-      { title: 'On se parle', text: 'Une démo courte, sans engagement. Vous voyez Winorder avec un vrai snack et vous posez toutes vos questions.' },
+      { title: 'On se parle', text: 'Une démo courte, sans engagement. Vous voyez Winorder avec un vrai restaurant et vous posez toutes vos questions.' },
       { title: 'On configure tout', text: 'Votre carte, vos prix, vos photos, vos couleurs : c’est nous qui saisissons les données et qui réglons les règles de commande.' },
       { title: 'Vous êtes en ligne', text: 'On prend en main l’écran de cuisine avec votre équipe, et les premières commandes arrivent. Côté marketing, on lance votre plan de contenu.' },
     ],
     outro: 'Vous n’avez rien à installer ni à configurer.',
-    outroLink: 'Parlons de votre snack',
+    outroLink: 'Parlons de votre restaurant',
   },
   calc: {
     eyebrow: 'Calculateur',
@@ -199,7 +199,7 @@ const fr = {
   pricing: {
     eyebrow: 'Tarif',
     title: 'Un prix clair, *annoncé avant de commencer.*',
-    intro: 'Pas de surprise : vous recevez le tarif par écrit sous 24 h, adapté à la taille de votre snack.',
+    intro: 'Pas de surprise : vous recevez le tarif par écrit sous 24 h, adapté à la taille de votre restaurant.',
     cards: [
       { title: 'Mise en place', text: 'Votre site, votre carte, vos photos et vos règles de commande, configurés par notre équipe. Vous n’avez rien à saisir.' },
       { title: 'Abonnement', text: 'Hébergement, sécurité, mises à jour et assistance. Vous savez ce que vous payez chaque mois.' },
@@ -215,7 +215,7 @@ const fr = {
       { q: 'Faut-il un terminal de paiement ?', a: 'Non pour la commande en ligne : le client paie sur son téléphone. Au comptoir, vous encaissez comme aujourd’hui (espèces ou terminal) et vous touchez « Payé » sur la tablette.' },
       { q: 'Et la livraison ?', a: 'Winorder gère la commande sur place et à emporter. Pour la livraison, votre site renvoie vers la plateforme que vous avez choisie (Uber Eats, Deliveroo ou une autre, une ou plusieurs) : le client choisit au moment de commander, et vous gérez la livraison comme aujourd’hui.' },
       { q: 'Faites-vous aussi mes réseaux sociaux ?', a: 'Wincom vous accompagne sur la stratégie marketing et les contenus, selon la formule choisie : un plan clair, des idées de publications, un rythme tenable, et le lien de commande partout. Parlons-en pendant la démo pour voir ce dont vous avez besoin.' },
-      { q: 'Qui reçoit l’argent des paiements en ligne ?', a: 'Vous. Les paiements sont versés sur le compte bancaire de votre snack via Stripe, le service de paiement utilisé par des millions d’entreprises.' },
+      { q: 'Qui reçoit l’argent des paiements en ligne ?', a: 'Vous. Les paiements sont versés sur le compte bancaire de votre restaurant via Stripe, le service de paiement utilisé par des millions d’entreprises.' },
       { q: 'Combien de temps pour être en ligne ?', a: 'Quelques jours en général, le temps de rassembler votre carte, vos prix et vos photos. C’est nous qui saisissons tout : vous n’avez rien à configurer.' },
       { q: 'Puis-je modifier ma carte moi-même ?', a: 'Oui : prix, ruptures, horaires, photos, nouvelles sauces. Les règles de composition (nombre de viandes, de sauces…) sont réglées par notre équipe pour éviter les erreurs, et changées à votre demande.' },
       { q: 'Que se passe-t-il si Internet coupe ?', a: 'Les commandes en ligne s’interrompent le temps de la coupure et l’écran de cuisine vous prévient. Au comptoir, vous continuez comme d’habitude.' },
@@ -225,14 +225,14 @@ const fr = {
   },
   demo: {
     eyebrow: 'Votre démo',
-    title: 'Voyez Winorder *sur votre snack.*',
+    title: 'Voyez Winorder *sur votre restaurant.*',
     intro: 'Dites-nous où vous en êtes. Nous vous répondons sous 24 h et nous vous montrons Winorder avec un exemple proche de votre carte.',
     points: ['Réponse sous 24 h', 'Premier échange offert', 'Sans engagement'],
   },
   form: {
     aria: 'Demande de démo',
     name: 'Votre prénom',
-    snack: 'Nom du snack',
+    snack: 'Nom du restaurant',
     city: 'Ville',
     phone: 'Téléphone ou WhatsApp',
     email: 'E-mail (facultatif si téléphone)',
@@ -256,7 +256,7 @@ const fr = {
     sending: 'Envoi…',
     small: 'Réponse sous 24 h · Premier échange offert · Sans engagement',
     thanks: 'Merci{name} ! *On vous répond sous 24 h.*',
-    thanksText: 'Nous préparons la démo avec un exemple proche de votre snack. En attendant, vous pouvez déjà commander un tacos dans la démo en haut de la page.',
+    thanksText: 'Nous préparons la démo avec un exemple proche de votre restaurant. En attendant, vous pouvez déjà commander un tacos dans la démo en haut de la page.',
     errors: {
       invalid: 'Vérifiez les champs, puis réessayez.',
       contact: 'Laissez-nous au moins un téléphone ou un e-mail pour vous répondre.',
@@ -323,7 +323,7 @@ const fr = {
           h: 'Quelles données collectons-nous ?',
           p: ['Uniquement celles que vous saisissez dans le formulaire de demande de démonstration :'],
           l: [
-            'votre prénom, le nom de votre snack et votre ville ;',
+            'votre prénom, le nom de votre restaurant et votre ville ;',
             'votre téléphone (ou WhatsApp) et/ou votre e-mail ;',
             'la façon dont vous prenez vos commandes aujourd’hui et, si vous le souhaitez, un message ;',
             'la date de votre demande et votre consentement. Pour limiter les abus, nous conservons aussi une empreinte technique anonymisée de votre connexion (non réversible).',
@@ -345,11 +345,11 @@ const en: Mk = {
   htmlLang: 'en',
   demoPath: '/en/demo',
   meta: {
-    title: 'Winorder by Wincom · Online ordering for snack shops',
+    title: 'Winorder by Wincom · Online ordering for restaurants',
     description:
-      'Winorder gives your snack shop a branded website, guided ordering, online payment and a kitchen screen, and Wincom helps with your marketing and social media to bring in more orders.',
-    ogTitle: 'Winorder by Wincom · Online ordering for snack shops',
-    ogDescription: 'Your customers order. You cook. Your shop’s website, ordering, payment, kitchen and marketing, all in one place.',
+      'Winorder gives your restaurant a branded website, guided ordering, online payment and a kitchen screen, and Wincom helps with your marketing and social media to bring in more orders.',
+    ogTitle: 'Winorder by Wincom · Online ordering for restaurants',
+    ogDescription: 'Your customers order. You cook. Your restaurant’s website, ordering, payment, kitchen and marketing, all in one place.',
     locale: 'en_GB',
   },
   nav: {
@@ -371,18 +371,18 @@ const en: Mk = {
     otherLangLabel: 'Passer en français',
   },
   hero: {
-    eyebrow: 'Winorder by Wincom · Online ordering for snack shops',
+    eyebrow: 'Winorder by Wincom · Online ordering for restaurants',
     line1: 'Your customers order.',
     line2: 'You *cook.*',
-    sub: 'Winorder gives your shop **a website that looks like you**, guided ordering for tacos, burgers and sandwiches, **online payment** and a kitchen screen. Wincom also helps you **attract customers** through your social media. Set up by us, ready in a few days.',
+    sub: 'Winorder gives your restaurant **a website that looks like you**, guided ordering for tacos, burgers and sandwiches, **online payment** and a kitchen screen. Wincom also helps you **attract customers** through your social media. Set up by us, ready in a few days.',
     cta: 'Request a demo',
     how: 'See how it works',
     points: ['Reply within 24 h', 'First conversation free', 'Eat in, takeaway, delivery'],
   },
   phone: {
-    iframeTitle: 'Winorder demo: a snack shop’s ordering website',
+    iframeTitle: 'Winorder demo: a restaurant’s ordering website',
     loading: 'Loading the demo…',
-    caption: 'It’s a real demo shop: **order a tacos**.',
+    caption: 'It’s a real demo restaurant: **order a tacos**.',
     fullscreen: 'Open full screen',
     chips: [
       { title: 'New order', text: 'Paid online · €8.00' },
@@ -462,7 +462,7 @@ const en: Mk = {
     eyebrow: 'Features',
     title: 'Everything you need to sell. *Nothing more.*',
     items: [
-      { title: 'A website that looks like your shop', text: 'Colours, fonts, text, French and English: every shop gets its own website, never a generic template.' },
+      { title: 'A website that looks like your restaurant', text: 'Colours, fonts, text, French and English: every restaurant gets its own website, never a generic template.' },
       { title: 'Guided ordering, no mistakes', text: 'You set the rules (2 meats, 2 sauces, a meal…). Winorder enforces them, including on the server: the customer can’t get it wrong.' },
       { title: 'Eat in, takeaway or delivery', text: 'When the customer taps “Order”, they choose. For delivery, they’re sent to your platform (Uber Eats, Deliveroo or another, one or several).' },
       { title: 'Pay online or at the counter', text: 'Card, Apple Pay, Google Pay, or cash at the counter: the customer chooses. The money lands in your account.' },
@@ -484,7 +484,7 @@ const en: Mk = {
     note: 'Support provided by Wincom, depending on the plan you choose. We don’t promise numbers: we measure and adjust with you.',
     cta: 'Talk marketing with us',
     mock: {
-      handle: '@your_snack',
+      handle: '@your_restaurant',
       reel: 'Today’s tacos, live.',
       reelCta: 'Order via the link in bio',
       story: 'New: order online',
@@ -499,12 +499,12 @@ const en: Mk = {
     eyebrow: 'Method',
     title: 'From demo to your *first order.*',
     items: [
-      { title: 'We talk', text: 'A short demo, no commitment. You see Winorder with a real shop and ask every question you have.' },
+      { title: 'We talk', text: 'A short demo, no commitment. You see Winorder with a real restaurant and ask every question you have.' },
       { title: 'We set everything up', text: 'Your menu, prices, photos, colours: we enter the data and set the ordering rules ourselves.' },
       { title: 'You’re live', text: 'We walk your team through the kitchen screen and the first orders come in. On the marketing side, we launch your content plan.' },
     ],
     outro: 'You have nothing to install or configure.',
-    outroLink: 'Let’s talk about your shop',
+    outroLink: 'Let’s talk about your restaurant',
   },
   calc: {
     eyebrow: 'Calculator',
@@ -535,7 +535,7 @@ const en: Mk = {
   pricing: {
     eyebrow: 'Pricing',
     title: 'A clear price, *given before you start.*',
-    intro: 'No surprises: you receive the price in writing within 24 hours, adapted to the size of your shop.',
+    intro: 'No surprises: you receive the price in writing within 24 hours, adapted to the size of your restaurant.',
     cards: [
       { title: 'Setup', text: 'Your website, menu, photos and ordering rules, configured by our team. You enter nothing yourself.' },
       { title: 'Subscription', text: 'Hosting, security, updates and support. You know what you pay each month.' },
@@ -551,24 +551,24 @@ const en: Mk = {
       { q: 'Do I need a card terminal?', a: 'Not for online orders: the customer pays on their phone. At the counter, you take payment as you do today (cash or terminal) and tap “Paid” on the tablet.' },
       { q: 'What about delivery?', a: 'Winorder handles eat-in and takeaway orders. For delivery, your site sends customers to the platform you chose (Uber Eats, Deliveroo or another, one or several): they choose when ordering, and you run delivery as you do today.' },
       { q: 'Do you also handle my social media?', a: 'Wincom supports you on marketing strategy and content, depending on the plan you choose: a clear plan, post ideas, a rhythm you can keep, and your ordering link everywhere. Let’s talk about it during the demo to see what you need.' },
-      { q: 'Who receives the money from online payments?', a: 'You do. Payments go to your shop’s bank account through Stripe, the payment service used by millions of businesses.' },
+      { q: 'Who receives the money from online payments?', a: 'You do. Payments go to your restaurant’s bank account through Stripe, the payment service used by millions of businesses.' },
       { q: 'How long until we’re live?', a: 'A few days in general, the time to gather your menu, prices and photos. We enter everything: you have nothing to configure.' },
       { q: 'Can I edit my menu myself?', a: 'Yes: prices, sold-out items, opening hours, photos, new sauces. The composition rules (number of meats, sauces…) are set by our team to avoid mistakes, and changed on request.' },
       { q: 'What happens if the internet goes down?', a: 'Online orders pause during the outage and the kitchen screen warns you. At the counter, you carry on as usual.' },
-      { q: 'Are my data and my customers’ data protected?', a: 'Yes: secure connection everywhere, role-based access, each shop’s data kept separate, prices recalculated on the server. We never see card numbers: Stripe handles them.' },
+      { q: 'Are my data and my customers’ data protected?', a: 'Yes: secure connection everywhere, role-based access, each restaurant’s data kept separate, prices recalculated on the server. We never see card numbers: Stripe handles them.' },
       { q: 'I already have a website, is that a problem?', a: 'No. Winorder can complement it: your current site links to your ordering page.' },
     ],
   },
   demo: {
     eyebrow: 'Your demo',
-    title: 'See Winorder *on your shop.*',
+    title: 'See Winorder *on your restaurant.*',
     intro: 'Tell us where you are. We reply within 24 hours and show you Winorder with an example close to your menu.',
     points: ['Reply within 24 h', 'First conversation free', 'No commitment'],
   },
   form: {
     aria: 'Demo request',
     name: 'Your first name',
-    snack: 'Shop name',
+    snack: 'Restaurant name',
     city: 'City',
     phone: 'Phone or WhatsApp',
     email: 'Email (optional if phone)',
@@ -592,7 +592,7 @@ const en: Mk = {
     sending: 'Sending…',
     small: 'Reply within 24 h · First conversation free · No commitment',
     thanks: 'Thank you{name}! *We’ll reply within 24 hours.*',
-    thanksText: 'We’re preparing the demo with an example close to your shop. Meanwhile, you can already order a tacos in the demo at the top of the page.',
+    thanksText: 'We’re preparing the demo with an example close to your restaurant. Meanwhile, you can already order a tacos in the demo at the top of the page.',
     errors: {
       invalid: 'Please check the fields and try again.',
       contact: 'Please leave at least a phone number or an email so we can reply.',
@@ -659,7 +659,7 @@ const en: Mk = {
           h: 'What data do we collect?',
           p: ['Only what you enter in the demo request form:'],
           l: [
-            'your first name, your shop’s name and your city;',
+            'your first name, your restaurant’s name and your city;',
             'your phone (or WhatsApp) and/or your email;',
             'how you take your orders today and, if you wish, a message;',
             'the date of your request and your consent. To limit abuse, we also keep an anonymised technical fingerprint of your connection (not reversible).',
@@ -669,7 +669,7 @@ const en: Mk = {
         { h: 'How long do we keep it?', p: ['A maximum of 3 years after our last exchange with you, then it is deleted. You can ask for its deletion at any time.'] },
         { h: 'Who has access?', p: ['The {company} team only. Data is stored with our technical providers (hosting and database), who act on our instructions and don’t use it for their own purposes.'] },
         { h: 'Your rights', p: ['You can request access to your data, its correction, deletion, restriction of or objection to its processing, and withdraw your consent at any time, by writing to the address above. You may also lodge a complaint with the CNIL (cnil.fr) or your local data protection authority.'] },
-        { h: 'Cookies and trackers', p: ['This site uses no analytics or advertising cookies. It only remembers, in your browser, your display preference (light or dark) and your language. The demo embedded in the page is a test shop: its basket is kept locally on your device.'] },
+        { h: 'Cookies and trackers', p: ['This site uses no analytics or advertising cookies. It only remembers, in your browser, your display preference (light or dark) and your language. The demo embedded in the page is a test restaurant: its basket is kept locally on your device.'] },
       ],
     },
   },

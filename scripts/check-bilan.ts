@@ -90,7 +90,7 @@ function rules() {
   assert.equal(businessDate(new Date('2026-07-01T21:59:59Z'), TZ), '2026-07-01');
   assert.equal(businessDate(new Date('2026-07-01T22:00:00Z'), TZ), '2026-07-02');
   assert.equal(businessDate(new Date('2026-11-24T03:30:00Z'), 'America/Martinique'), '2026-11-23');
-  ok('changement de jour à minuit, heure du snack (hiver, été, autre fuseau)');
+  ok('changement de jour à minuit, heure du restaurant (hiver, été, autre fuseau)');
   const hourOf = (iso: string) => buildReport([fake({ createdAt: iso })], { timeZone: TZ, from: '2026-01-01', to: '2026-12-31' }).hours.findIndex((h) => h.orders === 1);
   const rep = (iso: string, date: string) => buildReport([fake({ createdAt: iso, businessDate: date })], { timeZone: TZ, from: date, to: date }).hours.findIndex((h) => h.orders === 1);
   assert.equal(rep('2026-07-01T22:30:00Z', '2026-07-02'), 0);
@@ -379,7 +379,7 @@ async function database() {
     const { data: other } = await admin.from('tenants').select('id').eq('slug', 'demo').single();
     const foreign = await loadOrdersBetween(other!.id, '2026-09-01', '2026-09-01', false);
     assert.equal(foreign.filter((o) => o.id === big[0]!.id).length, 0);
-    ok('chaque snack ne voit que ses propres commandes');
+    ok('chaque restaurant ne voit que ses propres commandes');
 
     // ---- annuler l'encaissement
     const mk = (status: ReportOrder['status'], pay: ReportOrder['paymentStatus'], method: 'counter' | 'online') =>
@@ -424,7 +424,7 @@ async function database() {
     ok('refusé : déjà remise, payée en ligne (l\'argent est chez Stripe, elle reste payée), annulée, pas encore encaissée, double clic');
     assert.deepEqual(await run(c2, other!.id), { ok: false, error: 'stale' });
     assert.deepEqual(await run('00000000-0000-4000-8000-000000000000'), { ok: false, error: 'stale' });
-    ok('on ne peut pas toucher la commande d\'un autre snack, ni une commande inexistante');
+    ok('on ne peut pas toucher la commande d\'un autre restaurant, ni une commande inexistante');
 
     assert.deepEqual([mayUncollect('manager'), mayUncollect('staff'), mayUncollect('operator')], [true, false, false]);
     ok('droits : seul le gérant peut annuler un encaissement (ni l\'équipe, ni l\'opérateur)');

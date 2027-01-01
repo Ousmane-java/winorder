@@ -40,10 +40,10 @@ async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'param
   return (
     <>
       <div className="print:hidden">
-        <PageHeader title="Partager mon site" description="Le lien et le QR code à afficher : le client scanne et commande." />
+        <PageHeader title="Partager mon site" />
         {local && (
           <p className="mb-6 rounded-card border border-warn/30 bg-warn-soft p-4 text-sm font-medium text-warn">
-            Ces liens pointent vers ton environnement de test. Avant d’imprimer, vérifie qu’ils portent bien l’adresse définitive du site.
+            Ces liens pointent vers votre environnement de test. Avant d’imprimer, vérifiez qu’ils portent bien l’adresse définitive du site.
           </p>
         )}
       </div>
@@ -52,7 +52,7 @@ async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'param
           <Card key={l.lang} title={l.title} description={l.url}>
             <div className="mx-auto w-full max-w-64 rounded-card border border-line bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: codes[i]! }} />
             <p className="mt-4 text-center text-lg font-extrabold print:text-3xl">{access.tenant.name}</p>
-            <p className="mb-5 text-center text-sm text-muted print:text-xl">{l.lang === 'fr' ? 'Scanne pour commander' : 'Scan to order'}</p>
+            <p className="mb-5 text-center text-sm text-muted print:text-xl">{l.lang === 'fr' ? 'Scannez pour commander' : 'Scan to order'}</p>
             <ShareActions url={l.url} svg={codes[i]!} filename={`qr-${slug}-${l.lang}.svg`} />
           </Card>
         ))}

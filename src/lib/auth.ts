@@ -150,7 +150,7 @@ export async function requireAccess(slug: string, min: Role = 'staff'): Promise<
  */
 export async function requireOperational(slug: string, min: Role = 'staff'): Promise<Access> {
   const access = await requireAccess(slug, min);
-  if (access.role === 'operator') redirect(`/console/snacks/${slug}`);
+  if (access.role === 'operator') redirect(`/console/restaurants/${slug}`);
   return access;
 }
 

@@ -63,7 +63,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
     if (!nameFr.trim()) return setError('Le nom du produit est obligatoire.');
     if (cents === null) return setError('Le prix est invalide (ex. 8,50).');
     if (hasMenu && extra === null) return setError('Le supplément du menu est invalide (ex. 3,50).');
-    if (!categoryId) return setError('Choisis une catégorie.');
+    if (!categoryId) return setError('Choisissez une catégorie.');
 
     start(async () => {
       const res = await saveProduct(slug, {
@@ -147,7 +147,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
             </div>
           </Card>
 
-          <Card title="Origine de la viande" description="Obligatoire en restauration, y compris à emporter : indique d’où vient la viande (ex. « Bœuf : France »). Affichée sur ton site. Laisse vide pour un produit sans viande.">
+          <Card title="Origine de la viande" description="Obligatoire pour la viande (ex. « Bœuf : France »).">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Origine (français)" htmlFor="p-origin-fr">
                 <Input id="p-origin-fr" value={originFr} onChange={(e) => setOriginFr(e.target.value)} maxLength={100} placeholder="Bœuf : France" />
@@ -173,13 +173,13 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
                     <Input id="p-menu" value={menuExtra} onChange={(e) => setMenuExtra(e.target.value)} inputMode="decimal" className="max-w-40" />
                   </Field>
                 ) : (
-                  <p className="text-sm text-muted">Le client pourra aussi choisir « En menu » (produit + frites + boisson).</p>
+                  <p className="text-sm text-muted">Menu : produit + frites + boisson.</p>
                 )}
               </div>
             </div>
           </Card>
 
-          <Card title="Ingrédients retirables" description="Le client pourra choisir « Sans … » (gratuit). Ex. oignon, cornichon, cheddar.">
+          <Card title="Ingrédients retirables" description="Ex. oignon, cornichon, cheddar.">
             <div className="space-y-2">
               {ingredients.map((ing, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -201,7 +201,6 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
 
           <Card
             title="Choix proposés au client"
-            description="Les étapes de la commande : viandes, sauces, boisson… Pour chaque choix, tu décides s’il est obligatoire et combien le client peut en prendre."
           >
             {links.length === 0 && <p className="text-sm text-muted">Aucun choix : le produit s’ajoute directement au panier.</p>}
             <ul className="space-y-3">
@@ -278,7 +277,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
               <label className="flex items-center justify-between gap-4">
                 <span>
                   <span className="block font-bold">Disponible</span>
-                  <span className="text-sm text-muted">Désactive pour une rupture</span>
+                  <span className="text-sm text-muted">Désactivez pour une rupture</span>
                 </span>
                 <Switch label="Disponible" checked={available} onChange={setAvailable} />
               </label>
@@ -325,7 +324,7 @@ export function ProductEditor({ slug, categories, groups, product, links: initia
             </label>
             {!noAllergen && allergens.length === 0 && (
               <p role="status" className="mt-3 rounded-[10px] bg-warn-soft px-3 py-2 text-sm font-semibold text-warn">
-                Non renseigné : ton site affiche « demande à l’équipe avant de commander ».
+                Non renseigné : votre site affiche « demandez à l’équipe avant de commander ».
               </p>
             )}
           </Card>

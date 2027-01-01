@@ -210,7 +210,7 @@ async function security() {
 
   const products = await anon.from('products').select('id').limit(1);
   assert.ok((products.data?.length ?? 0) > 0);
-  ok('un visiteur peut lire la carte d’un snack en ligne');
+  ok('un visiteur peut lire la carte d’un restaurant en ligne');
 
   const forced = await anon.from('products').update({ price_cents: 1 }).neq('id', '00000000-0000-0000-0000-000000000000').select('id');
   assert.equal(forced.data?.length ?? 0, 0);
@@ -239,7 +239,7 @@ async function security() {
   assert.ok(!login.error);
   const mine = await manager.from('orders').select('customer_name');
   assert.ok(!(mine.data ?? []).some((r) => r.customer_name === 'Secret'));
-  ok('le gérant du snack A ne voit pas les commandes du snack B');
+  ok('le gérant du restaurant A ne voit pas les commandes du restaurant B');
   // l'opérateur de la plateforme gère la plateforme : même avec sa propre session, la base ne lui donne aucune commande
   const operator = createClient<Database>(url, anonKey, opts);
   const opLogin = await operator.auth.signInWithPassword({ email: 'operateur@winorder.test', password: 'Demo1234!snack' });
@@ -249,7 +249,7 @@ async function security() {
     const read = await operator.from(table).select('*').limit(1);
     assert.equal(read.data?.length ?? 0, 0, `l'opérateur lit ${table}`);
   }
-  ok('l’opérateur ne lit aucune commande de snack, même directement dans la base');
+  ok('l’opérateur ne lit aucune commande de restaurant, même directement dans la base');
   const members = await manager.from('tenant_members').select('user_id');
   assert.ok((members.data ?? []).every((m) => m.user_id === login.data.user!.id));
   ok('le gérant ne voit que sa propre appartenance');
@@ -278,7 +278,7 @@ async function security() {
   ok('journal, support, annonces, facturation, appareils bloqués, interrupteur général et statistiques globales : inaccessibles depuis un navigateur');
   const hack = await manager.from('tenants').update({ name: 'Piraté' }).eq('slug', 'demo').select('id');
   assert.equal(hack.data?.length ?? 0, 0);
-  ok('le gérant ne peut pas modifier le snack directement depuis le navigateur');
+  ok('le gérant ne peut pas modifier le restaurant directement depuis le navigateur');
 
   await admin.from('tenants').delete().eq('slug', 'check-other');
 }
@@ -423,7 +423,7 @@ async function payments() {
     const rReal = await createOrder(base(), client);
     assert.ok(!rReal.ok && rReal.error === 'payment');
     await admin.from('tenants').update({ is_demo: true }).eq('id', t.id);
-    ok('un snack réel ne peut jamais utiliser la fausse carte de démonstration');
+    ok('un restaurant réel ne peut jamais utiliser la fausse carte de démonstration');
 
     // 9ter. pause d'un snack : refusée côté serveur, avec la raison lue par le site
     await admin.from('tenants').update({ ordering_enabled: false, pause_message: { fr: 'Panne du four', en: 'Oven down' } }).eq('id', t.id);
@@ -438,7 +438,7 @@ async function payments() {
     assert.equal(toPublicTenant((await admin.from('tenants').select('*').eq('id', t.id).single()).data!).settings.pauseMessage, null);
     const resumed = await createOrder(base({ paymentMethod: 'counter' }), client);
     assert.ok(resumed.ok);
-    ok('snack en pause : commande refusée, raison lue par le site, effacée à la reprise');
+    ok('restaurant en pause : commande refusée, raison lue par le site, effacée à la reprise');
 
     // 10. panier invalide : les lignes fautives sont désignées
     await admin.from('tenants').update({ pay_online_enabled: true }).eq('id', t.id);
@@ -480,7 +480,7 @@ async function closures() {
   assert.equal(parseClosures(null).length, 0);
   assert.equal(formatYmd('2026-12-26', 'fr', 1), '27 décembre');
   assert.equal(formatYmd('2026-12-31', 'en', 1), '1 January');
-  ok('fermetures : validation, bornes incluses, fuseau du snack, formats de date');
+  ok('fermetures : validation, bornes incluses, fuseau du restaurant, formats de date');
 
   const none = parseContent({}, 'Demo');
   assert.equal(none.notice, null);
@@ -627,7 +627,7 @@ async function promos() {
 }
 
 async function abuseGuard() {
-  console.log('Anti-abus des commandes (Wi-Fi du snack)');
+  console.log('Anti-abus des commandes (Wi-Fi du restaurant)');
   const { data: tenant } = await admin.from('tenants').select('*').eq('slug', 'demo').single();
   const t = tenant!;
   const allDay = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, [['00:00', '23:59']]]));
@@ -659,13 +659,13 @@ async function abuseGuard() {
 
     // 3. même Wi-Fi (même adresse), même modèle de téléphone, appareils différents : aucune gêne
     for (let i = 0; i < 7; i++) assert.ok((await place('198.51.100.2', { paymentMethod: 'online', deviceId: crypto.randomUUID() }, 'iPhone-identique')).ok, `téléphone n°${i + 1}`);
-    ok('plusieurs clients sur le Wi-Fi du snack, même modèle de téléphone : tous peuvent commander');
+    ok('plusieurs clients sur le Wi-Fi du restaurant, même modèle de téléphone : tous peuvent commander');
 
     // 4. plafond du réseau : vise les envois automatiques, très au-dessus d'un usage réel
     for (let i = 0; i < 40; i++) assert.ok((await place('198.51.100.3', { deviceId: crypto.randomUUID() })).ok, `réseau n°${i + 1}`);
     const flood = await place('198.51.100.3', { deviceId: crypto.randomUUID() });
     assert.ok(!flood.ok && flood.error === 'rate_limited');
-    ok('plafond par réseau : 40 commandes en attente en 30 minutes, jamais atteint par un vrai snack');
+    ok('plafond par réseau : 40 commandes en attente en 30 minutes, jamais atteint par un vrai restaurant');
 
     // 5. RGPD : l'empreinte réseau part avec les autres données personnelles
     const old = await place('198.51.100.4');
@@ -726,7 +726,7 @@ function cartSharing() {
 
   // les snacks ne se mélangent pas
   assert.deepEqual(store.get('autre'), []);
-  ok('chaque snack a son propre panier');
+  ok('chaque restaurant a son propre panier');
   stop();
 
   // rechargement de la page : on relit ce qui est enregistré ; contenu abîmé = panier vide, jamais d'erreur

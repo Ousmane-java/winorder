@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'Mot de passe oublié' };
 
 export default function ForgotPage() {
   return (
-    <AuthShell title="Mot de passe oublié ?" subtitle="Indique l’adresse e-mail de ton compte, on t’envoie un lien pour en choisir un nouveau.">
+    <AuthShell title="Mot de passe oublié ?">
       <ForgotForm />
     </AuthShell>
   );

@@ -24,7 +24,7 @@ export function UserActions({ id, email, isOperator, banned, isSelf }: Props) {
       router.refresh();
     });
 
-  if (isSelf) return <span className="text-xs text-muted">C’est toi</span>;
+  if (isSelf) return <span className="text-xs text-muted">C’est vous</span>;
 
   return (
     <div className="space-y-2">
@@ -88,7 +88,7 @@ export function UserActions({ id, email, isOperator, banned, isSelf }: Props) {
               {copied ? 'Copié' : 'Copier'}
             </button>
           </div>
-          <p className="mt-1.5 text-xs text-muted">Transmets-le de façon sûre. La personne devra en choisir un nouveau dès sa première connexion.</p>
+          <p className="mt-1.5 text-xs text-muted">Transmettez-le de façon sûre. La personne devra en choisir un nouveau dès sa première connexion.</p>
         </div>
       )}
     </div>

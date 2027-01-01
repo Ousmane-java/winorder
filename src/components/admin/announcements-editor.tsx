@@ -26,7 +26,7 @@ export function AnnouncementsEditor({ slug, initial }: { slug: string; initial: 
 
   return (
     <div className="space-y-6">
-      <Card title="Bandeau d’information" description="Un message tout en haut de ton site, vu par tous les clients : promo du jour, plat épuisé, délai exceptionnel… Laisse vide pour ne rien afficher.">
+      <Card title="Bandeau d’information" description="Affiché en haut de votre site.">
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Message (français)" htmlFor="n-fr">
@@ -36,13 +36,13 @@ export function AnnouncementsEditor({ slug, initial }: { slug: string; initial: 
               <Input id="n-en" value={v.notice.text.en ?? ''} maxLength={140} onChange={(e) => setV((p) => ({ ...p, notice: { ...p.notice, text: { ...p.notice.text, en: e.target.value } } }))} placeholder="E.g. Today: free XL tacos from €20!" />
             </Field>
           </div>
-          <Field label="Affiché jusqu’au (inclus)" hint="Facultatif — le bandeau disparaît de lui-même après cette date." htmlFor="n-until">
+          <Field label="Affiché jusqu’au (inclus)" hint="Facultatif" htmlFor="n-until">
             <Input id="n-until" type="date" value={v.notice.until} onChange={(e) => setV((p) => ({ ...p, notice: { ...p.notice, until: e.target.value } }))} className="w-48" />
           </Field>
         </div>
       </Card>
 
-      <Card title="Message dans le panier" description="Une petite phrase vue au moment de commander : « sauce maison offerte dès 15 € », « pensez à votre boisson »… Laisse vide pour ne rien afficher.">
+      <Card title="Message dans le panier">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Message (français)" htmlFor="c-fr">
             <Input id="c-fr" value={v.cartMessage.fr} maxLength={140} onChange={(e) => setV((p) => ({ ...p, cartMessage: { ...p.cartMessage, fr: e.target.value } }))} />

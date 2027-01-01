@@ -40,7 +40,7 @@ async function Domains() {
   const toAdd = custom.filter((d) => d.status === 'verified' && d.hosting_state !== 'ok');
   return (
     <>
-      <PageHeader title="Domaines" description="Les adresses web des snacks." />
+      <PageHeader title="Domaines" />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <Stat label="Domaines personnalisés" value={String(custom.length)} />
@@ -51,22 +51,22 @@ async function Domains() {
 
       <Card title="Configuration du serveur" className="mt-6">
         <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-          <div><dt className="font-bold">Adresses automatiques</dt><dd className="text-muted">{cfg.rootDomain ? `<snack>.${cfg.rootDomain}` : 'non configurées (PLATFORM_ROOT_DOMAIN absent) : le site reste sur /fr/<snack>'}</dd></div>
+          <div><dt className="font-bold">Adresses automatiques</dt><dd className="text-muted">{cfg.rootDomain ? `<restaurant>.${cfg.rootDomain}` : 'non configurées (PLATFORM_ROOT_DOMAIN absent) : le site reste sur /fr/<restaurant>'}</dd></div>
           <div><dt className="font-bold">Adresse de la plateforme</dt><dd className="text-muted">{cfg.siteOrigin ?? 'non configurée (NEXT_PUBLIC_SITE_URL)'}</dd></div>
-          <div><dt className="font-bold">Hébergeur</dt><dd className="text-muted">{hosting.mode === 'vercel' ? 'API Vercel branchée : les domaines vérifiés sont ajoutés automatiquement.' : 'Mode manuel : ajoute chaque domaine vérifié dans le tableau de bord de l’hébergeur, puis marque-le « Ajouté ».'}</dd></div>
-          <div><dt className="font-bold">Apple Pay</dt><dd className="text-muted">{applePay ? 'Enregistrement automatique chez Stripe activé.' : 'Mode manuel : enregistre le domaine dans Stripe (Paramètres > Moyens de paiement > Domaines), puis marque « Apple Pay fait ».'}</dd></div>
-          <div><dt className="font-bold">Cible DNS donnée aux snacks</dt><dd className="text-muted">CNAME {cfg.cnameTargets.join(', ')} · A {cfg.apexIps.join(', ')}</dd></div>
+          <div><dt className="font-bold">Hébergeur</dt><dd className="text-muted">{hosting.mode === 'vercel' ? 'API Vercel branchée : les domaines vérifiés sont ajoutés automatiquement.' : 'Mode manuel : ajoutez chaque domaine vérifié dans le tableau de bord de l’hébergeur, puis marquez-le « Ajouté ».'}</dd></div>
+          <div><dt className="font-bold">Apple Pay</dt><dd className="text-muted">{applePay ? 'Enregistrement automatique chez Stripe activé.' : 'Mode manuel : enregistrez le domaine dans Stripe (Paramètres > Moyens de paiement > Domaines), puis marquez « Apple Pay fait ».'}</dd></div>
+          <div><dt className="font-bold">Cible DNS donnée aux restaurants</dt><dd className="text-muted">CNAME {cfg.cnameTargets.join(', ')} · A {cfg.apexIps.join(', ')}</dd></div>
         </dl>
       </Card>
 
       <Card title="Tous les domaines" className="mt-6" padded={false}>
         {rows.length === 0 ? (
-          <p className="p-5 text-sm text-muted">Aucun domaine pour l’instant. Les adresses automatiques apparaissent dès qu’un gérant ouvre sa page « Connexions ».</p>
+          <p className="p-5 text-sm text-muted">Aucun domaine pour l’instant.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[980px]">
               <thead className="border-b border-line bg-bg/60">
-                <tr><Th>Domaine</Th><Th>Snack</Th><Th>Type</Th><Th>Statut</Th><Th>Hébergeur</Th><Th>Apple Pay</Th><Th>Dernière vérification</Th><Th /></tr>
+                <tr><Th>Domaine</Th><Th>Restaurant</Th><Th>Type</Th><Th>Statut</Th><Th>Hébergeur</Th><Th>Apple Pay</Th><Th>Dernière vérification</Th><Th /></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((d) => (

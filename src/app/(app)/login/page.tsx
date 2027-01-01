@@ -14,7 +14,6 @@ export default function LoginPage(props: PageProps<'/login'>) {
         <div className="mb-8 text-center">
           <span className="mx-auto mb-4 grid size-12 place-items-center rounded-[14px] bg-ink text-lg font-extrabold text-bg">W</span>
           <h1 className="text-2xl font-extrabold tracking-tight">Espace professionnel</h1>
-          <p className="mt-1.5 text-sm text-muted">Connecte-toi pour gérer ton snack.</p>
         </div>
         <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-ink/[0.06]" />}>
           <Form searchParams={props.searchParams} />

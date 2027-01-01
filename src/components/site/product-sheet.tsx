@@ -417,7 +417,7 @@ function FormulaStep({ product, isMenu, onPick, headingRef }: { product: Catalog
   const drink: Visual = { kind: 'drink', tone: '#F59E0B', variant: 'can' };
   return (
     <>
-      <StepTitle title={dict.build.formula} hint={dict.build.formulaHint} headingRef={headingRef} />
+      <StepTitle title={dict.build.formula} headingRef={headingRef} />
       <div role="radiogroup" aria-label={dict.build.formula} className="grid gap-3 sm:grid-cols-2">
         {[false, true].map((menu) => {
           const active = isMenu === menu;
@@ -722,13 +722,10 @@ function FinishStep({
   const { locale, dict } = useSite();
   return (
     <>
-      <StepTitle title={dict.build.finish} hint={dict.build.finishHint} headingRef={headingRef} />
+      <StepTitle title={dict.build.finish} headingRef={headingRef} />
       {product.ingredients.length > 0 && (
         <section className="mb-5">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h4 className="text-[15px] font-bold">{dict.product.removeTitle}</h4>
-            <span className="text-xs text-muted">{dict.product.removeHint}</span>
-          </div>
+          <h4 className="mb-2 text-[15px] font-bold">{dict.product.removeTitle}</h4>
           <div className="flex flex-wrap gap-2">
             {product.ingredients.map((ing) => {
               const off = removed.includes(ing.key);
@@ -790,7 +787,6 @@ function UpsellStage({ groups, origin }: { groups: ReturnType<typeof upsellCandi
           </span>
           <div>
             <h2 className="heading text-2xl leading-none">{dict.upsell.title}</h2>
-            <p className="mt-1 text-sm text-muted">{dict.upsell.subtitle}</p>
           </div>
         </div>
 

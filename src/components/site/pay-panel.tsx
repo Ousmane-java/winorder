@@ -7,9 +7,8 @@ import { AlertCircle, Banknote, Lock, ShieldCheck, TestTube2, Timer } from 'luci
 import { checkPayment, payAtCounterInstead, payWithDemoCard, startPayment } from '@/app/actions/payments';
 import type { PaymentSession } from '@/lib/payments/orders';
 import { fmt } from '@/i18n/dictionaries';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
 import { useSite } from './site-context';
 
 const stripeCache = new Map<string, Promise<Stripe | null>>();
@@ -37,7 +36,7 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
   const { dict, locale } = useSite();
   const [session, setSession] = useState<PaymentSession | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
-  const [accent, setAccent] = useState<{ accent: string; text: string; bg: string; line: string } | null>(null);
+  const [accent, setAccent] = useState<{ accent: string; text: string; bg: string } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const [switching, startSwitch] = useTransition();
 
@@ -46,7 +45,7 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
     if (!el) return;
     const cs = getComputedStyle(el);
     const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
-    setAccent({ accent: v('--c-accent', '#E4572E'), text: v('--c-text', '#1b1b1b'), bg: v('--c-surface', '#ffffff'), line: v('--c-line', '#e5e5e5') });
+    setAccent({ accent: v('--c-accent', '#E4572E'), text: v('--c-text', '#1b1b1b'), bg: v('--c-surface', '#ffffff') });
   }, []);
 
   useEffect(() => {
@@ -106,7 +105,8 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
             clientSecret: session.clientSecret,
             locale,
             appearance: {
-              theme: 'flat',
+              // le thème « stripe » : les champs tels qu'on les connaît sur les pages de paiement Stripe
+              theme: 'stripe',
               variables: {
                 colorPrimary: accent.accent,
                 colorText: accent.text,
@@ -115,7 +115,6 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
                 // la fenêtre de Stripe est un cadre à part : « inherit » y donnait une police à empattements
                 fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
               },
-              rules: { '.Input': { border: `1px solid ${accent.line}`, boxShadow: 'none' } },
             },
           }}
         >
@@ -166,7 +165,7 @@ function Countdown({ payBy, onEnd }: { payBy: string; onEnd: () => void }) {
 }
 
 function StripeForm({ token, amountCents, onSettled }: { token: string; amountCents: number; onSettled: () => void }) {
-  const { dict, locale, tenant } = useSite();
+  const { dict, locale } = useSite();
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -203,7 +202,6 @@ function StripeForm({ token, amountCents, onSettled }: { token: string; amountCe
     <form onSubmit={submit} className="space-y-4">
       {/* portefeuilles : Apple Pay / Google Pay s'affichent d'eux-mêmes quand l'appareil les gère et que le domaine est enregistré chez Stripe (voir docs/PAIEMENT.md) */}
       <PaymentElement options={{ layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } }} onChange={(ev) => setComplete(ev.complete)} />
-      <p className="text-xs text-muted">{dict.pay.wallets}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-[10px] bg-danger-soft p-3 text-sm font-semibold text-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -215,11 +213,13 @@ function StripeForm({ token, amountCents, onSettled }: { token: string; amountCe
       </Button>
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
         <ShieldCheck className="size-3.5" aria-hidden />
-        {fmt(dict.pay.secure, { name: tenant.name })}
+        {dict.pay.secure}
       </p>
     </form>
   );
 }
+
+const CARD_FIELD = 'h-12 w-full min-w-0 bg-transparent px-3.5 text-base tabular-nums outline-none placeholder:text-muted focus:bg-accent-soft';
 
 function DemoForm({ token, amountCents, onSettled }: { token: string; amountCents: number; onSettled: () => void }) {
   const { dict, locale } = useSite();
@@ -254,32 +254,29 @@ function DemoForm({ token, amountCents, onSettled }: { token: string; amountCent
         <TestTube2 className="size-4 shrink-0" aria-hidden />
         {dict.pay.demoBanner}
       </p>
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-bold">{dict.pay.cardNumber}</span>
-        <Input
-          inputMode="numeric"
-          autoComplete="off"
-          value={number}
-          onChange={(e) => setNumber(format(e.target.value))}
-          placeholder="4242 4242 4242 4242"
-          className="h-12 text-base tabular-nums"
-          aria-invalid={error !== null}
-        />
-      </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-bold">{dict.pay.expiry}</span>
-          <Input inputMode="numeric" placeholder="12 / 34" defaultValue="12 / 34" className="h-12 text-base" tabIndex={-1} />
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-bold">{dict.pay.cvc}</span>
-          <Input inputMode="numeric" placeholder="123" defaultValue="123" className="h-12 text-base" tabIndex={-1} />
-        </label>
-      </div>
-      <button type="button" onClick={() => setNumber('4242 4242 4242 4242')} className="text-sm font-bold text-accent-ink underline-offset-4 hover:underline">
+      {/* même disposition que chez Stripe : numéro, puis expiration et code dans un seul bloc */}
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-bold">{dict.pay.cardInfo}</legend>
+        <div className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-sm">
+          <input
+            inputMode="numeric"
+            autoComplete="off"
+            value={number}
+            onChange={(e) => setNumber(format(e.target.value))}
+            placeholder="4242 4242 4242 4242"
+            aria-label={dict.pay.cardNumber}
+            aria-invalid={error !== null}
+            className={cn(CARD_FIELD, 'border-b border-line')}
+          />
+          <div className="grid grid-cols-2">
+            <input inputMode="numeric" placeholder="12 / 34" defaultValue="12 / 34" aria-label={dict.pay.expiry} className={cn(CARD_FIELD, 'border-r border-line')} tabIndex={-1} />
+            <input inputMode="numeric" placeholder="123" defaultValue="123" aria-label={dict.pay.cvc} className={CARD_FIELD} tabIndex={-1} />
+          </div>
+        </div>
+      </fieldset>
+      <button type="button" onClick={() => setNumber('4242 4242 4242 4242')} className="inline-flex min-h-11 items-center text-sm font-bold text-accent-ink underline-offset-4 hover:underline">
         {dict.pay.fillTest}
       </button>
-      <p className="text-xs text-muted">{dict.pay.demoHint}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 rounded-[10px] bg-danger-soft p-3 text-sm font-semibold text-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />

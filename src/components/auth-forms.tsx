@@ -42,15 +42,15 @@ export function ForgotForm() {
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-ok-soft text-ok">
           <MailCheck className="size-6" aria-hidden />
         </span>
-        <h2 className="text-lg font-extrabold">Vérifie ta boîte mail</h2>
-        <p className="text-sm text-muted">Si cette adresse correspond à un compte, tu vas recevoir un lien pour choisir un nouveau mot de passe. Il est valable une heure. Pense à regarder les courriers indésirables.</p>
+        <h2 className="text-lg font-extrabold">Vérifiez votre boîte mail</h2>
+        <p className="text-sm text-muted">Si ce compte existe, un lien valable 1 heure vient d’être envoyé. Regardez aussi les indésirables.</p>
         <Link href="/login" className="inline-block pt-1 text-sm font-semibold text-accent underline-offset-4 hover:underline">Retour à la connexion</Link>
       </div>
     );
   }
   return (
     <form action={action} className="space-y-4 rounded-card border border-line bg-surface p-6 shadow-sm">
-      <Field label="Adresse e-mail de ton compte" htmlFor="email">
+      <Field label="Adresse e-mail de votre compte" htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
       </Field>
       <ErrorBox message={state.error} />
@@ -78,12 +78,12 @@ export function AccountForm({ forced, home }: { forced: boolean; home: string })
     <form action={action} className="space-y-4 rounded-card border border-line bg-surface p-6 shadow-sm">
       {forced && (
         <p className="rounded-[10px] bg-warn-soft px-3 py-2.5 text-sm font-semibold text-warn">
-          Ton mot de passe est temporaire : choisis le tien pour continuer.
+          Votre mot de passe est temporaire : choisissez le vôtre pour continuer.
         </p>
       )}
       <PasswordInput id="current" name="current" label={forced ? 'Mot de passe temporaire reçu' : 'Mot de passe actuel'} autoComplete="current-password" />
       <PasswordInput id="password" name="password" label="Nouveau mot de passe" autoComplete="new-password" hint={PASSWORD_HINT} />
-      <PasswordInput id="confirm" name="confirm" label="Répète le nouveau mot de passe" autoComplete="new-password" />
+      <PasswordInput id="confirm" name="confirm" label="Répétez le nouveau mot de passe" autoComplete="new-password" />
       <ErrorBox message={state.error} />
       {state.done && (
         <p role="status" className="flex items-center gap-2 rounded-[10px] bg-ok-soft px-3 py-2.5 text-sm font-semibold text-ok">

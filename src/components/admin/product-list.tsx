@@ -126,7 +126,7 @@ export function ProductList({
       {unknown > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-warn/35 bg-warn-soft px-4 py-3">
           <p className="min-w-0 flex-1 basis-60 text-sm font-semibold text-warn">
-            {unknown} produit{unknown > 1 ? 's' : ''} sans allergènes renseignés : tes clients voient « demande à l’équipe ».
+            {unknown} produit{unknown > 1 ? 's' : ''} sans allergènes renseignés : vos clients voient « demandez à l’équipe ».
           </p>
           <button type="button" aria-pressed={reviewing} onClick={() => setOnlyUnknown((v) => !v)} className={buttonClasses('secondary', 'sm')}>
             {reviewing ? 'Voir toute la carte' : 'Les renseigner'}
@@ -135,7 +135,7 @@ export function ProductList({
       )}
 
       {categories.length === 0 && (
-        <EmptyState title="Aucune catégorie" text="Crée d’abord une catégorie (Tacos, Burgers, Boissons…) dans l’onglet Catégories." />
+        <EmptyState title="Aucune catégorie" text="Créez d’abord une catégorie (Tacos, Burgers, Boissons…) dans l’onglet Catégories." />
       )}
 
       {categories.map((cat) => {

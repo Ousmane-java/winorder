@@ -86,8 +86,8 @@ export const MODES: Record<string, Pick<ThemeColors, 'bg' | 'surface' | 'text' |
 
 /** Textes d'accueil suggérés selon le ton choisi (le gérant les adapte ensuite). */
 export const TONE_SUGGESTIONS: Record<Tone, { label: string; eyebrow: string; subtitle: string }> = {
-  friendly: { label: 'Chaleureux', eyebrow: 'Fait maison, tous les jours', subtitle: 'Des recettes généreuses préparées à la commande. Choisis, on s’occupe du reste.' },
-  punchy: { label: 'Direct', eyebrow: 'Commande. Récupère. Savoure.', subtitle: 'Gros goût, zéro attente. Compose ton menu en 30 secondes.' },
+  friendly: { label: 'Chaleureux', eyebrow: 'Fait maison, tous les jours', subtitle: 'Des recettes généreuses préparées à la commande. Choisissez, on s’occupe du reste.' },
+  punchy: { label: 'Direct', eyebrow: 'Commandez. Récupérez. Savourez.', subtitle: 'Gros goût, zéro attente. Composez votre menu en 30 secondes.' },
   refined: { label: 'Soigné', eyebrow: 'Une cuisine de caractère', subtitle: 'Des produits choisis avec soin, préparés devant vous. Commandez en ligne, retirez sur place.' },
 };
 

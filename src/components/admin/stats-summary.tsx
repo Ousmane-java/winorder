@@ -114,7 +114,7 @@ export function StatsDayTable({ days }: { days: Report['days'] }) {
 export function StatsSplits({ report }: { report: Report }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <Card title="En ligne ou au comptoir" description="En ligne : vérifié par Stripe. Comptoir : encaissé par ton équipe.">
+      <Card title="En ligne ou au comptoir">
         <ShareBar
           items={[
             { label: `En ligne · ${plural(report.byPayment.online.orders, 'commande', 'commandes')}`, value: report.byPayment.online.cents, display: euro(report.byPayment.online.cents) },

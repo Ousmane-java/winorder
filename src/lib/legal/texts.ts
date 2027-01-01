@@ -54,7 +54,7 @@ export const LEGAL_LABELS = {
     allergens: 'Allergènes et origine des viandes',
     backHome: 'Retour au site',
     template: 'Ce texte est un modèle. Il doit être relu et validé par le commerçant (ou son conseil) avant d’être considéré comme définitif.',
-    incomplete: 'Informations en cours de mise à jour : le snack n’a pas encore complété',
+    incomplete: 'Informations en cours de mise à jour : le restaurant n’a pas encore complété',
     updated: 'Dernière mise à jour du modèle',
   },
   en: {
@@ -64,7 +64,7 @@ export const LEGAL_LABELS = {
     allergens: 'Allergens and meat origin',
     backHome: 'Back to the site',
     template: 'This text is a template. The business owner (or their adviser) must review and approve it before it is considered final.',
-    incomplete: 'Information being updated: the shop has not yet completed',
+    incomplete: 'Information being updated: the restaurant has not yet completed',
     updated: 'Template last updated',
   },
 } as const;
@@ -211,8 +211,8 @@ export function buildLegalNotice(ctx: LegalContext): LegalDoc {
           {
             kind: 'p',
             text: pick(ctx, {
-              fr: 'Les allergènes présents dans chaque produit et l’origine des viandes sont indiqués sur la page dédiée du site. En cas de doute ou d’allergie sévère, contactez le snack avant de commander.',
-              en: 'The allergens in each product and the origin of the meats are listed on the site’s dedicated page. If in doubt, or with a severe allergy, contact the shop before ordering.',
+              fr: 'Les allergènes présents dans chaque produit et l’origine des viandes sont indiqués sur la page dédiée du site. En cas de doute ou d’allergie sévère, contactez le restaurant avant de commander.',
+              en: 'The allergens in each product and the origin of the meats are listed on the site’s dedicated page. If in doubt, or with a severe allergy, contact the restaurant before ordering.',
             }),
           },
         ],
@@ -266,8 +266,8 @@ export function buildTerms(ctx: LegalContext): LegalDoc {
   if (t.payCounterEnabled) {
     payBlocks.push(
       pick(ctx, {
-        fr: `Paiement au comptoir : le règlement s’effectue sur place avant le début de la préparation, par les moyens de paiement acceptés par le snack (espèces, carte au terminal de paiement, titres-restaurant selon son acceptation). Une commande non réglée au comptoir dans les ${t.counterExpiryMinutes} minutes peut être annulée.`,
-        en: `Payment at the counter: payment is made on site before preparation starts, using the payment methods accepted by the shop (cash, card at the shop’s terminal, meal vouchers where accepted). An order not paid at the counter within ${t.counterExpiryMinutes} minutes may be cancelled.`,
+        fr: `Paiement au comptoir : le règlement s’effectue sur place avant le début de la préparation, par les moyens de paiement acceptés par le restaurant (espèces, carte au terminal de paiement, titres-restaurant selon son acceptation). Une commande non réglée au comptoir dans les ${t.counterExpiryMinutes} minutes peut être annulée.`,
+        en: `Payment at the counter: payment is made on site before preparation starts, using the payment methods accepted by the restaurant (cash, card at the restaurant’s terminal, meal vouchers where accepted). An order not paid at the counter within ${t.counterExpiryMinutes} minutes may be cancelled.`,
       }),
     );
   }
@@ -337,7 +337,7 @@ export function buildTerms(ctx: LegalContext): LegalDoc {
           kind: 'p',
           text: pick(ctx, {
             fr: 'L’heure de retrait indiquée est une estimation, qui dépend de l’affluence : elle n’est pas contractuelle.',
-            en: 'The collection time shown is an estimate that depends on how busy the shop is; it is not contractual.',
+            en: 'The collection time shown is an estimate that depends on how busy the restaurant is; it is not contractual.',
           }),
         },
         ...(t.hasDelivery
@@ -365,8 +365,8 @@ export function buildTerms(ctx: LegalContext): LegalDoc {
         {
           kind: 'p',
           text: pick(ctx, {
-            fr: 'Une fois la préparation commencée, la commande ne peut plus être annulée en ligne : contactez le snack sans attendre. Le vendeur peut annuler une commande (rupture d’un produit, fermeture exceptionnelle…) ; dans ce cas, un paiement en ligne est remboursé intégralement.',
-            en: 'Once preparation has started, an order can no longer be cancelled online: contact the shop without delay. The seller may cancel an order (item out of stock, exceptional closure, etc.); in that case an online payment is refunded in full.',
+            fr: 'Une fois la préparation commencée, la commande ne peut plus être annulée en ligne : contactez le restaurant sans attendre. Le vendeur peut annuler une commande (rupture d’un produit, fermeture exceptionnelle…) ; dans ce cas, un paiement en ligne est remboursé intégralement.',
+            en: 'Once preparation has started, an order can no longer be cancelled online: contact the restaurant without delay. The seller may cancel an order (item out of stock, exceptional closure, etc.); in that case an online payment is refunded in full.',
           }),
         },
       ],
@@ -449,8 +449,8 @@ export function buildPrivacy(ctx: LegalContext): LegalDoc {
           {
             kind: 'p',
             text: pick(ctx, {
-              fr: `Le responsable du traitement est ${seller(ctx)}${sellerAddress(ctx) ? `, ${sellerAddress(ctx)}` : ''} (le « snack »). La plateforme ${PLATFORM.name} (${PLATFORM.company}) agit pour son compte en tant que sous-traitant technique.`,
-              en: `The data controller is ${seller(ctx)}${sellerAddress(ctx) ? `, ${sellerAddress(ctx)}` : ''} (the “shop”). The ${PLATFORM.name} platform (${PLATFORM.company}) acts on its behalf as technical processor.`,
+              fr: `Le responsable du traitement est ${seller(ctx)}${sellerAddress(ctx) ? `, ${sellerAddress(ctx)}` : ''} (le « restaurant »). La plateforme ${PLATFORM.name} (${PLATFORM.company}) agit pour son compte en tant que sous-traitant technique.`,
+              en: `The data controller is ${seller(ctx)}${sellerAddress(ctx) ? `, ${sellerAddress(ctx)}` : ''} (the “restaurant”). The ${PLATFORM.name} platform (${PLATFORM.company}) acts on its behalf as technical processor.`,
             }),
           },
         ],
@@ -465,7 +465,7 @@ export function buildPrivacy(ctx: LegalContext): LegalDoc {
               pick(ctx, { fr: 'Votre prénom (pour vous appeler lors du retrait) ;', en: 'Your first name (to call you at collection);' }),
               pick(ctx, { fr: 'Votre numéro de téléphone, uniquement si vous le renseignez ;', en: 'Your phone number, only if you provide it;' }),
               pick(ctx, { fr: 'Le contenu de votre commande, le mode (sur place ou à emporter), votre éventuelle remarque et le moyen de paiement choisi ;', en: 'The contents of your order, the mode (eat in or takeaway), any note and the chosen payment method;' }),
-              pick(ctx, { fr: 'Pour un paiement en ligne : l’état et le montant du paiement. Vos données de carte sont traitées par Stripe ; le snack et la plateforme n’y ont jamais accès ;', en: 'For online payment: the status and amount of the payment. Your card details are processed by Stripe; neither the shop nor the platform ever has access to them;' }),
+              pick(ctx, { fr: 'Pour un paiement en ligne : l’état et le montant du paiement. Vos données de carte sont traitées par Stripe ; le restaurant et la plateforme n’y ont jamais accès ;', en: 'For online payment: the status and amount of the payment. Your card details are processed by Stripe; neither the restaurant nor the platform ever has access to them;' }),
               pick(ctx, { fr: 'Des données techniques de sécurité : votre adresse IP et votre navigateur ne sont conservés que sous forme d’une empreinte non réversible, afin de limiter les abus.', en: 'Technical security data: your IP address and browser are kept only as a non-reversible fingerprint, to limit abuse.' }),
             ],
           },
@@ -558,8 +558,8 @@ export function buildPrivacy(ctx: LegalContext): LegalDoc {
           {
             kind: 'p',
             text: pick(ctx, {
-              fr: `Vous disposez d’un droit d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos données. Pour les exercer, écrivez à ${contact || 'l’adresse de contact du snack indiquée dans les mentions légales'}, en précisant votre prénom et la date de votre commande. Comme les données qui vous identifient sont anonymisées après ${ctx.retentionDays} jours, une demande tardive peut ne plus pouvoir être satisfaite.`,
-              en: `You have the right to access, rectify, erase, restrict, object to and port your data. To exercise them, write to ${contact || 'the shop’s contact address given in the legal notice'}, stating your first name and the date of your order. Because data that identifies you is anonymised after ${ctx.retentionDays} days, a late request may no longer be possible to fulfil.`,
+              fr: `Vous disposez d’un droit d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos données. Pour les exercer, écrivez à ${contact || 'l’adresse de contact du restaurant indiquée dans les mentions légales'}, en précisant votre prénom et la date de votre commande. Comme les données qui vous identifient sont anonymisées après ${ctx.retentionDays} jours, une demande tardive peut ne plus pouvoir être satisfaite.`,
+              en: `You have the right to access, rectify, erase, restrict, object to and port your data. To exercise them, write to ${contact || 'the restaurant’s contact address given in the legal notice'}, stating your first name and the date of your order. Because data that identifies you is anonymised after ${ctx.retentionDays} days, a late request may no longer be possible to fulfil.`,
             }),
           },
           {

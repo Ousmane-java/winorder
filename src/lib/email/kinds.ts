@@ -31,12 +31,12 @@ export type KindInfo = {
 };
 
 export const KINDS: Record<EmailKind, KindInfo> = {
-  team_invite: { kind: 'team_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation et bienvenue', description: 'Quand un compte est créé pour toi sur un snack.' },
-  manager_invite: { kind: 'manager_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation du gérant', description: 'Le lien pour choisir son mot de passe quand un snack est créé.' },
-  password_reset_notice: { kind: 'password_reset_notice', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Mot de passe réinitialisé', description: 'Quand ton gérant réinitialise ton mot de passe.' },
-  test: { kind: 'test', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'E-mail de test', description: 'Envoyé à ta demande pour vérifier la réception.' },
-  screen_offline: { kind: 'screen_offline', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Écran de cuisine éteint pendant le service', description: 'Le snack est ouvert mais aucun écran de service n’est connecté : les commandes arriveraient dans le vide.' },
-  screen_offline_platform: { kind: 'screen_offline_platform', group: 'alert', mandatory: true, defaultEnabled: true, future: false, label: 'Écran coupé chez un snack (opérateur)', description: 'Envoyé à l’équipe Winorder quand l’écran de service d’un snack ouvert ne répond plus.' },
+  team_invite: { kind: 'team_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation et bienvenue', description: 'Quand un compte est créé pour vous sur un restaurant.' },
+  manager_invite: { kind: 'manager_invite', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Invitation du gérant', description: 'Le lien pour choisir son mot de passe quand un restaurant est créé.' },
+  password_reset_notice: { kind: 'password_reset_notice', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'Mot de passe réinitialisé', description: 'Quand votre gérant réinitialise votre mot de passe.' },
+  test: { kind: 'test', group: 'account', mandatory: true, defaultEnabled: true, future: false, label: 'E-mail de test', description: 'Envoyé à votre demande pour vérifier la réception.' },
+  screen_offline: { kind: 'screen_offline', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Écran de cuisine éteint pendant le service', description: 'Le restaurant est ouvert mais aucun écran de service n’est connecté : les commandes arriveraient dans le vide.' },
+  screen_offline_platform: { kind: 'screen_offline_platform', group: 'alert', mandatory: true, defaultEnabled: true, future: false, label: 'Écran coupé chez un restaurant (opérateur)', description: 'Envoyé à l’équipe Winorder quand l’écran de service d’un restaurant ouvert ne répond plus.' },
   payment_blocked: { kind: 'payment_blocked', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Paiement en ligne bloqué', description: 'Le compte Stripe est incomplet ou désactivé : les clients ne peuvent plus payer en ligne.' },
   refund_failed: { kind: 'refund_failed', group: 'alert', mandatory: false, defaultEnabled: true, future: false, label: 'Remboursement échoué', description: 'Un client n’a peut-être pas été remboursé.' },
   daily_digest: { kind: 'daily_digest', group: 'report', mandatory: false, defaultEnabled: true, future: false, label: 'Résumé du soir', description: 'Commandes, encaissé, produits les plus vendus et ruptures, envoyé après la fermeture.' },

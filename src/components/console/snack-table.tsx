@@ -11,13 +11,13 @@ export const BILLING_STATUS = { trial: 'Essai', active: 'À jour', past_due: 'Im
 /** Liste des snacks vue par la plateforme : leur état et leur abonnement, jamais leurs commandes ni leurs ventes. */
 export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: BillingRow[] }) {
   const billingBy = new Map(billing.map((b) => [b.tenantId, b]));
-  if (rows.length === 0) return <p className="rounded-card border border-line bg-surface p-5 text-sm text-muted">Aucun snack.</p>;
+  if (rows.length === 0) return <p className="rounded-card border border-line bg-surface p-5 text-sm text-muted">Aucun restaurant.</p>;
   return (
     <>
       <ul className="space-y-3 lg:hidden">
         {rows.map((t) => (
           <li key={t.id}>
-            <Link href={`/console/snacks/${t.slug}`} className="block rounded-card border border-line bg-surface p-4 transition hover:border-ink/30">
+            <Link href={`/console/restaurants/${t.slug}`} className="block rounded-card border border-line bg-surface p-4 transition hover:border-ink/30">
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0 font-bold">
                   {t.name}
@@ -37,14 +37,14 @@ export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: 
           <table className="w-full min-w-[680px] [&_td]:px-3 [&_th]:px-3">
             <thead className="border-b border-line bg-bg/60">
               <tr>
-                <Th>Snack</Th><Th>Statut</Th><Th>Écran</Th><Th>Paiement en ligne</Th><Th>Abonnement</Th>
+                <Th>Restaurant</Th><Th>Statut</Th><Th>Écran</Th><Th>Paiement en ligne</Th><Th>Abonnement</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((t) => (
                 <tr key={t.id} className="relative cursor-pointer hover:bg-bg/60">
                   <Td>
-                    <Link href={`/console/snacks/${t.slug}`} className="font-bold before:absolute before:inset-0 before:content-[''] hover:text-accent">{t.name}</Link>
+                    <Link href={`/console/restaurants/${t.slug}`} className="font-bold before:absolute before:inset-0 before:content-[''] hover:text-accent">{t.name}</Link>
                     <Subtitle t={t} />
                   </Td>
                   <Td><span className="flex flex-wrap gap-1.5"><SnackStatus t={t} /></span></Td>

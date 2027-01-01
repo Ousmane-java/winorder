@@ -34,7 +34,7 @@ export function TeamEditor({ slug, members, viewerRole, selfId }: { slug: string
     start(async () => {
       const res = await addMember(slug, { email, password, role: isOperator ? role : 'staff' });
       if (!res.ok) return toast(res.error, 'error');
-      toast('Membre ajouté — transmets-lui son mot de passe');
+      toast('Membre ajouté — transmettez-lui son mot de passe');
       setEmail('');
       setPassword('');
       router.refresh();
@@ -45,14 +45,14 @@ export function TeamEditor({ slug, members, viewerRole, selfId }: { slug: string
       {issued && (
         <div role="status" className="rounded-card border border-ok/30 bg-ok-soft p-5">
           <p className="font-bold">Nouveau mot de passe pour {issued.email}</p>
-          <p className="mt-1 text-sm text-muted">Transmets-le à la personne : il ne sera plus affichable. Elle devra le changer à sa prochaine connexion.</p>
+          <p className="mt-1 text-sm text-muted">Transmettez-le maintenant : il ne sera plus affiché.</p>
           <p className="mt-3 select-all rounded-[10px] bg-surface px-4 py-3 font-mono text-lg font-bold tracking-wide">{issued.password}</p>
           <button type="button" onClick={() => setIssued(null)} className="mt-3 text-sm font-bold text-accent hover:underline">J’ai noté le mot de passe</button>
         </div>
       )}
-      <Card title="Comptes du snack" description="Le gérant gère produits, prix et horaires. L’équipe n’a accès qu’à l’écran de service." padded={false}>
+      <Card title="Comptes du restaurant" description="Le gérant gère produits, prix et horaires. L’équipe n’a accès qu’à l’écran de service." padded={false}>
         {members.length === 0 ? (
-          <p className="p-5 text-sm text-muted">Aucun compte rattaché à ce snack pour l’instant.</p>
+          <p className="p-5 text-sm text-muted">Aucun compte rattaché à ce restaurant pour l’instant.</p>
         ) : (
           <ul className="divide-y divide-line">
             {members.map((m) => (
@@ -77,7 +77,7 @@ export function TeamEditor({ slug, members, viewerRole, selfId }: { slug: string
                     <option value="staff">{ROLE_LABEL.staff}</option>
                   </Select>
                 ) : (
-                  <span className="rounded-full bg-ink/[0.06] px-3 py-1 text-sm font-semibold">{m.userId === selfId ? 'Toi · ' : ''}{ROLE_LABEL[m.role]}</span>
+                  <span className="rounded-full bg-ink/[0.06] px-3 py-1 text-sm font-semibold">{m.userId === selfId ? 'Vous · ' : ''}{ROLE_LABEL[m.role]}</span>
                 )}
                 {(isOperator || (m.role === 'staff' && m.userId !== selfId)) && (
                   <>
@@ -121,7 +121,7 @@ export function TeamEditor({ slug, members, viewerRole, selfId }: { slug: string
         )}
       </Card>
 
-      <Card title="Ajouter un compte" description="Crée l’accès, puis transmets l’adresse e-mail et le mot de passe à la personne.">
+      <Card title="Ajouter un compte">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Adresse e-mail" htmlFor="m-email">
             <Input id="m-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />

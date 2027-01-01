@@ -16,7 +16,7 @@ const DIR = path.join(process.cwd(), 'scripts', 'demo-photos');
 
 export async function applyDemoPhotos(admin: SupabaseClient<Database>): Promise<number> {
   const { data: tenant, error } = await admin.from('tenants').select('id, theme').eq('slug', 'demo').eq('is_demo', true).single();
-  if (error || !tenant) throw new Error(`snack de démo introuvable : ${error?.message}`);
+  if (error || !tenant) throw new Error(`restaurant de démo introuvable : ${error?.message}`);
   const manifest = JSON.parse(await readFile(path.join(DIR, 'manifest.json'), 'utf8')) as Entry[];
 
   for (const entry of manifest) {
@@ -51,7 +51,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const admin = createClient<Database>(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
   applyDemoPhotos(admin)
-    .then((n) => console.log(`${n} photos installées sur le snack de démo.`))
+    .then((n) => console.log(`${n} photos installées sur le restaurant de démo.`))
     .catch((e) => {
       console.error(e);
       process.exit(1);

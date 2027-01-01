@@ -40,13 +40,13 @@ async function Announcements({ params }: Pick<PageProps<'/admin/[tenant]/announc
   };
   return (
     <>
-      <PageHeader title="Annonces" description="Messages à tes clients, congés et plats épuisés." />
+      <PageHeader title="Annonces" />
       <div className="space-y-6">
         <AnnouncementsEditor slug={slug} initial={initial} />
         <ClosuresCard slug={slug} initial={parseClosures(t.closures)} today={todayIn(t.timezone)} />
-        <Card title="Produits indisponibles" description="Un produit épuisé reste visible sur ta carte, grisé, et ne peut pas être commandé.">
+        <Card title="Produits indisponibles">
           {(unavailable ?? []).length === 0 ? (
-            <p className="text-sm text-muted">Tous tes produits sont disponibles.</p>
+            <p className="text-sm text-muted">Tous vos produits sont disponibles.</p>
           ) : (
             <ul className="mb-4 flex flex-wrap gap-2">
               {(unavailable ?? []).map((p) => (

@@ -106,8 +106,8 @@ export function CreationWizard({ init }: { init: WizardInit }) {
       if (res.warning) toast(res.warning);
       markDone(s);
       if (next === 'done') {
-        toast('Snack créé : il est maintenant « en configuration ».');
-        router.push(`/console/snacks/${slug}`);
+        toast('Restaurant créé : il est maintenant « en configuration ».');
+        router.push(`/console/restaurants/${slug}`);
       } else setStep(next);
     });
 
@@ -116,8 +116,8 @@ export function CreationWizard({ init }: { init: WizardInit }) {
       setError(null);
       const res = await startSnack({ name, slug: effectiveSlug });
       if (!res.ok) return setError(res.error);
-      toast('Brouillon créé : il est enregistré, tu peux le reprendre à tout moment.');
-      router.replace(`/console/snacks/new?slug=${res.slug}`);
+      toast('Brouillon créé : il est enregistré, vous pouvez le reprendre à tout moment.');
+      router.replace(`/console/restaurants/new?slug=${res.slug}`);
     });
 
   const sendInvite = (resend: boolean) =>
@@ -127,7 +127,7 @@ export function CreationWizard({ init }: { init: WizardInit }) {
       if (!res.ok) return setError(res.error);
       markDone('manager');
       setInvite({ email: res.email, link: res.link, existing: res.existingAccount, emailed: res.emailed });
-      toast(res.existingAccount ? 'Compte existant rattaché au snack.' : 'Invitation créée.');
+      toast(res.existingAccount ? 'Compte existant rattaché au restaurant.' : 'Invitation créée.');
     });
 
   const stepIndex = WIZARD_STEPS.indexOf(step);
@@ -162,9 +162,9 @@ export function CreationWizard({ init }: { init: WizardInit }) {
         <p className="text-sm text-muted">{STEP_INFO[step].hint}</p>
 
         {step === 'identity' && (
-          <Card title="Le snack">
+          <Card title="Le restaurant">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nom du snack" htmlFor="w-name">
+              <Field label="Nom du restaurant" htmlFor="w-name">
                 <Input id="w-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus disabled={Boolean(slug)} />
               </Field>
               <Field label="Adresse du site" hint={slug ? 'non modifiable' : '/fr/…'} htmlFor="w-slug" error={!slug && slugState.state === 'bad' ? slugState.message : null}>
@@ -180,8 +180,8 @@ export function CreationWizard({ init }: { init: WizardInit }) {
           <Card title="Contact et langue">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Téléphone" htmlFor="w-phone"><Input id="w-phone" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} maxLength={30} inputMode="tel" /></Field>
-              <Field label="Instagram" hint="@monsnack" htmlFor="w-insta"><Input id="w-insta" value={contact.instagram} onChange={(e) => setContact({ ...contact, instagram: e.target.value })} maxLength={40} /></Field>
-              <Field label="Adresse du snack" htmlFor="w-addr"><Input id="w-addr" value={contact.address} onChange={(e) => setContact({ ...contact, address: e.target.value })} maxLength={160} /></Field>
+              <Field label="Instagram" hint="@monrestaurant" htmlFor="w-insta"><Input id="w-insta" value={contact.instagram} onChange={(e) => setContact({ ...contact, instagram: e.target.value })} maxLength={40} /></Field>
+              <Field label="Adresse du restaurant" htmlFor="w-addr"><Input id="w-addr" value={contact.address} onChange={(e) => setContact({ ...contact, address: e.target.value })} maxLength={160} /></Field>
               <Field label="Lien du plan (Google Maps)" hint="https://…" htmlFor="w-maps"><Input id="w-maps" value={contact.mapsUrl} onChange={(e) => setContact({ ...contact, mapsUrl: e.target.value })} maxLength={300} /></Field>
               <Field label="Langue par défaut" htmlFor="w-lang">
                 <Select id="w-lang" value={contact.defaultLocale} onChange={(e) => setContact({ ...contact, defaultLocale: e.target.value === 'en' ? 'en' : 'fr' })}>
@@ -209,7 +209,7 @@ export function CreationWizard({ init }: { init: WizardInit }) {
                 ))}
               </div>
             </Card>
-            <Card title="Gabarit de design" description="L’allure du site du snack. Le gérant pourra en changer ensuite, dans « Mon site ».">
+            <Card title="Gabarit de design">
               <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Gabarit de design">
                 {THEME_TEMPLATES.map((t) => (
                   <Choice key={t.key} active={themeTemplate === t.key} onClick={() => setThemeTemplate(t.key)} title={t.title} text={t.text} />
@@ -221,7 +221,7 @@ export function CreationWizard({ init }: { init: WizardInit }) {
 
         {step === 'hours' && (
           <>
-            <Card title="Horaires d’ouverture" description="Une plage par jour pour commencer (le gérant pourra en ajouter ensuite).">
+            <Card title="Horaires d’ouverture">
               <ul className="space-y-2">
                 {DAY_KEYS.map((d) => (
                   <li key={d} className="flex flex-wrap items-center gap-3">
@@ -257,13 +257,13 @@ export function CreationWizard({ init }: { init: WizardInit }) {
                   <Input id="w-prep" type="number" min={1} max={180} value={accept.prepMinutes} onChange={(e) => setAccept({ ...accept, prepMinutes: Math.max(1, Math.min(180, Math.floor(Number(e.target.value) || 1))) })} className="w-32" />
                 </Field>
               </div>
-              {accept.online && <p className="mt-3 text-sm text-muted">Le paiement en ligne nécessite que le snack connecte son compte Stripe avant la mise en ligne : le contrôle final le vérifie.</p>}
+              {accept.online && <p className="mt-3 text-sm text-muted">Le paiement en ligne nécessite que le restaurant connecte son compte Stripe avant la mise en ligne : le contrôle final le vérifie.</p>}
             </Card>
           </>
         )}
 
         {step === 'manager' && (
-          <Card title="Gérant principal" description="Il reçoit un lien à usage unique pour choisir lui-même son mot de passe : aucun mot de passe n’est jamais créé ni affiché ici.">
+          <Card title="Gérant principal" description="Il reçoit un lien pour choisir son mot de passe.">
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-64 flex-1">
                 <Field label="Adresse e-mail du gérant" htmlFor="w-mgr">
@@ -282,12 +282,12 @@ export function CreationWizard({ init }: { init: WizardInit }) {
               )}
             </div>
             {invite && <InviteBox invite={invite} />}
-            {!invite && completed.includes('manager') && <p className="mt-4 text-sm font-semibold text-ok">Un gérant est déjà rattaché à ce snack{email ? ` (${email})` : ''}.</p>}
+            {!invite && completed.includes('manager') && <p className="mt-4 text-sm font-semibold text-ok">Un gérant est déjà rattaché à ce restaurant{email ? ` (${email})` : ''}.</p>}
           </Card>
         )}
 
         {step === 'review' && (
-          <Card title="Vérification avant mise en ligne" description="Ces points se règlent ensuite depuis la fiche du snack. La mise en ligne reste ta décision.">
+          <Card title="Vérification avant mise en ligne">
             {results ? <GoLivePanel results={results} /> : <p className="text-sm text-muted">Vérification en cours…</p>}
           </Card>
         )}

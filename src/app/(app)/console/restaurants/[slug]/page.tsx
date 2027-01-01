@@ -30,9 +30,9 @@ import { auditLabel } from '@/lib/audit-labels';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Fiche snack' };
+export const metadata: Metadata = { title: 'Fiche restaurant' };
 
-export default function SnackPage(props: PageProps<'/console/snacks/[slug]'>) {
+export default function SnackPage(props: PageProps<'/console/restaurants/[slug]'>) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Snack params={props.params} />
@@ -40,7 +40,7 @@ export default function SnackPage(props: PageProps<'/console/snacks/[slug]'>) {
   );
 }
 
-async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'params'>) {
+async function Snack({ params }: Pick<PageProps<'/console/restaurants/[slug]'>, 'params'>) {
   await connection();
   const { slug } = await params;
   const admin = createSupabaseAdminClient();
@@ -72,16 +72,16 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
     <>
       <PageHeader
         title={row.name}
-        description={`/${row.slug} · créé ${ago(row.created_at)}${row.is_demo ? ' · snack de démonstration' : ''}`}
+        description={`/${row.slug} · créé ${ago(row.created_at)}${row.is_demo ? ' · restaurant de démonstration' : ''}`}
         actions={
           <>
             <LiveRefresh seconds={20} />
             <Link href={`/admin/${slug}/service-report`} className={buttonClasses('secondary', 'sm')}><BarChart3 className="size-4" aria-hidden />Chiffres</Link>
             <Link href={`/service/${slug}`} className={buttonClasses('primary', 'sm')}><MonitorSmartphone className="size-4" aria-hidden />Lancer le service</Link>
-            {resumable && <Link href={`/console/snacks/new?slug=${slug}`} className={buttonClasses('primary', 'sm')}>Continuer la création</Link>}
+            {resumable && <Link href={`/console/restaurants/new?slug=${slug}`} className={buttonClasses('primary', 'sm')}>Continuer la création</Link>}
             <a href={`/fr/${slug}`} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'sm')}><ExternalLink className="size-4" aria-hidden />Site</a>
-            {!row.is_demo && <Link href={`/console/contracts/new?snack=${slug}`} className={buttonClasses('secondary', 'sm')}><FileSignature className="size-4" aria-hidden />Contrat</Link>}
-            <a href={`/console/snacks/${slug}/export`} className={buttonClasses('secondary', 'sm')}><Download className="size-4" aria-hidden />Exporter</a>
+            {!row.is_demo && <Link href={`/console/contracts/new?restaurant=${slug}`} className={buttonClasses('secondary', 'sm')}><FileSignature className="size-4" aria-hidden />Contrat</Link>}
+            <a href={`/console/restaurants/${slug}/export`} className={buttonClasses('secondary', 'sm')}><Download className="size-4" aria-hidden />Exporter</a>
           </>
         }
       />
@@ -94,7 +94,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       </div>
 
       <Card
-        title="Configurer ce snack"
+        title="Configurer ce restaurant"
                 className="mb-6"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -106,7 +106,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
             [`/admin/${slug}/legal`, 'Infos légales', Scale],
             [`/admin/${slug}/connections`, 'Stripe et domaine', Plug],
             [`/admin/${slug}/mise-en-ligne`, 'Mise en ligne', Rocket],
-            [`/console/snacks/${slug}/import`, 'Importer la carte (CSV)', FileUp],
+            [`/console/restaurants/${slug}/import`, 'Importer la carte (CSV)', FileUp],
           ].map(([href, label, Icon]) => {
             const I = Icon as typeof Settings;
             return (
@@ -126,7 +126,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       )}
 
       {mine.length > 0 && (
-        <section className="mb-6" aria-label="Problèmes de ce snack">
+        <section className="mb-6" aria-label="Problèmes de ce restaurant">
           <h2 className="mb-3 text-base font-bold">Problèmes en cours</h2>
           <AlertList alerts={mine} empty={false} />
         </section>
@@ -151,7 +151,7 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       </Card>
 
       {tickets.length > 0 && (
-      <Card title="Messages de ce snack" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} className="mt-6" padded={false}>
+      <Card title="Messages de ce restaurant" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
           {tickets.map((k) => (
             <li key={k.id}><Link href={`/console/support/${k.id}`} className="flex items-center gap-3 px-5 py-3 text-[14.5px] hover:bg-bg/60"><span className="min-w-0 flex-1 truncate font-semibold">{k.subject}</span>{k.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}<span className="text-xs text-muted">{ago(k.updatedAt)}</span></Link></li>
@@ -161,10 +161,10 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       )}
 
       <details className="mt-6 rounded-card border border-line bg-surface">
-        <summary className="cursor-pointer select-none px-5 py-4 text-base font-bold">Tous les détails de ce snack</summary>
+        <summary className="cursor-pointer select-none px-5 py-4 text-base font-bold">Tous les détails de ce restaurant</summary>
         <div className="border-t border-line bg-bg/40 p-4">
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Mise en place" description={onboarding ? 'Avancement de l’assistant de création.' : 'Créé avant l’assistant : voir les points de contrôle.'}>
+        <Card title="Mise en place" >
           {onboarding ? (
             <ol className="space-y-2.5">
               {WIZARD_STEPS.map((st) => {
@@ -178,9 +178,9 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
               })}
             </ol>
           ) : (
-            <p className="text-sm text-muted">Aucun suivi d’assistant pour ce snack.</p>
+            <p className="text-sm text-muted">Aucun suivi d’assistant pour ce restaurant.</p>
           )}
-          {resumable && <p className="mt-4"><Link href={`/console/snacks/new?slug=${slug}`} className="text-sm font-bold text-accent hover:underline">Reprendre l’assistant</Link></p>}
+          {resumable && <p className="mt-4"><Link href={`/console/restaurants/new?slug=${slug}`} className="text-sm font-bold text-accent hover:underline">Reprendre l’assistant</Link></p>}
         </Card>
         <Card title="Historique des états" description={`${STATE_INFO[row.status as keyof typeof STATE_INFO]?.hint ?? ''}`} padded={false}>
           <ul className="divide-y divide-line">
@@ -250,9 +250,9 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card title="Équipe" description="Comptes rattachés à ce snack." padded={false}>
+        <Card title="Équipe" padded={false}>
           <ul className="divide-y divide-line">
-            {detail.members.length === 0 && <li className="p-5 text-sm text-muted">Aucun compte : personne ne peut gérer ce snack.</li>}
+            {detail.members.length === 0 && <li className="p-5 text-sm text-muted">Aucun compte : personne ne peut gérer ce restaurant.</li>}
             {detail.members.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-[14.5px]">
                 <span className="min-w-0 flex-1 truncate font-semibold">{m.email}</span>
@@ -280,12 +280,12 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
               {detail.billing.note && <Info label="Note">{detail.billing.note}</Info>}
             </dl>
           ) : (
-            <p className="text-sm text-muted">Aucune facturation renseignée pour ce snack. <Link href="/console/billing" className="font-bold text-accent hover:underline">La renseigner</Link></p>
+            <p className="text-sm text-muted">Aucune facturation renseignée pour ce restaurant. <Link href="/console/billing" className="font-bold text-accent hover:underline">La renseigner</Link></p>
           )}
         </Card>
       </div>
 
-      <Card title="Activité récente de ce snack" actions={<Link href={`/console/journal?tenant=${slug}`} className="text-sm font-bold text-accent hover:underline">Journal complet</Link>} className="mt-6" padded={false}>
+      <Card title="Activité récente de ce restaurant" actions={<Link href={`/console/journal?tenant=${slug}`} className="text-sm font-bold text-accent hover:underline">Journal complet</Link>} className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
           {audit.length === 0 && <li className="p-5 text-sm text-muted">Aucune activité enregistrée.</li>}
           {audit.map((a) => (

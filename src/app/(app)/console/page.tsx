@@ -54,7 +54,7 @@ async function Overview() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Snacks en ligne" value={String(by('live'))} hint={`${by('draft') + by('configuring') + by('pending_review')} en préparation`} />
+        <Stat label="Restaurants en ligne" value={String(by('live'))} hint={`${by('draft') + by('configuring') + by('pending_review')} en préparation`} />
         <Stat label="À traiter" value={String(todo)} hint={todo > 0 ? `${tickets.operator} message(s) · ${newLeads} demande(s) de démo` : 'tout est à jour'} tone={todo > 0 ? 'down' : 'neutral'} />
         <Stat label="Mes revenus" value={euro(money.mrrCents)} hint={`abonnements par mois · + ${euro(commission)} de commission (30 j)`} />
         <Stat label="En retard" value={euro(money.overdueCents)} hint={money.overdueCents > 0 ? 'à relancer' : 'aucun retard'} tone={money.overdueCents > 0 ? 'down' : 'neutral'} />
@@ -62,8 +62,8 @@ async function Overview() {
 
       <div className="mt-8">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Mes snacks</h2>
-          <Link href="/console/snacks/new" className="text-sm font-bold text-accent hover:underline">+ Nouveau snack</Link>
+          <h2 className="text-base font-bold">Mes restaurants</h2>
+          <Link href="/console/restaurants/new" className="text-sm font-bold text-accent hover:underline">+ Nouveau restaurant</Link>
         </div>
         <SnackTable rows={tenants.filter((t) => t.status !== 'archived')} billing={billing} />
       </div>

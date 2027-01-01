@@ -46,19 +46,19 @@ export async function saveSettings(slug: string, input: SettingsInput): Promise<
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = schema.safeParse(input);
-  if (!parsed.success) return fail('Certains champs sont invalides. Vérifie les horaires et les nombres.');
+  if (!parsed.success) return fail('Certains champs sont invalides. Vérifiez les horaires et les nombres.');
   const v = parsed.data;
-  if (!v.acceptTakeaway && !v.acceptDineIn) return fail('Active au moins un mode : à emporter ou sur place.');
+  if (!v.acceptTakeaway && !v.acceptDineIn) return fail('Activez au moins un mode : à emporter ou sur place.');
   for (const link of v.deliveryLinks) {
     if (!isSafeHttpsUrl(link.url)) return fail('Une adresse de livraison est invalide : elle doit commencer par https:// (ex. https://www.ubereats.com/…).');
-    if (link.platform === 'other' && !link.label) return fail('Donne un nom à la plateforme « Autre » (ex. Foodles).');
+    if (link.platform === 'other' && !link.label) return fail('Donnez un nom à la plateforme « Autre » (ex. Foodles).');
   }
-  if (!v.payCounterEnabled && !v.payOnlineEnabled) return fail('Active au moins un moyen de paiement : au comptoir ou en ligne.');
+  if (!v.payCounterEnabled && !v.payOnlineEnabled) return fail('Activez au moins un moyen de paiement : au comptoir ou en ligne.');
 
   const admin = createSupabaseAdminClient();
   if (v.payOnlineEnabled && !onlineProvider(g.access.tenant.is_demo, await isStripeReady(g.access.tenant.id))) {
     if (paymentsMode() === 'off') return fail('Le paiement en ligne n’est pas configuré sur ce serveur.');
-    return fail('Le compte Stripe de ce snack n’est pas encore prêt à encaisser. Termine d’abord sa configuration.');
+    return fail('Le compte Stripe de ce restaurant n’est pas encore prêt à encaisser. Terminez d’abord sa configuration.');
   }
 
   const { error } = await admin
@@ -101,10 +101,10 @@ export async function setTenantStatus(slug: string, status: 'live' | 'draft'): P
   const admin = createSupabaseAdminClient();
   let res;
   if (status === 'live') {
-    if (current === 'draft' || current === 'configuring') return fail('Ce snack n’est pas encore « prêt à vérifier » : termine sa mise en place depuis sa fiche dans la console.');
+    if (current === 'draft' || current === 'configuring') return fail('Ce restaurant n’est pas encore « prêt à vérifier » : terminez sa mise en place depuis sa fiche dans la console.');
     res = await transitionTenant(admin, actor, { slug, to: 'live' });
   } else {
-    if (current !== 'live') return fail('Ce snack est déjà hors ligne.');
+    if (current !== 'live') return fail('Ce restaurant est déjà hors ligne.');
     res = await transitionTenant(admin, actor, { slug, to: 'paused', reason: 'Retiré du public depuis l’éditeur du site' });
   }
   if (!res.ok) return fail(res.error);

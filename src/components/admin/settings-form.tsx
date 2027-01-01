@@ -51,8 +51,8 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
 
   return (
     <div className="space-y-6">
-      <div id="horaires" className="scroll-mt-32">
-      <Card title="Horaires d’ouverture" description="Hors de ces horaires, le site affiche « Fermé » et bloque les commandes. Une plage peut passer minuit (ex. 18:00 → 02:00).">
+      <div id="horaires">
+      <Card title="Horaires d’ouverture" description="Une plage peut passer minuit (ex. 18:00 → 02:00).">
         <div className="divide-y divide-line">
           {DAY_KEYS.map((day) => {
             const ranges = v.openingHours[day] ?? [];
@@ -117,24 +117,24 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
       </Card>
       </div>
 
-      <div id="commandes" className="scroll-mt-32">
-      <Card title="Prise de commande" description="Comment tes clients peuvent commander.">
+      <div id="commandes">
+      <Card title="Prise de commande">
         <div className="space-y-5">
-          <Row title="À emporter" hint="Le client vient chercher sa commande.">
+          <Row title="À emporter">
             <Switch label="À emporter" checked={v.acceptTakeaway} onChange={(c) => set('acceptTakeaway', c)} />
           </Row>
-          <Row title="Sur place" hint="Le client mange au snack.">
+          <Row title="Sur place">
             <Switch label="Sur place" checked={v.acceptDineIn} onChange={(c) => set('acceptDineIn', c)} />
           </Row>
-          <Row title="Paiement au comptoir" hint="Le client paie en arrivant ; la préparation démarre à l’encaissement.">
+          <Row title="Paiement au comptoir">
             <Switch label="Paiement au comptoir" checked={v.payCounterEnabled} onChange={(c) => set('payCounterEnabled', c)} />
           </Row>
           <Row
             title="Paiement en ligne"
             hint={
               onlineReady
-                ? 'Carte, Apple Pay, Google Pay. L’argent arrive directement sur le compte du snack ; la commande part en cuisine dès que le paiement est validé.'
-                : 'Pas encore disponible : le compte Stripe de ce snack doit d’abord être configuré (voir « Paiements » ci-dessus).'
+                ? 'Carte, Apple Pay, Google Pay.'
+                : 'Configurez d’abord Stripe dans « Paiements ».'
             }
           >
             <Switch label="Paiement en ligne" checked={v.payOnlineEnabled && onlineReady} onChange={(c) => set('payOnlineEnabled', c)} disabled={!onlineReady} />
@@ -153,7 +153,6 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
 
       <Card
         title="Livraison"
-        description="Pour être livrés, tes clients passent par ta plateforme : ton site les y renvoie. Ajoute-en une ou plusieurs. Sans lien, l’option « Livraison » n’apparaît pas."
       >
         <div className="space-y-3">
           {v.deliveryLinks.map((link, i) => (
@@ -181,8 +180,8 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
                   />
                 )}
                 <Input
-                  aria-label="Adresse de ta page sur la plateforme"
-                  placeholder="https://… (lien de ton snack sur la plateforme)"
+                  aria-label="Adresse de votre page sur la plateforme"
+                  placeholder="https://… (lien de votre restaurant sur la plateforme)"
                   inputMode="url"
                   maxLength={500}
                   value={link.url}
@@ -197,7 +196,7 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
           {v.deliveryLinks.length === 0 && (
             <p className="flex items-center gap-2 text-sm text-muted">
               <Bike className="size-4" aria-hidden />
-              Aucune plateforme : le client ne voit que « Sur place » et « À emporter ».
+              Aucune plateforme.
             </p>
           )}
           {v.deliveryLinks.length < 6 && (
@@ -209,7 +208,7 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
         </div>
       </Card>
 
-      <Card title="Délai de retrait annoncé" description="Le site affiche « retrait vers 12h40 » grâce à ces trois réglages.">
+      <Card title="Délai de retrait annoncé">
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Préparation de base (min)" hint="Une commande seule">
             <Input {...number('prepMinutes')} />
@@ -224,13 +223,12 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
         <p className="mt-4 flex items-start gap-2 rounded-[10px] bg-bg px-3.5 py-3 text-sm text-muted">
           <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
           Exemple : avec 3 commandes en préparation, le client voit environ{' '}
-          <strong className="text-ink">{v.prepMinutes + v.extraMinutesPerOrder * 3 + v.rushExtraMinutes} min</strong> (arrondi aux 5 minutes
-          supérieures). L’écran de service permet d’ajouter du « coup de feu » en un clic.
+          <strong className="text-ink">{v.prepMinutes + v.extraMinutesPerOrder * 3 + v.rushExtraMinutes} min</strong>.
         </p>
       </Card>
 
-      <div id="contact" className="scroll-mt-32">
-      <Card title="Contact" description="Affichés sur le site (téléphone cliquable, itinéraire, Instagram).">
+      <div id="contact">
+      <Card title="Contact">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Téléphone">
             <Input value={v.phone} onChange={(e) => set('phone', e.target.value)} inputMode="tel" maxLength={30} />
@@ -264,12 +262,12 @@ export function SettingsForm({ slug, initial, onlineReady }: { slug: string; ini
   );
 }
 
-function Row({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-6">
       <div>
         <p className="font-bold">{title}</p>
-        <p className="text-sm text-muted">{hint}</p>
+        {hint && <p className="text-sm text-muted">{hint}</p>}
       </div>
       {children}
     </div>

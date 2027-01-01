@@ -12,7 +12,7 @@ export async function setOrderDeviceBlocked(admin: Admin, args: { tenantId: stri
   const { data: order } = await admin.from('orders').select('ip_hash').eq('id', args.orderId).eq('tenant_id', args.tenantId).maybeSingle();
   if (!order?.ip_hash) return false;
   const { error } = args.blocked
-    ? await admin.from('blocked_clients').upsert({ ip_hash: order.ip_hash, reason: 'Bloqué par le snack', created_by: args.by }, { onConflict: 'ip_hash' })
+    ? await admin.from('blocked_clients').upsert({ ip_hash: order.ip_hash, reason: 'Bloqué par le restaurant', created_by: args.by }, { onConflict: 'ip_hash' })
     : await admin.from('blocked_clients').delete().eq('ip_hash', order.ip_hash);
   return !error;
 }

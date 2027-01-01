@@ -10,7 +10,7 @@ import { useToast } from '@/components/admin/toast';
 const LABELS: Record<string, string> = {
   off: 'Recommandée (bandeau pour les gérants)',
   managers: 'Obligatoire pour les gérants',
-  all: 'Obligatoire pour tous les comptes du snack',
+  all: 'Obligatoire pour tous les comptes du restaurant',
 };
 
 export function PolicySelect({ slug, value }: { slug: string; value: string }) {

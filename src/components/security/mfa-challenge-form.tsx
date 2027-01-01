@@ -16,7 +16,7 @@ export function MfaChallengeForm({ next, factors }: { next: string; factors: { i
         <input type="hidden" name="next" value={next} />
         <p className="flex items-start gap-2.5 rounded-[10px] bg-accent-soft px-3 py-2.5 text-sm font-medium text-accent">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Ouvre ton application d’authentification et saisis le code à 6 chiffres.
+          Ouvrez votre application d’authentification et saisissez le code à 6 chiffres.
         </p>
         {factors.length > 1 && (
           <Field label="Appareil" htmlFor="factorId">
@@ -54,7 +54,7 @@ export function MfaChallengeForm({ next, factors }: { next: string; factors: { i
         </Button>
       </form>
       <p className="text-center text-sm text-muted">
-        Tu n’as plus accès à ton application ? Contacte l’équipe Winorder : elle peut réinitialiser ta double authentification après avoir vérifié ton identité.
+        Vous n’avez plus accès à votre application ? Contactez l’équipe Winorder : elle peut réinitialiser votre double authentification après avoir vérifié votre identité.
       </p>
       <form action={signOut} className="text-center">
         <button type="submit" className="text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">

@@ -54,7 +54,7 @@ async function Contract({ params }: Pick<PageProps<'/console/contracts/[id]'>, '
             <p className="mt-1">{missing.join(' · ')}</p>
           </div>
         )}
-        {contract.status === 'draft' && <p className="mb-4 text-sm text-muted">Ce texte est un modèle : fais-le relire une fois par un juriste avant ta première signature.</p>}
+        {contract.status === 'draft' && <p className="mb-4 text-sm text-muted">Ce texte est un modèle : faites-le relire une fois par un juriste avant votre première signature.</p>}
       </div>
       <div className="mb-6 print:hidden">
         <ContractActions

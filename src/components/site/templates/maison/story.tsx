@@ -25,7 +25,7 @@ export function Story({ tenant, catalog, locale }: { tenant: PublicTenant; catal
   const img = storyImage(tenant, catalog);
 
   return (
-    <section id="histoire" aria-labelledby="story-title" className="scroll-mt-24 overflow-hidden py-24 md:py-36">
+    <section id="histoire" aria-labelledby="story-title" className="-scroll-mt-10 overflow-hidden pb-8 pt-4">
       <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 md:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-24">
         <div className="mz-rv relative mx-auto w-full max-w-md lg:max-w-none">
           <div className="absolute -inset-4 -z-10 rounded-[calc(var(--r-sheet)+1rem)] bg-accent-soft" aria-hidden />

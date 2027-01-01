@@ -46,7 +46,7 @@ export function PhotoProgress({ slug, catalog }: { slug: string; catalog: AdminC
           ))}
         </ul>
         <p className="mt-3 text-sm text-muted">
-          Sans photo, une illustration est affichée sur le site. Pour une sauce, une viande ou une catégorie : clique sur sa vignette pour envoyer la photo.
+          Cliquez sur une vignette pour envoyer la photo.
         </p>
       </div>
     </details>

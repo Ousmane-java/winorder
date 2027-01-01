@@ -13,14 +13,14 @@ const LOCAL_SUFFIXES = ['localhost', 'local', 'localdomain', 'internal', 'intran
 const INFRA_SUFFIXES = ['vercel.app', 'vercel.dev', 'vercel.com', 'vercel-dns.com', 'now.sh', 'supabase.co', 'supabase.com', 'stripe.com', 'resend.com', 'resend.dev'];
 
 const REFUSALS: Record<DomainRefusal, string> = {
-  empty: 'Indique le nom de domaine, par exemple commande.monsnack.fr.',
-  invalid: 'Ce nom de domaine n’est pas valide. Exemple : commande.monsnack.fr (lettres, chiffres et tirets, avec une fin comme .fr ou .com).',
+  empty: 'Indiquez le nom de domaine, par exemple commande.monrestaurant.fr.',
+  invalid: 'Ce nom de domaine n’est pas valide. Exemple : commande.monrestaurant.fr (lettres, chiffres et tirets, avec une fin comme .fr ou .com).',
   too_long: 'Ce nom de domaine est trop long.',
-  ip: 'Une adresse numérique (IP) n’est pas un nom de domaine. Utilise un nom comme commande.monsnack.fr.',
+  ip: 'Une adresse numérique (IP) n’est pas un nom de domaine. Utilisez un nom comme commande.monrestaurant.fr.',
   local: 'Ce nom est réservé à un usage interne : il ne peut pas servir de site public.',
-  platform: 'Ce domaine appartient à Winorder ou à l’un de ses services : choisis un domaine qui est le tien.',
-  reserved: 'Ce domaine est réservé : choisis un domaine qui est le tien.',
-  wildcard: 'Les adresses avec « * » ne sont pas acceptées : indique une adresse précise, par exemple commande.monsnack.fr.',
+  platform: 'Ce domaine appartient à Winorder ou à l’un de ses services : choisissez un domaine qui est le vôtre.',
+  reserved: 'Ce domaine est réservé : choisissez un domaine qui est le vôtre.',
+  wildcard: 'Les adresses avec « * » ne sont pas acceptées : indiquez une adresse précise, par exemple commande.monrestaurant.fr.',
 };
 
 const refuse = (reason: DomainRefusal): DomainCheck => ({ ok: false, reason, message: REFUSALS[reason] });

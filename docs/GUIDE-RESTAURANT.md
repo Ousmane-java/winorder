@@ -1,21 +1,21 @@
-# Guide : ouvrir un nouveau snack sur Winorder
+# Guide : ouvrir un nouveau restaurant sur Winorder
 
-Testé sur ton Mac le 22 décembre 2026 avec le snack d'essai « Chez Test Burger ».
+Testé sur ton Mac le 22 décembre 2026 avec le restaurant d'essai « Chez Test Burger ».
 Les adresses ci-dessous utilisent `http://localhost:3210`. Une fois en ligne, remplace par l'adresse de ton Winorder.
 
 ## 1. Les 3 types de comptes
 
 | Compte | Qui | Ce qu'il fait | Ce qu'il ne fait pas |
 |---|---|---|---|
-| **Opérateur** | Toi (Wincom) | Console `/console` : crée les snacks, publie, pause, domaines, facturation, support. Peut configurer la carte, le site et les réglages d'un snack. | Ne voit ni les commandes, ni les clients, ni les ventes des snacks. Pas d'écran de service, pas d'encaissement. |
-| **Gérant** | Le patron du snack | Son espace `/admin/<snack>` : carte, prix, photos, site, horaires, commandes, tendances, équipe, et l'écran de service. | Ne voit pas les autres snacks. |
-| **Équipe** | Les employés | L'écran de service `/service/<snack>`. | Pas les réglages du snack. |
+| **Opérateur** | Toi (Wincom) | Console `/console` : crée les restaurants, publie, pause, domaines, facturation, support. Peut configurer la carte, le site et les réglages d'un restaurant. | Ne voit ni les commandes, ni les clients, ni les ventes des restaurants. Pas d'écran de service, pas d'encaissement. |
+| **Gérant** | Le patron du restaurant | Son espace `/admin/<restaurant>` : carte, prix, photos, site, horaires, commandes, tendances, équipe, et l'écran de service. | Ne voit pas les autres restaurants. |
+| **Équipe** | Les employés | L'écran de service `/service/<restaurant>`. | Pas les réglages du restaurant. |
 
 - Le compte gérant se crée dans l'assistant de création (étape 5).
 - Les comptes équipe se créent dans **Mon équipe** : tu choisis un mot de passe temporaire, tu le donnes à la personne, elle le change à sa première connexion.
 - Active le code sur téléphone (double vérification) sur ton compte opérateur.
 
-## 2. Créer le snack (console → Snacks → Nouveau)
+## 2. Créer le restaurant (console → Restaurants → Nouveau)
 
 1. **Identité** : nom et adresse courte (ex. `chez-test-burger`).
 2. **Contact** : téléphone, Instagram, adresse.
@@ -25,7 +25,7 @@ Les adresses ci-dessous utilisent `http://localhost:3210`. Une fois en ligne, re
    - Valable **1 heure**, utilisable **une seule fois**.
    - L'écran te dit si l'e-mail est parti. Le même lien reste affiché en secours.
    - « L'e-mail n'est pas parti » (Resend pas encore branché, adresse refusée) : copie le lien et envoie-le en message privé.
-   - Expiré ? Fiche du snack → carte Équipe → **Nouveau lien d'invitation** (un nouvel e-mail part).
+   - Expiré ? Fiche du restaurant → carte Équipe → **Nouveau lien d'invitation** (un nouvel e-mail part).
 6. **Vérification** : la liste de ce qui manque. Termine la création.
 
 ## 3. Compléter avant de publier
@@ -42,13 +42,13 @@ Dans « Hébergeur » (infos légales), mets le vrai hébergeur (ex. Vercel) une
 
 ## 4. Publier
 
-Fiche du snack (console) → **Marquer « prêt à vérifier »** → **Mettre en ligne**.
-Le site est alors à l'adresse `/fr/<snack>` et les clients peuvent commander.
+Fiche du restaurant (console) → **Marquer « prêt à vérifier »** → **Mettre en ligne**.
+Le site est alors à l'adresse `/fr/<restaurant>` et les clients peuvent commander.
 
-## 5. L'écran de service (la tablette du snack)
+## 5. L'écran de service (la tablette du restaurant)
 
 À faire sur la tablette ou l'ordinateur du comptoir :
-1. Ouvre `http://localhost:3210/service/<snack>` (en ligne : ton adresse Winorder, pas le domaine du snack).
+1. Ouvre `http://localhost:3210/service/<restaurant>` (en ligne : ton adresse Winorder, pas le domaine du restaurant).
 2. Connecte-toi avec un compte **Équipe** ou **Gérant**.
 3. Touche **Démarrer le service**.
 4. Laisse la page ouverte : tablette branchée, son activé, verrouillage automatique désactivé.
@@ -58,7 +58,7 @@ Déroulé d'une commande : **Encaisser** → **Prêt** → **Remis**. Le client 
 ### Écran coupé en plein rush : quoi faire
 1. **Tablette** : allume-la, déverrouille-la, branche-la.
 2. **Wi-Fi coupé** : partage la connexion d'un téléphone.
-3. Ouvre `/service/<snack>`, connecte-toi si on le demande, touche **Démarrer le service**.
+3. Ouvre `/service/<restaurant>`, connecte-toi si on le demande, touche **Démarrer le service**.
 4. **Tablette en panne** : fais l'étape 3 sur n'importe quel téléphone. Il devient l'écran de service.
 
 Les commandes ne sont pas perdues : elles réapparaissent dès que l'écran revient.
@@ -83,13 +83,13 @@ Les commandes ne sont pas perdues : elles réapparaissent dès que l'écran revi
 
 Les e-mails ne partent réellement qu'une fois Resend réglé et le planificateur actif (section 7).
 
-Snack pas encore prêt à recevoir : **Mettre les commandes en pause** ou **Mettre en pause** (fiche du snack).
+Restaurant pas encore prêt à recevoir : **Mettre les commandes en pause** ou **Mettre en pause** (fiche du restaurant).
 
-## 6. Brancher le domaine du snack (ex. acheté chez OVH)
+## 6. Brancher le domaine du restaurant (ex. acheté chez OVH)
 
-Le snack achète le domaine **à son nom**.
+Le restaurant achète le domaine **à son nom**.
 
-1. `/admin/<snack>/connections` → ajoute `www.nomdusnack.fr`.
+1. `/admin/<restaurant>/connections` → ajoute `www.nomdurestaurant.fr`.
 2. Winorder affiche 2 lignes à recopier chez OVH (**Zone DNS**) :
 
 | Type | Sous-domaine | Valeur |
@@ -97,7 +97,7 @@ Le snack achète le domaine **à son nom**.
 | CNAME | `www` | celle affichée par Winorder (ex. `cname.vercel-dns.com.`) |
 | TXT | `_winorder-verify.www` | le code `winorder-verify=…` affiché |
 
-3. Chez OVH, supprime les anciennes lignes **A / TXT sur `www`**. **Ne touche pas aux lignes MX** (e-mails du snack).
+3. Chez OVH, supprime les anciennes lignes **A / TXT sur `www`**. **Ne touche pas aux lignes MX** (e-mails du restaurant).
 4. Reviens et touche **Vérifier maintenant** (quelques minutes à quelques heures).
 5. Toi : ajoute le domaine dans Vercel (Project → Settings → Domains), puis console → Domaines → **Ajouté à l'hébergeur**.
 
@@ -105,16 +105,16 @@ Tant que l'étape 5 n'est pas faite, Winorder continue de donner l'ancienne adre
 
 ## 7. Les e-mails : Zoho et Resend
 
-Deux rôles différents, sur **ton** domaine Winorder (les snacks n'ont rien à régler) :
+Deux rôles différents, sur **ton** domaine Winorder (les restaurants n'ont rien à régler) :
 
 - **Zoho Mail** = ta boîte aux lettres (`contact@tondomaine`) que tu lis et à laquelle tu réponds.
 - **Resend** = le robot qui envoie les e-mails automatiques.
 
 ### Ce qui est envoyé automatiquement
 Invitation du gérant à la création, compte créé dans « Mon équipe », mot de passe réinitialisé, écran de service coupé (au gérant **et à toi**), paiement bloqué, remboursement échoué, résumé du soir, rappel des ruptures le matin, rappel de fermeture.
-Expéditeur : « Nom du snack via Winorder ». Si on répond, la réponse va à l'e-mail de contact du snack.
+Expéditeur : « Nom du restaurant via Winorder ». Si on répond, la réponse va à l'e-mail de contact du restaurant.
 
-L'invitation du gérant contient un lien secret : elle part tout de suite, le journal ne garde pas le lien, et elle ne se « relance » pas. Pour renvoyer : fiche du snack → **Nouveau lien d'invitation**.
+L'invitation du gérant contient un lien secret : elle part tout de suite, le journal ne garde pas le lien, et elle ne se « relance » pas. Pour renvoyer : fiche du restaurant → **Nouveau lien d'invitation**.
 
 ### A. Zoho (boîte de réception)
 1. Crée le compte sur zoho.eu et ajoute ton domaine.
@@ -148,4 +148,4 @@ Test : Réglages → E-mails automatiques → **M'envoyer un e-mail de test**.
 Détails techniques : `docs/EMAILS.md` et `docs/DOMAINES.md`.
 
 ## 8. Ce qui reste à vérifier une fois en ligne
-Vrai domaine OVH, certificat HTTPS, ajout dans Vercel, envoi réel Resend, réception Zoho, et `/admin` ouvert depuis le domaine d'un snack (doit renvoyer vers l'adresse Winorder).
+Vrai domaine OVH, certificat HTTPS, ajout dans Vercel, envoi réel Resend, réception Zoho, et `/admin` ouvert depuis le domaine d'un restaurant (doit renvoyer vers l'adresse Winorder).

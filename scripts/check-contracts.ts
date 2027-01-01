@@ -35,20 +35,20 @@ async function main() {
   ok('calcul des échéances, fins de mois comprises');
 
   await admin.from('tenants').delete().eq('slug', SLUG);
-  const { data: tenant, error } = await admin.from('tenants').insert({ slug: SLUG, name: 'Snack du Contrat', address: '1 rue du Test, 75001 Paris' }).select('id').single();
+  const { data: tenant, error } = await admin.from('tenants').insert({ slug: SLUG, name: 'Restaurant du Contrat', address: '1 rue du Test, 75001 Paris' }).select('id').single();
   assert.ok(!error, error?.message);
   const tenantId = tenant!.id;
   try {
     const pre = await prefill(admin, SLUG, '2027-01-15');
     assert.equal(pre.tenantId, tenantId);
-    assert.deepEqual([pre.data.client.tradeName, pre.data.client.address, pre.data.terms.feeFixedCents, pre.data.terms.startDate], ['Snack du Contrat', '1 rue du Test, 75001 Paris', 50, '2027-01-15']);
+    assert.deepEqual([pre.data.client.tradeName, pre.data.client.address, pre.data.terms.feeFixedCents, pre.data.terms.startDate], ['Restaurant du Contrat', '1 rue du Test, 75001 Paris', 50, '2027-01-15']);
     assert.ok(missingFields(pre.data).some((m) => m.includes('SIRET')));
-    ok('pré-rempli avec ce que Winorder sait du snack, et ce qui manque est signalé');
+    ok('pré-rempli avec ce que Winorder sait du restaurant, et ce qui manque est signalé');
 
     const data = { ...pre.data, terms: { ...pre.data.terms, monthlyCents: 2900, freeMonths: 1, durationMonths: 12, specialClauses: 'Clause <test> & « particulière »' } };
     const doc = buildDocument(data);
     const all = JSON.stringify(doc).replace(/\u00a0/g, ' ');
-    for (const expected of ['29,00 € HT', '0,50 € par commande', '15 février 2027', 'article 28', 'Snack du Contrat']) {
+    for (const expected of ['29,00 € HT', '0,50 € par commande', '15 février 2027', 'article 28', 'Restaurant du Contrat']) {
       assert.ok(all.toLowerCase().includes(expected.toLowerCase()), `le contrat mentionne « ${expected} »`);
     }
     assert.ok(buildDocument({ ...data, provider: { ...data.provider, vatMode: 'franchise' } }).articles.some((a) => JSON.stringify(a).includes('293 B')));
@@ -63,7 +63,7 @@ async function main() {
       // macOS sait lire le Word : le texte doit en ressortir intact (les autres systèmes sautent ce contrôle)
       if (process.platform === 'darwin') {
         const read = execFileSync('textutil', ['-convert', 'txt', '-stdout', file]).toString().replace(/\u00a0/g, ' ');
-        for (const expected of ['Contrat n° WO-TEST-0001', 'Snack du Contrat', 'Clause <test> & « particulière »', 'Lu et approuvé']) assert.ok(read.includes(expected), `Word : « ${expected} »`);
+        for (const expected of ['Contrat n° WO-TEST-0001', 'Restaurant du Contrat', 'Clause <test> & « particulière »', 'Lu et approuvé']) assert.ok(read.includes(expected), `Word : « ${expected} »`);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -110,11 +110,11 @@ async function main() {
     assert.deepEqual([billing.monthly_cents, billing.status, billing.next_billing_at, billing.contract_end], [2900, 'trial', '2027-02-15', '2028-01-15']);
     const pay = (await admin.from('tenant_payments').select('platform_fee_fixed_cents').eq('tenant_id', tenantId).single()).data!;
     assert.equal(pay.platform_fee_fixed_cents, 50);
-    ok('signé : abonnement, échéances et commission reportés sur le snack');
+    ok('signé : abonnement, échéances et commission reportés sur le restaurant');
 
     await admin.from('tenants').delete().eq('id', tenantId);
     assert.equal((await getContract(admin, saved.id))?.tenantId, null);
-    ok('snack supprimé : son contrat reste archivé');
+    ok('restaurant supprimé : son contrat reste archivé');
   } finally {
     if (made.length) await admin.from('contracts').delete().in('id', made);
     await admin.from('tenants').delete().eq('slug', SLUG);

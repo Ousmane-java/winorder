@@ -43,7 +43,7 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
       }
       setPendingState(null);
       setStateReason('');
-      toast(`Le snack est maintenant « ${STATE_INFO[to].label.toLowerCase()} »`);
+      toast(`Le restaurant est maintenant « ${STATE_INFO[to].label.toLowerCase()} »`);
       router.refresh();
     });
 
@@ -60,7 +60,7 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-1 text-sm font-bold">État du snack : {STATE_INFO[status as TenantState]?.label ?? status}</p>
+        <p className="mb-1 text-sm font-bold">État du restaurant : {STATE_INFO[status as TenantState]?.label ?? status}</p>
         <p className="mb-3 text-sm text-muted">{STATE_INFO[status as TenantState]?.hint}</p>
         <div className="flex flex-wrap gap-2">
           {nextActions(status).map((a) => (
@@ -79,7 +79,7 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
             )}
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold">
-                {pendingState.force ? 'Pourquoi publier malgré tout ?' : pendingState.to === 'archived' ? 'Pourquoi archiver ce snack ?' : pendingState.to === 'suspended' ? 'Pourquoi suspendre ce snack ?' : 'Pourquoi le mettre en pause ?'}{' '}
+                {pendingState.force ? 'Pourquoi publier malgré tout ?' : pendingState.to === 'archived' ? 'Pourquoi archiver ce restaurant ?' : pendingState.to === 'suspended' ? 'Pourquoi suspendre ce restaurant ?' : 'Pourquoi le mettre en pause ?'}{' '}
                 <span className="font-normal text-muted">(conservé dans l’historique, jamais montré aux clients)</span>
               </span>
               <Input value={stateReason} onChange={(e) => setStateReason(e.target.value)} maxLength={300} autoFocus />
@@ -105,7 +105,7 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
             size="sm"
             loading={pending}
             onClick={() => {
-              if (window.confirm('Supprimer TOUTES les commandes de ce snack de démonstration ?')) run(() => purgeDemoOrders(slug), 'Commandes de démonstration supprimées');
+              if (window.confirm('Supprimer TOUTES les commandes de ce restaurant de démonstration ?')) run(() => purgeDemoOrders(slug), 'Commandes de démonstration supprimées');
             }}
           >
             <Eraser className="size-4" aria-hidden />
@@ -146,13 +146,13 @@ export function SnackControls({ slug, status, orderingEnabled, isDemo }: { slug:
       )}
 
       <details className="rounded-card border border-danger/30 bg-danger-soft/50 p-4">
-        <summary className="cursor-pointer text-sm font-bold text-danger">Zone dangereuse : supprimer ce snack</summary>
+        <summary className="cursor-pointer text-sm font-bold text-danger">Zone dangereuse : supprimer ce restaurant</summary>
         <p className="mt-3 text-sm text-ink/80">
-          Supprime définitivement le snack, sa carte, ses commandes et ses comptes rattachés. Le snack doit être hors ligne, et refusé s’il a des paiements récents. Exporte ses données avant.
+          Supprime définitivement le restaurant, sa carte, ses commandes et ses comptes rattachés. Le restaurant doit être hors ligne, et refusé s’il a des paiements récents. Exportez ses données avant.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Input aria-label="Recopie l’adresse du snack pour confirmer" placeholder={`Recopie « ${slug} » pour confirmer`} value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className="max-w-xs" />
-          <Button variant="danger" size="sm" disabled={confirmDelete !== slug} loading={pending} onClick={() => run(() => deleteTenantConsole(slug, confirmDelete), 'Snack supprimé')}>
+          <Input aria-label="Recopiez l’adresse du restaurant pour confirmer" placeholder={`Recopiez « ${slug} » pour confirmer`} value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} className="max-w-xs" />
+          <Button variant="danger" size="sm" disabled={confirmDelete !== slug} loading={pending} onClick={() => run(() => deleteTenantConsole(slug, confirmDelete), 'Restaurant supprimé')}>
             <Trash2 className="size-4" aria-hidden />
             Supprimer définitivement
           </Button>

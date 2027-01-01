@@ -166,7 +166,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
     columnIndex.set(col, i);
   });
   for (const required of ['type', 'nom']) {
-    if (!columnIndex.has(required)) err(lines[headerIndex]!, `Colonne obligatoire absente : « ${COLUMN_LABEL[required]} ». Télécharge le modèle de fichier pour voir les colonnes attendues.`);
+    if (!columnIndex.has(required)) err(lines[headerIndex]!, `Colonne obligatoire absente : « ${COLUMN_LABEL[required]} ». Téléchargez le modèle de fichier pour voir les colonnes attendues.`);
   }
   if (issues.some((i) => i.level === 'error')) return failed(delimiter);
 
@@ -187,7 +187,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
       return '';
     }
     if (isFormulaLike(v)) {
-      err(row.line, 'Ce texte commence par = + - ou @ : c’est interdit (risque de formule dans un tableur). Retire ce premier caractère.', COLUMN_LABEL[col]);
+      err(row.line, 'Ce texte commence par = + - ou @ : c’est interdit (risque de formule dans un tableur). Retirez ce premier caractère.', COLUMN_LABEL[col]);
       return '';
     }
     if (v.length > max) {
@@ -201,7 +201,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
     if (!v) return fallback;
     if (['oui', 'o', 'yes', 'y', 'true', 'vrai', '1', 'x'].includes(v)) return true;
     if (['non', 'n', 'no', 'false', 'faux', '0'].includes(v)) return false;
-    err(row.line, `Réponds par « oui » ou « non » (reçu : « ${row.get(col)} »).`, COLUMN_LABEL[col]);
+    err(row.line, `Répondez par « oui » ou « non » (reçu : « ${row.get(col)} »).`, COLUMN_LABEL[col]);
     return fallback;
   };
   const cents = (row: Row, col: string, opts: { required: boolean }): number | null => {
@@ -347,7 +347,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
         continue;
       }
       productKeys.add(productKey);
-      if (price === 0) warn(row.line, `« ${name} » est à 0 € : un snack ne peut pas être mis en ligne avec un produit à 0 €.`, COLUMN_LABEL.prix);
+      if (price === 0) warn(row.line, `« ${name} » est à 0 € : un restaurant ne peut pas être mis en ligne avec un produit à 0 €.`, COLUMN_LABEL.prix);
 
       pendingProducts.push({
         row,
@@ -368,7 +368,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
         },
       });
     } else {
-      err(row.line, kind ? `Type de ligne inconnu : « ${row.get('type')} ». Valeurs possibles : produit, groupe, option.` : 'Type de ligne manquant : écris « produit », « groupe » ou « option ».', COLUMN_LABEL.type);
+      err(row.line, kind ? `Type de ligne inconnu : « ${row.get('type')} ». Valeurs possibles : produit, groupe, option.` : 'Type de ligne manquant : écrivez « produit », « groupe » ou « option ».', COLUMN_LABEL.type);
     }
   }
 
@@ -376,7 +376,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
   for (const p of pendingOptions) {
     const group = groups.get(nameKey(p.groupName));
     if (!group) {
-      err(p.row.line, `Le groupe « ${p.groupName} » n’est défini nulle part : ajoute une ligne de type « groupe ».`, COLUMN_LABEL.groupe);
+      err(p.row.line, `Le groupe « ${p.groupName} » n’est défini nulle part : ajoutez une ligne de type « groupe ».`, COLUMN_LABEL.groupe);
       continue;
     }
     if (group.options.some((o) => nameKey(o.name.fr) === nameKey(p.option.name.fr))) {
@@ -391,7 +391,7 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
   }
   const dbGroups = new Set(existing.groups);
   for (const g of groups.values()) {
-    if (g.options.length === 0 && !dbGroups.has(g.key)) err(null, `Le groupe « ${g.name.fr} » n’a aucune option : ajoute des lignes de type « option ».`);
+    if (g.options.length === 0 && !dbGroups.has(g.key)) err(null, `Le groupe « ${g.name.fr} » n’a aucune option : ajoutez des lignes de type « option ».`);
   }
 
   const usedGroups = new Set<string>();
@@ -403,14 +403,14 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
       if (!item) continue;
       const m = /^([^()]+?)\s*(?:\(([^)]*)\))?$/.exec(item);
       if (!m) {
-        err(p.row.line, `Choix illisible : « ${item} ». Écris par exemple : Sauces(min=2,max=4,inclus=2) | Frites(menu=oui)`, COLUMN_LABEL.choix);
+        err(p.row.line, `Choix illisible : « ${item} ». Écrivez par exemple : Sauces(min=2,max=4,inclus=2) | Frites(menu=oui)`, COLUMN_LABEL.choix);
         continue;
       }
       const groupName = m[1]!.trim();
       const key = nameKey(groupName);
       const inFile = groups.get(key);
       if (!inFile && !dbGroups.has(key)) {
-        err(p.row.line, `Le groupe « ${groupName} » du choix n’existe pas (ni dans le fichier, ni chez ce snack).`, COLUMN_LABEL.choix);
+        err(p.row.line, `Le groupe « ${groupName} » du choix n’existe pas (ni dans le fichier, ni chez ce restaurant).`, COLUMN_LABEL.choix);
         continue;
       }
       if (seen.has(key)) {
@@ -474,8 +474,8 @@ export function parseMenuCsv(text: string, existing: ExistingNames = { categorie
     byCategory: menu.categories.map((c) => ({ name: c.name.fr, products: menu.products.filter((p) => p.category_key === c.key).length })),
     sample: menu.products.slice(0, 12).map((p) => ({ category: menu.categories.find((c) => c.key === p.category_key)?.name.fr ?? '', name: p.name.fr, priceCents: p.price_cents, choices: p.links.length })),
   };
-  for (const name of summary.reusedCategories) warn(null, `La catégorie « ${name} » existe déjà chez ce snack : les produits y seront ajoutés.`);
-  for (const name of summary.reusedGroups) warn(null, `Le groupe « ${name} » existe déjà chez ce snack : il est réutilisé tel quel (ses options existantes ne changent pas).`);
+  for (const name of summary.reusedCategories) warn(null, `La catégorie « ${name} » existe déjà chez ce restaurant : les produits y seront ajoutés.`);
+  for (const name of summary.reusedGroups) warn(null, `Le groupe « ${name} » existe déjà chez ce restaurant : il est réutilisé tel quel (ses options existantes ne changent pas).`);
 
   // tri : erreurs d'abord, puis par ligne
   issues.sort((a, b) => (a.level === b.level ? (a.line ?? 0) - (b.line ?? 0) : a.level === 'error' ? -1 : 1));
@@ -497,7 +497,7 @@ export function buildMenuTemplateCsv(): string {
   const col = (values: Partial<Record<(typeof TEMPLATE_COLUMNS)[number], string>>) => TEMPLATE_COLUMNS.map((c) => csvCell(values[c] ?? ';'.slice(1))).join(';');
   const comment = (t: string) => csvCell(`# ${t}`) + ';'.repeat(TEMPLATE_COLUMNS.length - 1);
   const lines = [
-    comment('MODÈLE DE CARTE WINORDER. Une ligne qui commence par # est un commentaire (tu peux les supprimer).'),
+    comment('MODÈLE DE CARTE WINORDER. Une ligne qui commence par # est un commentaire (vous pouvez les supprimer).'),
     comment('type = produit, groupe ou option. L’ordre des lignes n’a pas d’importance.'),
     comment('groupe : un choix réutilisable (min = nombre obligatoire, max = maximum, inclus = nombre compris dans le prix, repetition = oui si on peut reprendre la même option).'),
     comment('option : une option d’un groupe (colonne groupe) avec son prix : prix de l’option AU-DELÀ des choix inclus.'),

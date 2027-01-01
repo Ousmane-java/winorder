@@ -85,7 +85,7 @@ function slugRules() {
 }
 
 function stateRules() {
-  console.log('États d’un snack');
+  console.log('États d’un restaurant');
   assert.deepEqual([...TENANT_STATES], ['draft', 'configuring', 'pending_review', 'live', 'paused', 'suspended', 'archived']);
   // chaque transition déclarée est acceptée, toutes les autres sont refusées
   let allowed = 0;
@@ -127,7 +127,7 @@ function stateRules() {
   assert.equal(publicUnavailability('live'), null);
   assert.equal(publicUnavailability('suspended')?.showName, false);
   assert.equal(publicUnavailability('paused')?.showName, true);
-  ok('le public ne voit jamais la raison interne ni le nom d’un snack suspendu ou en préparation');
+  ok('le public ne voit jamais la raison interne ni le nom d’un restaurant suspendu ou en préparation');
 }
 
 function csvRules() {
@@ -214,16 +214,16 @@ function menuRules() {
   assert.equal(reuse.ok, true);
   assert.deepEqual(reuse.summary.reusedCategories, ['Burgers']);
   assert.deepEqual(reuse.summary.reusedGroups, []);
-  ok('une catégorie ou un groupe déjà présent chez le snack est réutilisé (signalé), pas dupliqué');
+  ok('une catégorie ou un groupe déjà présent chez le restaurant est réutilisé (signalé), pas dupliqué');
 }
 
 async function creation() {
-  console.log('Création d’un snack et mise en place');
+  console.log('Création d’un restaurant et mise en place');
   const dup = await createDraftTenant(db, actor, { name: 'Test', slug: 'admin' });
   assert.equal(dup.ok, false);
   const bad = await createDraftTenant(db, actor, { name: '', slug: slugA });
   assert.equal(bad.ok, false);
-  const a = await createDraftTenant(db, actor, { name: 'Snack Contrôle A', slug: slugA });
+  const a = await createDraftTenant(db, actor, { name: 'Restaurant Contrôle A', slug: slugA });
   assert.ok(a.ok);
   const again = await createDraftTenant(db, actor, { name: 'Autre', slug: slugA });
   assert.equal(again.ok, false);
@@ -299,7 +299,7 @@ async function invitation() {
   assert.equal(mails?.[0]?.status, 'logged');
   assert.equal(inv.emailed, false, 'en mode « log », rien ne part : l’opérateur doit le savoir');
   assert.ok(!JSON.stringify(mails).includes('token_hash'), 'le lien ne doit jamais être dans le journal des e-mails');
-  ok('le gérant est créé avec un mot de passe que personne ne connaît, rattaché au snack, et reçoit un lien à usage unique (jamais journalisé)');
+  ok('le gérant est créé avec un mot de passe que personne ne connaît, rattaché au restaurant, et reçoit un lien à usage unique (jamais journalisé)');
 
   const ob = await getOnboarding(db, tenant!.id);
   assert.equal(ob?.managerEmail, emailA);
@@ -341,7 +341,7 @@ async function lifecycle() {
   const summary = summarizeGoLive(await runGoLiveChecks(db, id));
   assert.deepEqual(summary.blockers.map((b) => b.key), [], JSON.stringify(summary.blockers));
   assert.ok(summary.warnings.some((w) => w.key === 'allergens' || w.key === 'photos'));
-  ok('le snack complet n’a plus de point bloquant ; photos et allergènes restent des avertissements');
+  ok('le restaurant complet n’a plus de point bloquant ; photos et allergènes restent des avertissements');
 
   assert.ok((await saveOnboardingStep(db, actor, slugA, 'manager', {})).ok);
   const review = await saveOnboardingStep(db, actor, slugA, 'review', {});
@@ -370,7 +370,7 @@ async function lifecycle() {
   assert.ok(placed.ok, JSON.stringify(placed));
   ok('en ligne : la commande est acceptée');
 
-  for (const [to, reason] of [['paused', 'Travaux dans le snack'], ['suspended', 'Impayé de décembre']] as const) {
+  for (const [to, reason] of [['paused', 'Travaux dans le restaurant'], ['suspended', 'Impayé de décembre']] as const) {
     const noReason = await transitionTenant(db, actor, { slug: slugA, to });
     assert.equal(noReason.ok, false);
     assert.ok((await transitionTenant(db, actor, { slug: slugA, to, reason })).ok);
@@ -423,7 +423,7 @@ async function publicAndRights() {
   }
   assert.equal(await getUnavailability('n-existe-pas-du-tout'), null);
   assert.equal(await getUnavailability('../etc/passwd'), null);
-  ok('adresse d’un snack hors ligne : message adapté à l’état, nom caché sauf « en pause », jamais la raison interne ; adresse inconnue = 404');
+  ok('adresse d’un restaurant hors ligne : message adapté à l’état, nom caché sauf « en pause », jamais la raison interne ; adresse inconnue = 404');
 
   const anon = createClient<Database>(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
   for (const table of ['tenant_onboarding', 'tenant_status_history', 'menu_imports'] as const) {
@@ -465,7 +465,7 @@ async function registry() {
 
 async function importing() {
   console.log('Import de la carte');
-  const created = await createDraftTenant(db, actor, { name: 'Snack Contrôle B', slug: slugB });
+  const created = await createDraftTenant(db, actor, { name: 'Restaurant Contrôle B', slug: slugB });
   assert.ok(created.ok);
   const tenantId = created.ok ? created.tenantId : '';
   const csv = buildMenuTemplateCsv();

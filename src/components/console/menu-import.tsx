@@ -54,9 +54,9 @@ export function MenuImport({ slug, status, productCount }: { slug: string; statu
 
   return (
     <div className="space-y-6">
-      <Card title="1. Le fichier" description="Exporte ta feuille en CSV (Excel : « Enregistrer sous… » → CSV UTF-8). Le séparateur « ; » ou « , » est détecté tout seul.">
+      <Card title="1. Le fichier" description="Excel : « Enregistrer sous… » → CSV UTF-8.">
         <div className="flex flex-wrap items-center gap-3">
-          <a href={`/console/snacks/${slug}/import/modele`} download className="inline-flex h-11 items-center gap-2 rounded-btn border border-line bg-surface px-5 text-[15px] font-semibold transition hover:bg-ink/[0.04]">
+          <a href={`/console/restaurants/${slug}/import/modele`} download className="inline-flex h-11 items-center gap-2 rounded-btn border border-line bg-surface px-5 text-[15px] font-semibold transition hover:bg-ink/[0.04]">
             <Download className="size-4" aria-hidden />
             Télécharger le modèle
           </a>
@@ -70,11 +70,11 @@ export function MenuImport({ slug, status, productCount }: { slug: string; statu
         {readError && <p role="alert" className="mt-3 text-sm font-bold text-danger">{readError}</p>}
       </Card>
 
-      <Card title="2. Que faire de la carte actuelle ?" description={productCount > 0 ? `Ce snack a déjà ${productCount} produit(s).` : 'La carte est vide.'}>
+      <Card title="2. Que faire de la carte actuelle ?" description={productCount > 0 ? `Ce restaurant a déjà ${productCount} produit(s).` : 'La carte est vide.'}>
         <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Mode d’import">
           {([
             ['append', 'Ajouter à la carte', 'Les produits du fichier s’ajoutent. Une catégorie ou un groupe du même nom est réutilisé.'],
-            ['replace', 'Remplacer la carte', status === 'live' ? 'Indisponible : le snack est en ligne.' : 'Efface la carte actuelle puis importe le fichier. Refusé si le snack a déjà pris des commandes.'],
+            ['replace', 'Remplacer la carte', status === 'live' ? 'Indisponible : le restaurant est en ligne.' : 'Efface la carte actuelle puis importe le fichier. Refusé si le restaurant a déjà pris des commandes.'],
           ] as const).map(([key, title, text]) => (
             <button
               key={key}
@@ -102,14 +102,14 @@ export function MenuImport({ slug, status, productCount }: { slug: string; statu
       </div>
 
       {failed && (
-        <Card title="Le fichier contient des erreurs : rien n’a été importé" description="Corrige-les dans ton tableur puis reprends le fichier.">
+        <Card title="Le fichier contient des erreurs : rien n’a été importé" description="Corrigez-les dans votre tableur puis reprenez le fichier.">
           <p role="alert" className="mb-4 text-sm font-bold text-danger">{failed.error}</p>
           <IssueTable issues={'issues' in failed && Array.isArray(failed.issues) ? (failed.issues as ImportIssue[]) : []} />
         </Card>
       )}
 
       {okPreview && (
-        <Card title="Aperçu : tout est valide" description="Rien n’est encore enregistré. Si ça te convient, clique sur « Importer la carte ».">
+        <Card title="Aperçu : tout est valide" description="Rien n’est encore enregistré. Si cela vous convient, cliquez sur « Importer la carte ».">
           <SummaryView summary={okPreview.summary} />
           {okPreview.issues.length > 0 && <div className="mt-5"><IssueTable issues={okPreview.issues} /></div>}
         </Card>
@@ -122,7 +122,7 @@ export function MenuImport({ slug, status, productCount }: { slug: string; statu
           </p>
           <div className="mt-4 flex flex-wrap gap-3 text-sm font-bold">
             <Link href={`/admin/${slug}/catalog`} className="text-accent hover:underline">Voir la carte</Link>
-            <Link href={`/console/snacks/${slug}`} className="text-accent hover:underline">Retour à la fiche du snack</Link>
+            <Link href={`/console/restaurants/${slug}`} className="text-accent hover:underline">Retour à la fiche du restaurant</Link>
           </div>
         </Card>
       )}

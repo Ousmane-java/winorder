@@ -79,12 +79,12 @@ export async function hostingAdd(domain: string, deps: Deps = {}): Promise<Hosti
       if (code === 'domain_already_in_use' && message.toLowerCase().includes('this project')) return readState(cfg, domain, deps);
       if (added.status === 409 && (code === 'domain_already_exists' || code === 'domain_already_in_use_by_you')) return readState(cfg, domain, deps);
       if (code === 'domain_already_in_use') return { state: 'error', message: 'Ce domaine est déjà utilisé chez l’hébergeur par un autre projet.' };
-      if (added.status === 401 || added.status === 403) return { state: 'error', message: 'L’hébergeur refuse la clé d’accès : vérifie VERCEL_API_TOKEN.' };
+      if (added.status === 401 || added.status === 403) return { state: 'error', message: 'L’hébergeur refuse la clé d’accès : vérifiez VERCEL_API_TOKEN.' };
       return { state: 'error', message: message || `L’hébergeur a refusé l’ajout (code ${added.status}).` };
     }
     return readState(cfg, domain, deps);
   } catch (e) {
-    return { state: 'error', message: e instanceof Error && e.name === 'TimeoutError' ? 'L’hébergeur ne répond pas : réessaie dans un instant.' : 'Impossible de joindre l’hébergeur.' };
+    return { state: 'error', message: e instanceof Error && e.name === 'TimeoutError' ? 'L’hébergeur ne répond pas : réessayez dans un instant.' : 'Impossible de joindre l’hébergeur.' };
   }
 }
 

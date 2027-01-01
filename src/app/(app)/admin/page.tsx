@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/field';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Mes snacks' };
+export const metadata: Metadata = { title: 'Mes restaurants' };
 
 export default function AdminHome() {
   return (
@@ -32,11 +32,11 @@ async function Picker() {
 
   return (
     <main className="mx-auto max-w-lg px-4 py-14">
-      <h1 className="text-3xl font-extrabold tracking-tight">Mes snacks</h1>
-      <p className="mt-1.5 text-muted">Choisis l’établissement à gérer.</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">Mes restaurants</h1>
+      <p className="mt-1.5 text-muted">Choisissez l’établissement à gérer.</p>
       {snacks.length === 0 ? (
         <p className="mt-10 rounded-card border border-dashed border-line p-8 text-center text-muted">
-          Aucun snack n’est associé à ce compte. Contacte Winorder.
+          Aucun restaurant n’est associé à ce compte. Contactez Winorder.
         </p>
       ) : (
         <ul className="mt-8 space-y-3">

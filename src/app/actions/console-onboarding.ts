@@ -127,6 +127,6 @@ export async function getGoLiveResults(slug: string): Promise<{ ok: true; result
   if (!(await operator())) return fail('Action non autorisée.');
   if (!slugSchema.safeParse(slug).success) return fail('Requête invalide.');
   const { data } = await admin().from('tenants').select('id').eq('slug', slug).maybeSingle();
-  if (!data) return fail('Snack introuvable.');
+  if (!data) return fail('Restaurant introuvable.');
   return { ok: true, results: await runGoLiveChecks(admin(), data.id) };
 }

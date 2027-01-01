@@ -105,10 +105,7 @@ export function CheckoutForm() {
           <CheckCircle2 className="size-8" aria-hidden />
         </span>
         <h1 className="heading text-3xl">{dict.checkout.placedTitle}</h1>
-        <p className="flex items-center gap-2 text-muted">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          {dict.checkout.placedHint}
-        </p>
+        <Loader2 className="size-5 animate-spin text-muted" aria-hidden />
       </div>
     );
   }
@@ -120,7 +117,6 @@ export function CheckoutForm() {
           <ShoppingBag className="size-7" aria-hidden />
         </span>
         <h1 className="heading text-3xl">{dict.cart.empty}</h1>
-        <p className="text-muted">{dict.cart.emptyHint}</p>
         <Link href={href('#menu')} className={buttonClasses('primary', 'lg')}>
           {dict.checkout.back}
         </Link>
@@ -278,7 +274,7 @@ export function CheckoutForm() {
       <div className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
         <div className="space-y-6">
           <section className="space-y-4 rounded-card border border-line bg-surface p-5 md:p-6">
-            <Field label={dict.checkout.name} hint={dict.checkout.nameHint} error={nameInvalid ? dict.checkout.nameRequired : null} htmlFor="c-name">
+            <Field label={dict.checkout.name} error={nameInvalid ? dict.checkout.nameRequired : null} htmlFor="c-name">
               <Input
                 id="c-name"
                 value={name}
@@ -291,7 +287,7 @@ export function CheckoutForm() {
               />
             </Field>
             {askPhone ? (
-              <Field label={dict.checkout.phone} hint={dict.checkout.phoneHint} htmlFor="c-phone">
+              <Field label={dict.checkout.phone} htmlFor="c-phone">
                 <Input
                   id="c-phone"
                   type="tel"
@@ -336,7 +332,7 @@ export function CheckoutForm() {
             <section className="rounded-card border border-line bg-surface p-5 md:p-6">
               <Field
                 label={dict.checkout.tableTitle}
-                hint={tenant.tableMode === 'required' ? dict.checkout.tableHintRequired : dict.checkout.tableHintOptional}
+                hint={tenant.tableMode === 'required' ? undefined : dict.checkout.tableHintOptional}
                 error={touched && tableMissing ? dict.checkout.tableRequired : null}
                 htmlFor="c-table"
               >
@@ -500,9 +496,7 @@ export function CheckoutForm() {
             </p>
           )}
 
-          {wantsDelivery ? (
-            <p className="rounded-card border border-line bg-surface p-4 text-sm leading-snug text-muted">{dict.checkout.deliveryNote}</p>
-          ) : (
+          {!wantsDelivery && (
             <Button type="submit" size="lg" full loading={submitting} disabled={!!blockedMessage || belowMin || !service || invalidCount > 0}>
               {submitting
                 ? dict.checkout.sending
@@ -568,7 +562,7 @@ function ModeTile({ active, onClick, icon, title }: { active: boolean; onClick: 
         active ? 'border-accent bg-accent-soft shadow-sm' : 'border-line bg-bg hover:border-ink/30',
       )}
     >
-      <span className="w-full whitespace-nowrap text-[13px] font-bold leading-tight tracking-tight sm:text-[16px] sm:tracking-normal">{title}</span>
+      <span className="w-full whitespace-nowrap text-[13px] font-bold leading-tight tracking-tight max-[359px]:text-[11px] sm:text-[16px] sm:tracking-normal">{title}</span>
       <span className={cn('grid size-14 place-items-center rounded-full transition sm:size-16', active ? 'bg-accent text-accent-fg' : 'bg-ink/[0.07] text-ink')}>{icon}</span>
     </button>
   );

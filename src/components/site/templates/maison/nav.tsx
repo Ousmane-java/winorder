@@ -10,13 +10,14 @@ import { cn } from '@/lib/utils';
 import { useSite } from '../../site-context';
 import { Logo } from './logo';
 import { OrderButton } from './order-buttons';
+import { SiteLink } from './site-link';
 
 /**
  * Pilule flottante : nom (ou logo) de la marque, liens vers les sections, bouton « Commander », panier, langue.
  * Sur mobile : panier + menu (la liste des liens s'ouvre sous la pilule). Même barre sur toutes les pages du site.
  */
 export function MaisonNav({ hasStory }: { hasStory: boolean }) {
-  const { tenant, dict, locale, count, hydrated, openCart, href, bump } = useSite();
+  const { tenant, dict, locale, count, hydrated, openCart, bump } = useSite();
   const t = getDesignDict(locale).maison.nav;
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -52,16 +53,16 @@ export function MaisonNav({ hasStory }: { hasStory: boolean }) {
             raised ? 'shadow-pop' : 'shadow-card',
           )}
         >
-          <Link href={href()} aria-label={`${tenant.name} — ${t.home}`} className="flex min-w-0 shrink items-center gap-2.5 rounded-full py-1">
+          <SiteLink label={`${tenant.name} — ${t.home}`} onClick={() => setOpen(false)} className="flex min-w-0 shrink items-center gap-2.5 rounded-full py-1">
             {tenant.logoUrl && <Logo name={tenant.name} url={tenant.logoUrl} className="size-9 rounded-full" />}
             <span className="heading truncate text-xl leading-none md:text-2xl">{tenant.name}</span>
-          </Link>
+          </SiteLink>
 
           <nav aria-label={t.main} className="hidden items-center gap-0.5 min-[1100px]:flex">
             {links.map((l) => (
-              <Link key={l.id} href={href(`#${l.id}`)} className="whitespace-nowrap rounded-full px-3.5 py-2 text-[14px] font-semibold text-ink/80 transition hover:bg-ink/[0.06] hover:text-ink">
+              <SiteLink key={l.id} path={`#${l.id}`} className="whitespace-nowrap rounded-full px-3.5 py-2 text-[14px] font-semibold text-ink/80 transition hover:bg-ink/[0.06] hover:text-ink">
                 {l.label}
-              </Link>
+              </SiteLink>
             ))}
           </nav>
 
@@ -110,14 +111,14 @@ export function MaisonNav({ hasStory }: { hasStory: boolean }) {
           <div id="maison-menu" className="anim-sheet absolute inset-x-0 top-[calc(100%+0.5rem)] rounded-[var(--r-sheet)] border border-white/50 bg-surface/95 p-3 shadow-pop backdrop-blur-xl min-[1100px]:hidden">
             <nav aria-label={t.main} className="flex flex-col">
               {links.map((l) => (
-                <Link
+                <SiteLink
                   key={l.id}
-                  href={href(`#${l.id}`)}
+                  path={`#${l.id}`}
                   onClick={() => setOpen(false)}
                   className="heading rounded-2xl px-4 py-3.5 text-2xl transition hover:bg-ink/[0.05]"
                 >
                   {l.label}
-                </Link>
+                </SiteLink>
               ))}
             </nav>
             <div className="mt-2 flex items-center gap-2 border-t border-line p-2 pt-4">

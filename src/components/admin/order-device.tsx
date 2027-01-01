@@ -18,11 +18,11 @@ export function OrderDevice({ slug, orderId, blocked }: { slug: string; orderId:
       size="sm"
       loading={pending}
       onClick={() => {
-        if (!blocked && !window.confirm('Bloquer l’appareil qui a passé cette commande ? Il ne pourra plus commander chez toi. Les autres téléphones ne sont pas concernés.')) return;
+        if (!blocked && !window.confirm('Bloquer l’appareil qui a passé cette commande ? Il ne pourra plus commander chez vous. Les autres téléphones ne sont pas concernés.')) return;
         start(async () => {
           const res = await setDeviceBlocked(slug, orderId, !blocked);
           if (!res.ok) return toast(res.error === 'forbidden' ? 'Action non autorisée.' : 'Action impossible.', 'error');
-          toast(blocked ? 'Appareil débloqué' : 'Appareil bloqué : il ne peut plus commander chez toi');
+          toast(blocked ? 'Appareil débloqué' : 'Appareil bloqué : il ne peut plus commander chez vous');
           router.refresh();
         });
       }}

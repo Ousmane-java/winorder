@@ -20,7 +20,7 @@ const schema = z.object({
 export type SignInState = { error: string | null };
 
 const blockedMessage = (r: RateResult) =>
-  r.degraded ? 'Service momentanément indisponible. Réessaie dans un instant.' : `Trop de tentatives. Réessaie dans ${waitText(r.retryAfterSeconds)}.`;
+  r.degraded ? 'Service momentanément indisponible. Réessayez dans un instant.' : `Trop de tentatives. Réessayez dans ${waitText(r.retryAfterSeconds)}.`;
 
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const parsed = schema.safeParse({ email: formData.get('email'), password: formData.get('password') });
@@ -126,10 +126,10 @@ const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:321
  */
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = z.string().trim().toLowerCase().email().max(120).safeParse(formData.get('email'));
-  if (!parsed.success) return { error: 'Saisis une adresse e-mail valide.' };
+  if (!parsed.success) return { error: 'Saisissez une adresse e-mail valide.' };
   const ip = clientIp(await headers());
   const byIp = await rateLimitTake(RULES.forgotIp, ip, { failOpen: false });
-  if (!byIp.ok) return { error: `Trop de demandes depuis ce réseau. Réessaie dans ${waitText(byIp.retryAfterSeconds)}.` };
+  if (!byIp.ok) return { error: `Trop de demandes depuis ce réseau. Réessayez dans ${waitText(byIp.retryAfterSeconds)}.` };
   const byEmail = await rateLimitTake(RULES.forgotEmail, parsed.data, { failOpen: false });
   let sent = false;
   if (byEmail.ok) {
@@ -145,7 +145,7 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
 export async function setNewPassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: 'Ce lien a expiré. Demande un nouveau lien.' };
+  if (!auth.user) return { error: 'Ce lien a expiré. Demandez un nouveau lien.' };
   // un compte protégé par un code doit le valider avant de changer son mot de passe
   const assurance = await getAssurance();
   if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect(withSpace('/auth/mfa?next=/auth/reset', 'reinit'));
@@ -153,7 +153,7 @@ export async function setNewPassword(_prev: FormState, formData: FormData): Prom
   if (!pw.success) return { error: pw.error.issues[0]?.message ?? 'Mot de passe trop faible.' };
   if (formData.get('password') !== formData.get('confirm')) return { error: 'Les deux mots de passe ne sont pas identiques.' };
   const { error } = await supabase.auth.updateUser({ password: pw.data, data: { must_change_password: false } });
-  if (error) return { error: error.message.toLowerCase().includes('different') ? 'Choisis un mot de passe différent de l’ancien.' : 'Impossible de changer le mot de passe pour le moment.' };
+  if (error) return { error: error.message.toLowerCase().includes('different') ? 'Choisissez un mot de passe différent de l’ancien.' : 'Impossible de changer le mot de passe pour le moment.' };
   // les autres appareils connectés avec l'ancien mot de passe sont déconnectés (quelqu'un l'avait peut-être)
   await supabase.auth.signOut({ scope: 'others' });
   await audit({ actorId: auth.user.id, actorEmail: auth.user.email, action: 'auth.password_changed', details: { via: 'reset_link' } });
@@ -170,7 +170,7 @@ export async function setNewPassword(_prev: FormState, formData: FormData): Prom
 export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const supabase = await createSupabaseServerClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user?.email) return { error: 'Session expirée : reconnecte-toi.' };
+  if (!auth.user?.email) return { error: 'Session expirée : reconnectez-vous.' };
   const assurance = await getAssurance();
   if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') {
     const space = await currentSpace();
@@ -184,13 +184,13 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
 
   // frein sur les mots de passe actuels FAUX (quelqu'un qui aurait volé une session ne doit pas pouvoir deviner l'ancien)
   const gate = await rateLimitPeek(RULES.passwordChange, auth.user.id, { failOpen: false });
-  if (!gate.ok) return { error: `Trop d'essais. Réessaie dans ${waitText(gate.retryAfterSeconds)}.` };
+  if (!gate.ok) return { error: `Trop d'essais. Réessayez dans ${waitText(gate.retryAfterSeconds)}.` };
   // vérification avec un client SANS session : sinon la session actuelle (code déjà validé) serait remplacée par une session « mot de passe seul »
   const check = await createSupabaseAnonClient().auth.signInWithPassword({ email: auth.user.email, password: current });
   if (check.error) {
     await rateLimitTake(RULES.passwordChange, auth.user.id, { failOpen: false });
     await audit({ actorId: auth.user.id, actorEmail: auth.user.email, action: 'auth.password_change_failed' });
-    return { error: 'Ton mot de passe actuel est incorrect.' };
+    return { error: 'Votre mot de passe actuel est incorrect.' };
   }
   await rateLimitReset(RULES.passwordChange, auth.user.id);
   const { error } = await supabase.auth.updateUser({ password: next.data, data: { must_change_password: false } });

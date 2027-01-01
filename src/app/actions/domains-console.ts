@@ -45,7 +45,7 @@ export async function consoleRecheckDomain(id: string): Promise<Result<{ verifie
   if (found.row.kind !== 'custom') return fail('Cette adresse automatique ne se vérifie pas.');
   try {
     const outcome = await verifyDomainRow(found.row);
-    if (outcome.throttled) return fail(`Patiente ${outcome.retryInSeconds} seconde(s) avant de relancer.`);
+    if (outcome.throttled) return fail(`Patientez ${outcome.retryInSeconds} seconde(s) avant de relancer.`);
     await audit({ actorId: op.id, actorEmail: op.email, tenantId: found.tenant.id, tenantSlug: found.tenant.slug, action: 'domain.rechecked', details: { domain: found.row.domain, verified: outcome.verified } });
     done(found.tenant.slug, found.row.domain);
     return { ok: true, verified: outcome.verified, message: outcome.report.messages[0] ?? '' };
@@ -115,7 +115,7 @@ export async function consoleDeleteDomain(id: string): Promise<Result> {
   if (!op) return fail('Action non autorisée.');
   const found = await load(id);
   if (!found) return fail('Domaine introuvable.');
-  if (found.row.kind !== 'custom') return fail('L’adresse automatique d’un snack ne se supprime pas.');
+  if (found.row.kind !== 'custom') return fail('L’adresse automatique d’un restaurant ne se supprime pas.');
   await hostingRemove(found.row.domain);
   const { error } = await createSupabaseAdminClient().from('tenant_domains').delete().eq('id', id);
   if (error) return fail('Suppression impossible.');

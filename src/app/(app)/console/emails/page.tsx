@@ -110,8 +110,8 @@ async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'sear
             </option>
           ))}
         </Select>
-        <Select name="tenant" defaultValue={tenant} aria-label="Snack">
-          <option value="">Tous les snacks</option>
+        <Select name="tenant" defaultValue={tenant} aria-label="Restaurant">
+          <option value="">Tous les restaurants</option>
           {(tenants ?? []).map((t) => (
             <option key={t.slug} value={t.slug}>
               {t.name}
@@ -139,7 +139,7 @@ async function Emails({ searchParams }: Pick<PageProps<'/console/emails'>, 'sear
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{subjectWithoutOrders(r.subject)}</p>
                   <p className="text-muted">
-                    {isKind(r.kind) ? KINDS[r.kind].label : r.kind} · {maskEmail(r.recipient)} · {r.tenant_id ? (nameOf.get(r.tenant_id) ?? 'snack supprimé') : 'Winorder'}
+                    {isKind(r.kind) ? KINDS[r.kind].label : r.kind} · {maskEmail(r.recipient)} · {r.tenant_id ? (nameOf.get(r.tenant_id) ?? 'restaurant supprimé') : 'Winorder'}
                     {r.attempts > 1 ? ` · ${r.attempts} essais` : ''}
                   </p>
                   {r.last_error && <p className="mt-0.5 text-danger">{r.last_error}</p>}

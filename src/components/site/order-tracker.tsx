@@ -19,6 +19,8 @@ import { useSite } from './site-context';
 import { useReadyAlert } from './use-ready-alert';
 
 const ACTIVE = ['awaiting_payment', 'preparing', 'ready'];
+/** Boutons du bas : le texte tient toujours sur une seule ligne. */
+const ACTION = 'min-w-0 whitespace-nowrap sm:w-auto sm:flex-auto sm:px-4 sm:text-[15px]';
 
 export function OrderTracker({ initial, token }: { initial: PublicOrder; token: string }) {
   const { dict, href, locale, tenant } = useSite();
@@ -64,13 +66,13 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
   // programmée pour plus tard : on ne dit pas « en préparation » des heures à l'avance
   const statusInfo = {
     awaiting_payment: { icon: Hourglass, title: dict.order.statusAwaiting, hint: dict.order.statusAwaitingHint, tone: 'warn' },
-    preparing: { icon: ChefHat, title: dict.order.statusPreparing, hint: dict.order.statusPreparingHint, tone: 'accent' },
-    ready: { icon: BellRing, title: dict.order.statusReady, hint: dict.order.statusReadyHint, tone: 'ok' },
+    preparing: { icon: ChefHat, title: dict.order.statusPreparing, hint: '', tone: 'accent' },
+    ready: { icon: BellRing, title: dict.order.statusReady, hint: '', tone: 'ok' },
     completed: { icon: PartyPopper, title: dict.order.statusCompleted, hint: dict.order.statusCompletedHint, tone: 'ok' },
     cancelled: { icon: XCircle, title: dict.order.statusCancelled, hint: fmt(dict.order.statusCancelledHint, { name: tenant.name }), tone: 'danger' },
     expired: { icon: XCircle, title: dict.order.statusExpired, hint: dict.order.statusExpiredHint, tone: 'danger' },
   }[s] ?? { icon: Hourglass, title: s, hint: '', tone: 'accent' };
-  const info = order.upcoming ? { icon: CalendarClock, title: dict.order.statusScheduled, hint: dict.order.scheduledHint, tone: 'accent' } : statusInfo;
+  const info = order.upcoming ? { icon: CalendarClock, title: dict.order.statusScheduled, hint: '', tone: 'accent' } : statusInfo;
   const Icon = info.icon;
 
   const stepIndex = s === 'awaiting_payment' || order.upcoming ? 0 : s === 'preparing' ? 1 : s === 'ready' || s === 'completed' ? 2 : -1;
@@ -88,8 +90,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
   if (needsPay) {
     return (
       <div className="mx-auto max-w-xl px-4 pb-12 pt-8 md:pt-12">
-        <h1 className="heading mb-1 text-3xl">{dict.pay.waitingTitle}</h1>
-        <p className="mb-5 text-[15px] text-muted">{dict.pay.waitingHint}</p>
+        <h1 className="heading mb-5 text-3xl">{dict.pay.waitingTitle}</h1>
         {order.scheduledFor && (
           <p className="mb-4 flex items-center gap-2 rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-sm font-bold text-accent-ink">
             <CalendarClock className="size-4 shrink-0" aria-hidden />
@@ -143,7 +144,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
           <Icon className="size-6" aria-hidden />
           <span className="text-lg font-extrabold">{info.title}</span>
         </div>
-        <p className="mx-auto mt-3 max-w-sm text-[15px] leading-snug text-muted">{order.scheduledFor && s === 'preparing' ? dict.order.scheduledHint : hint}</p>
+        {hint && <p className="mx-auto mt-3 max-w-sm text-[15px] leading-snug text-muted">{hint}</p>}
 
         {showEta && <EtaRing from={order.paidAt ?? order.createdAt} to={order.estimatedReadyAt!} timezone={order.tenant.timezone} dineIn={order.diningMode === 'dine_in'} />}
       </div>
@@ -152,7 +153,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
 
       {ACTIVE.includes(s) && (
         <div className="mt-4 space-y-2 text-center">
-          <p className="text-sm text-muted">{s === 'ready' ? dict.order.keepPage : dict.order.alertSound}</p>
+          {s !== 'ready' && <p className="text-sm text-muted">{dict.order.alertSound}</p>}
           {s !== 'ready' && ready.permission === 'default' && (
             <button
               type="button"
@@ -169,22 +170,23 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
               {dict.order.alertOn}
             </p>
           )}
-          {s !== 'ready' && ready.permission === 'denied' && <p className="text-sm text-muted">{dict.order.alertDenied}</p>}
         </div>
       )}
 
       <CancelBox order={order} token={token} onDone={refetch} />
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+      {/* Téléphone : un bouton par ligne, « Nouvelle commande » en premier. Écran large : les trois côte à côte,
+          en débordant un peu de la colonne ; un très long nom de snack passe à la ligne sans couper les mots. */}
+      <div className="mt-6 flex flex-col gap-3 sm:-mx-8 sm:flex-row sm:flex-wrap sm:justify-center">
         {order.tenant.phone && (
-          <a href={`tel:${order.tenant.phone.replace(/[^\d+]/g, '')}`} className={cn(buttonClasses('secondary', 'lg', true))}>
-            <Phone className="size-4" aria-hidden />
-            {fmt(dict.order.callUs, { name: order.tenant.name })}
+          <a href={`tel:${order.tenant.phone.replace(/[^\d+]/g, '')}`} className={cn(buttonClasses('secondary', 'lg', true), ACTION)}>
+            <Phone className="size-4 shrink-0" aria-hidden />
+            <span className="truncate">{fmt(dict.order.callUs, { name: order.tenant.name })}</span>
           </a>
         )}
         <ReorderButton token={token} slug={order.tenant.slug} />
-        <Link href={href('#menu')} className={buttonClasses('primary', 'lg', true)}>
-          <ShoppingBag className="size-4" aria-hidden />
+        <Link href={href('#menu')} className={cn(buttonClasses('primary', 'lg', true), ACTION, 'order-first sm:order-none')}>
+          <ShoppingBag className="size-4 shrink-0" aria-hidden />
           {dict.order.newOrder}
         </Link>
       </div>
@@ -208,12 +210,12 @@ function ReorderButton({ token, slug }: { token: string; slug: string }) {
   if (!entry) return null;
   return (
     <div className="flex flex-col gap-2 sm:contents">
-      <button type="button" disabled={disabled} onClick={() => run(entry)} className={cn(buttonClasses('secondary', 'lg', true), 'disabled:opacity-45')}>
-        <RotateCcw className="size-4" aria-hidden />
+      <button type="button" disabled={disabled} onClick={() => run(entry)} className={cn(buttonClasses('secondary', 'lg', true), ACTION, 'disabled:opacity-45')}>
+        <RotateCcw className="size-4 shrink-0" aria-hidden />
         {dict.order.reorder}
       </button>
       {message && (
-        <p role="status" className={cn('rounded-[10px] px-3.5 py-2.5 text-sm font-semibold sm:col-span-full', message.tone === 'ok' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
+        <p role="status" className={cn('rounded-[10px] px-3.5 py-2.5 text-sm font-semibold sm:order-last sm:basis-full', message.tone === 'ok' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn')}>
           {message.text}
         </p>
       )}

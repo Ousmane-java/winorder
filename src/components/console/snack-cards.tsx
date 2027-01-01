@@ -9,7 +9,7 @@ import { SnackFacts, SnackStatus } from './snack-table';
 /** « Mes snacks » : une carte par snack, avec son état et ce qu’on peut faire dessus. */
 export function SnackCards({ rows, billing }: { rows: TenantSummary[]; billing: BillingRow[] }) {
   const billingBy = new Map(billing.map((b) => [b.tenantId, b]));
-  if (rows.length === 0) return <p className="rounded-card border border-line bg-surface p-5 text-sm text-muted">Aucun snack ici.</p>;
+  if (rows.length === 0) return <p className="rounded-card border border-line bg-surface p-5 text-sm text-muted">Aucun restaurant ici.</p>;
   return (
     <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {rows.map((t) => (
@@ -29,7 +29,7 @@ export function SnackCards({ rows, billing }: { rows: TenantSummary[]; billing: 
           </div>
           <SnackFacts t={t} billing={billingBy.get(t.id)} />
           <div className="mt-5 flex gap-2">
-            <Link href={`/console/snacks/${t.slug}`} className={cn(buttonClasses('primary', 'md'), 'flex-1')}>
+            <Link href={`/console/restaurants/${t.slug}`} className={cn(buttonClasses('primary', 'md'), 'flex-1')}>
               <Settings className="size-4" aria-hidden />
               Gérer
             </Link>

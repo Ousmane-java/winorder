@@ -139,7 +139,7 @@ export async function enqueueEmail<K extends EmailKind>(input: EnqueueInput<K>, 
     return insertRow(admin, { ...base, status: 'cancelled', last_error: 'limite par destinataire atteinte' }, false, deps);
   }
   if ((perTenant.count ?? 0) >= LIMITS.perTenantPerHour) {
-    return insertRow(admin, { ...base, status: 'cancelled', last_error: 'limite par snack atteinte' }, false, deps);
+    return insertRow(admin, { ...base, status: 'cancelled', last_error: 'limite par restaurant atteinte' }, false, deps);
   }
 
   return insertRow(admin, { ...base, status: 'queued' }, input.deliverNow !== false, deps);

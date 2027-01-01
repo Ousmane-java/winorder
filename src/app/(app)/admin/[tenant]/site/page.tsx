@@ -40,7 +40,6 @@ async function Site({ params }: Pick<PageProps<'/admin/[tenant]/site'>, 'params'
     <>
       <PageHeader
         title="Apparence et textes"
-        description="Chaque changement est visible tout de suite."
       />
       <SiteEditor slug={slug} name={t.name} status={t.status} theme={t.theme} template={t.template} content={content} isOperator={access.role === 'operator'} />
     </>

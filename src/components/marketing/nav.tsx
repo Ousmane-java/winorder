@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { scrollTopIfHere } from '@/lib/scroll-top';
 import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Menu, Moon, Sun, X } from 'lucide-react';
 import type { Mk, MkLocale } from '@/lib/marketing/dictionary';
@@ -89,7 +90,7 @@ export function Nav({ lang, t }: { lang: MkLocale; t: Mk['nav'] }) {
             scrolled ? 'max-w-4xl' : 'max-w-5xl',
           )}
         >
-          <Link href={home} aria-label={t.home} className="shrink-0">
+          <Link href={home} aria-label={t.home} onClick={(e) => (setOpen(false), scrollTopIfHere(e, pathname, home))} className="shrink-0">
             <Logo />
           </Link>
           <ul className="hidden items-center gap-0.5 xl:flex">

@@ -29,7 +29,7 @@ async function Guard({ searchParams }: Pick<PageProps<'/auth/mfa'>, 'searchParam
   // rien à valider : pas de double authentification sur ce compte, ou code déjà validé pour cette session
   if (!assurance.hasVerifiedFactor || assurance.level === 'aal2') redirect(target);
   return (
-    <AuthShell title="Double authentification" subtitle="Une dernière étape pour protéger ton compte.">
+    <AuthShell title="Double authentification">
       <MfaChallengeForm next={target} factors={assurance.factors.map((f) => ({ id: f.id, name: f.name }))} />
     </AuthShell>
   );

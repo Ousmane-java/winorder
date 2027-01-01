@@ -33,11 +33,11 @@ export function OrderCancel({ slug, orderId, paid, online = false }: { slug: str
                 res.error === 'forbidden'
                   ? 'Action non autorisée.'
                   : res.error === 'refund_failed'
-                    ? 'Le remboursement a échoué : la commande n’a pas été annulée. Réessaie ou rembourse depuis Stripe.'
+                    ? 'Le remboursement a échoué : la commande n’a pas été annulée. Réessayez ou remboursez depuis Stripe.'
                     : 'La commande a déjà changé.';
               return toast(message, 'error');
             }
-            toast(online ? 'Commande annulée — le client est remboursé automatiquement' : paid ? 'Commande annulée — pense à rembourser le client en espèces' : 'Commande annulée');
+            toast(online ? 'Commande annulée — le client est remboursé automatiquement' : paid ? 'Commande annulée — pensez à rembourser le client en espèces' : 'Commande annulée');
             router.refresh();
           })
         }

@@ -67,7 +67,7 @@ async function Contracts({ searchParams }: Pick<PageProps<'/console/contracts'>,
       </div>
       <Card padded={false}>
         <ul className="divide-y divide-line">
-          {rows.length === 0 && <li className="p-6 text-sm text-muted">{all.length === 0 ? 'Aucun contrat. Commence par « Mes informations », puis génère le premier.' : 'Aucun contrat dans cet état.'}</li>}
+          {rows.length === 0 && <li className="p-6 text-sm text-muted">{all.length === 0 ? 'Aucun contrat. Commencez par « Mes informations », puis générez le premier.' : 'Aucun contrat dans cet état.'}</li>}
           {rows.map((c) => {
             const [label, tone] = CONTRACT_STATUS[c.status];
             const t = c.data.terms;

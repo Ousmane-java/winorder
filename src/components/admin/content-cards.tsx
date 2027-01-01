@@ -17,7 +17,7 @@ export function ContentCards({ content, setContent }: { content: ContentInput; s
 
   return (
     <>
-      <Card title="Page d’accueil" description="Le grand titre de l’accueil donne envie de commander. Son dernier mot s’affiche en italique de ta couleur ; pour choisir un autre mot, entoure-le d’étoiles (ex. : Des *tacos* qui claquent). Le sous-titre sert de texte de présentation « Bienvenue chez… ».">
+      <Card title="Page d’accueil" description="Entourez un mot d’*étoiles* pour le mettre en couleur.">
                 <div className="space-y-4">
                   {(['eyebrow', 'title', 'subtitle'] as const).map((key) => (
                     <div key={key} className="grid gap-3 sm:grid-cols-2">
@@ -33,10 +33,9 @@ export function ContentCards({ content, setContent }: { content: ContentInput; s
                       </Field>
                     </div>
                   ))}
-                  <p className="text-sm text-muted">Astuce : dans le titre, un retour à la ligne crée deux lignes sur le site.</p>
                 </div>
               </Card>
-              <Card title="Nos engagements" description="Trois ou quatre promesses courtes, avec un pictogramme. Ne mets que ce que le snack confirme.">
+              <Card title="Nos engagements" description="N’indiquez que ce qui est vrai.">
                 <div className="space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Titre de la section (français)">

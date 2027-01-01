@@ -29,7 +29,7 @@ async function Edit({ params }: Pick<PageProps<'/console/contracts/[id]/edit'>, 
   if (contract.status !== 'draft') redirect(`/console/contracts/${contract.id}`);
   return (
     <>
-      <PageHeader title={`Modifier ${contract.number}`} description="Un contrat reste modifiable tant qu’il est en brouillon." />
+      <PageHeader title={`Modifier ${contract.number}`} />
       <ContractForm id={contract.id} tenantId={contract.tenantId} initial={contract.data} />
     </>
   );

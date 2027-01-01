@@ -19,9 +19,9 @@ export function TicketReply({ id, status }: { id: string; status: 'open' | 'in_p
   return (
     <div className="space-y-3 rounded-card border border-line bg-surface p-4">
       <label htmlFor="reply" className="text-sm font-bold">
-        Ta réponse
+        Votre réponse
       </label>
-      <Textarea id="reply" rows={4} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} placeholder="Écris au snack : il verra ton message en haut de son espace." />
+      <Textarea id="reply" rows={4} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} placeholder="Écrivez au restaurant : il verra votre message en haut de son espace." />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label className="flex items-center gap-2 text-sm font-semibold">
           Après l’envoi :

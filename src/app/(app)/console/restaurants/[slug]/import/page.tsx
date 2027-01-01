@@ -14,7 +14,7 @@ export const instant = false;
 
 export const metadata: Metadata = { title: 'Importer la carte' };
 
-export default function ImportPage(props: PageProps<'/console/snacks/[slug]/import'>) {
+export default function ImportPage(props: PageProps<'/console/restaurants/[slug]/import'>) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Import params={props.params} />
@@ -22,7 +22,7 @@ export default function ImportPage(props: PageProps<'/console/snacks/[slug]/impo
   );
 }
 
-async function Import({ params }: Pick<PageProps<'/console/snacks/[slug]/import'>, 'params'>) {
+async function Import({ params }: Pick<PageProps<'/console/restaurants/[slug]/import'>, 'params'>) {
   await connection();
   const { slug } = await params;
   const admin = createSupabaseAdminClient();
@@ -34,11 +34,11 @@ async function Import({ params }: Pick<PageProps<'/console/snacks/[slug]/import'
   ]);
   return (
     <>
-      <Link href={`/console/snacks/${slug}`} className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-muted transition hover:text-ink">
+      <Link href={`/console/restaurants/${slug}`} className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-muted transition hover:text-ink">
         <ArrowLeft className="size-4" aria-hidden />
         {t.name}
       </Link>
-      <PageHeader title="Importer la carte" description="Depuis un fichier tableur (CSV) : catégories, produits, prix, allergènes, choix et règles. Rien n’est enregistré tant que tout le fichier n’est pas valide." />
+      <PageHeader title="Importer la carte" />
       <MenuImport slug={slug} status={t.status} productCount={count ?? 0} />
       {(imports.data ?? []).length > 0 && (
         <Card title="Derniers imports" className="mt-6" padded={false}>

@@ -22,7 +22,7 @@ const UPSELL = [
 export function CategoriesEditor({ slug, categories }: { slug: string; categories: AdminCategory[] }) {
   return (
     <div className="space-y-6">
-      <Card title="Catégories" description="Les rubriques de ta carte. Les suggestions apparaissent après l’ajout d’un produit (ex. « Un dessert ? »)." padded={false}>
+      <Card title="Catégories" padded={false}>
         <ul className="divide-y divide-line">
           {categories.map((c, i) => (
             <CategoryRow key={`${c.id}:${c.name.fr}:${c.name.en}:${c.upsellMode}:${c.isActive}:${c.sortOrder}:${c.imageUrl}`} slug={slug} category={c} first={i === 0} last={i === categories.length - 1} />

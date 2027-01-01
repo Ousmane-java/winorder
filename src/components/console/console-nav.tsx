@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Banknote, FileSignature, Globe, Mail, Wallet, Bell, Inbox, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Menu, ScrollText, ShieldCheck, Store, Users, X, Settings2 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
+import { scrollTopIfHere } from '@/lib/scroll-top';
 import { cn } from '@/lib/utils';
 
 export type NavCounts = { critical: number; alerts: number; support: number; leads: number };
@@ -12,6 +13,10 @@ export type NavCounts = { critical: number; alerts: number; support: number; lea
 export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const toTop = (e: MouseEvent) => {
+    setOpen(false);
+    scrollTopIfHere(e, pathname, '/console');
+  };
 
   type Item = { href: string; label: string; icon: typeof Store; exact?: boolean; badge?: { n: number; tone: 'danger' | 'warn' } | null };
   // Ce qui sert tous les jours est visible ; les réglages techniques sont rangés sous « Avancé ».
@@ -20,7 +25,7 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
       title: null,
       items: [
         { href: '/console', label: 'Accueil', icon: LayoutDashboard, exact: true, badge: counts.critical > 0 ? { n: counts.critical, tone: 'danger' } : counts.alerts > 0 ? { n: counts.alerts, tone: 'warn' } : null },
-        { href: '/console/snacks', label: 'Mes snacks', icon: Store },
+        { href: '/console/restaurants', label: 'Mes restaurants', icon: Store },
       ],
     },
     {
@@ -36,7 +41,7 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
       items: [
         { href: '/console/demandes', label: 'Demandes de démo', icon: Inbox, badge: counts.leads > 0 ? { n: counts.leads, tone: 'warn' } : null },
         { href: '/console/support', label: 'Support', icon: LifeBuoy, badge: counts.support > 0 ? { n: counts.support, tone: 'danger' } : null },
-        { href: '/console/announcements', label: 'Annonces aux snacks', icon: Megaphone },
+        { href: '/console/announcements', label: 'Annonces aux restaurants', icon: Megaphone },
       ],
     },
   ];
@@ -98,10 +103,10 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
   return (
     <>
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden print:hidden">
-        <p className="flex items-center gap-2 font-extrabold">
+        <Link href="/console" onClick={toTop} className="flex items-center gap-2 font-extrabold">
           <Bell className="size-5 text-accent" aria-hidden />
           Console Winorder
-        </p>
+        </Link>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Menu" className="grid size-10 place-items-center rounded-full hover:bg-ink/[0.06]">
           {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
         </button>
@@ -109,11 +114,11 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
       {open && <div className="anim-fade fixed inset-x-0 bottom-0 top-[57px] z-20 flex flex-col overflow-y-auto bg-surface p-4 lg:hidden">{body}</div>}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface p-4 lg:flex print:hidden">
         <div className="mb-6 px-2 pt-1">
-          <p className="flex items-center gap-2 text-lg font-extrabold">
+          <Link href="/console" onClick={toTop} className="flex items-center gap-2 text-lg font-extrabold">
             <Bell className="size-5 text-accent" aria-hidden />
             Console Winorder
-          </p>
-          <p className="mt-0.5 text-xs font-semibold text-muted">Votre espace · tous les snacks</p>
+          </Link>
+          <p className="mt-0.5 text-xs font-semibold text-muted">Votre espace · tous les restaurants</p>
         </div>
         {body}
       </aside>

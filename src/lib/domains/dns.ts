@@ -73,9 +73,9 @@ export async function checkDomainDns(domain: string, token: string, target: DnsT
   else txtState = 'mismatch';
 
   if (txtState === 'ok') messages.push('Preuve de propriété trouvée : le domaine est bien le tien.');
-  else if (txtState === 'missing') messages.push(`Enregistrement de vérification introuvable. Ajoute un enregistrement TXT nommé « ${host} » avec la valeur « ${expected} ».`);
-  else if (txtState === 'mismatch') messages.push(`L'enregistrement TXT « ${host} » existe mais sa valeur ne correspond pas. Remplace-la par « ${expected} ».`);
-  else messages.push('Impossible de lire le DNS pour le moment (service de noms injoignable). Réessaie dans quelques minutes.');
+  else if (txtState === 'missing') messages.push(`Enregistrement de vérification introuvable. Ajoutez un enregistrement TXT nommé « ${host} » avec la valeur « ${expected} ».`);
+  else if (txtState === 'mismatch') messages.push(`L'enregistrement TXT « ${host} » existe mais sa valeur ne correspond pas. Remplacez-la par « ${expected} ».`);
+  else messages.push('Impossible de lire le DNS pour le moment (service de noms injoignable). Réessayez dans quelques minutes.');
 
   // 2. routage vers la plateforme
   const apex = isApexDomain(domain);
@@ -101,16 +101,16 @@ export async function checkDomainDns(domain: string, token: string, target: DnsT
   else if (routing.state === 'missing') {
     messages.push(
       apex
-        ? `Aucune adresse n'est associée au domaine. Ajoute un enregistrement A vers ${target.apexIps.join(' ou ')}.`
-        : `Le sous-domaine ne pointe vers rien. Ajoute un enregistrement CNAME vers ${target.cnameTargets[0]}.`,
+        ? `Aucune adresse n'est associée au domaine. Ajoutez un enregistrement A vers ${target.apexIps.join(' ou ')}.`
+        : `Le sous-domaine ne pointe vers rien. Ajoutez un enregistrement CNAME vers ${target.cnameTargets[0]}.`,
     );
   } else if (routing.state === 'wrong') {
     messages.push(
       apex
-        ? `Le domaine pointe vers ${routing.found.join(', ')} au lieu de ${target.apexIps.join(' ou ')}. Modifie l'enregistrement A.`
-        : `Le sous-domaine pointe vers ${routing.found.join(', ')} au lieu de ${target.cnameTargets[0]}. Modifie l'enregistrement CNAME.`,
+        ? `Le domaine pointe vers ${routing.found.join(', ')} au lieu de ${target.apexIps.join(' ou ')}. Modifiez l'enregistrement A.`
+        : `Le sous-domaine pointe vers ${routing.found.join(', ')} au lieu de ${target.cnameTargets[0]}. Modifiez l'enregistrement CNAME.`,
     );
-  } else messages.push('Impossible de lire le DNS pour le moment. Réessaie dans quelques minutes.');
+  } else messages.push('Impossible de lire le DNS pour le moment. Réessayez dans quelques minutes.');
 
   const ok = txtState === 'ok' && routing.state === 'ok';
   if (!ok && (txtState === 'missing' || routing.state === 'missing' || txtState === 'mismatch' || routing.state === 'wrong')) {

@@ -1,37 +1,44 @@
-import Link from 'next/link';
 import { AtSign, MapPin, Phone } from 'lucide-react';
 import type { Locale } from '@/i18n/config';
 import { getDesignDict } from '@/i18n/design';
 import type { Dict } from '@/i18n/dictionaries';
 import type { PublicTenant } from '@/lib/data/tenant';
+import { getDomainConfig } from '@/lib/domains/config';
 import { LEGAL_LABELS } from '@/lib/legal/texts';
+import { SiteLink } from './site-link';
 
 /** Pied de page : nom de la marque en grand, navigation, coordonnées, liens légaux (dont allergènes), mention TTC et signature Winorder. */
 export function MaisonFooter({ tenant, dict, locale }: { tenant: PublicTenant; dict: Dict; locale: Locale }) {
   const d = getDesignDict(locale);
   const t = d.maison;
+  const bothModes = tenant.settings.acceptDineIn && tenant.settings.acceptTakeaway;
   const l = LEGAL_LABELS[locale];
-  const base = `/${locale}/${tenant.slug}`;
   const handle = tenant.instagram?.replace(/^@/, '');
   const tel = tenant.phone?.replace(/[^\d+]/g, '');
+  // adresse complète : sur le domaine propre d'un restaurant, « / » mènerait à son site et non à Winorder
+  const winorderUrl = (getDomainConfig().siteOrigin ?? '') + (locale === 'en' ? '/en' : '/');
   const hasStory = Boolean(tenant.content.hero.subtitle.fr) || tenant.content.engagements.length > 0;
   const nav = [
-    [`${base}#menu`, t.nav.menu],
-    ...(hasStory ? [[`${base}#histoire`, t.nav.story]] : []),
-    [`${base}#infos`, t.nav.info],
+    ['#menu', t.nav.menu],
+    ...(hasStory ? [['#histoire', t.nav.story]] : []),
+    ['#infos', t.nav.info],
   ] as const;
   const legal = [
-    [`${base}/allergenes`, dict.footer.allergens],
-    [`${base}/mentions-legales`, dict.footer.legal],
-    [`${base}/cgv`, locale === 'en' ? 'Terms' : 'CGV'],
-    [`${base}/confidentialite`, locale === 'en' ? 'Privacy' : 'Confidentialité'],
+    ['/allergenes', dict.footer.allergens],
+    ['/mentions-legales', dict.footer.legal],
+    ['/cgv', locale === 'en' ? 'Terms' : 'CGV'],
+    ['/confidentialite', locale === 'en' ? 'Privacy' : 'Confidentialité'],
   ] as const;
   const linkCls = 'inline-flex min-h-9 items-center text-[15px] text-white/75 underline-offset-4 transition hover:text-white hover:underline';
 
   return (
     <footer className="mt-auto bg-[var(--c-deep)] text-white">
       <div className="mx-auto max-w-6xl px-5 pb-8 pt-20 md:px-6 md:pt-28">
-        <p className="heading text-balance text-[clamp(2.6rem,9vw,7rem)] leading-[0.95] text-white">{tenant.name}</p>
+        <p className="heading text-balance text-[clamp(2.6rem,9vw,7rem)] leading-[0.95] text-white">
+          <SiteLink label={`${tenant.name} — ${t.nav.home}`} className="transition hover:opacity-80">
+            {tenant.name}
+          </SiteLink>
+        </p>
         <p className="mt-4 max-w-md text-white/70">{t.footer.tagline}</p>
 
         <div className="mt-14 grid gap-10 border-t border-white/15 pt-10 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr]">
@@ -40,9 +47,9 @@ export function MaisonFooter({ tenant, dict, locale }: { tenant: PublicTenant; d
             <ul>
               {nav.map(([href, label]) => (
                 <li key={href}>
-                  <Link href={href} className={linkCls}>
+                  <SiteLink path={href} className={linkCls}>
                     {label}
-                  </Link>
+                  </SiteLink>
                 </li>
               ))}
             </ul>
@@ -52,9 +59,9 @@ export function MaisonFooter({ tenant, dict, locale }: { tenant: PublicTenant; d
             <ul>
               {legal.map(([href, label]) => (
                 <li key={href}>
-                  <Link href={href} className={linkCls}>
+                  <SiteLink path={href} className={linkCls}>
                     {label}
-                  </Link>
+                  </SiteLink>
                 </li>
               ))}
             </ul>
@@ -91,11 +98,14 @@ export function MaisonFooter({ tenant, dict, locale }: { tenant: PublicTenant; d
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 pt-6 text-[13px] text-white/60">
           <p>
-            © {tenant.name} · {dict.footer.rights} · {d.footer.ttc}
+            © {tenant.name} · {dict.footer.rights} · {bothModes ? d.footer.ttc : d.footer.ttcOnly}
           </p>
-          <p>
-            {tenant.isDemo ? dict.common.demo + ' · ' : ''}
-            {dict.footer.poweredBy} <span className="font-semibold text-white/80">Winorder</span>
+          <p lang="en">
+            {tenant.isDemo ? 'Demo · ' : ''}
+            Powered by{' '}
+            <a href={winorderUrl} target="_blank" rel="noopener" className="font-semibold text-white/80 underline underline-offset-4 transition hover:text-white">
+              Winorder
+            </a>
           </p>
         </div>
       </div>

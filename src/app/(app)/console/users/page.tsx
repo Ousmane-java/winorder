@@ -41,7 +41,7 @@ async function Users() {
               {u.memberships.length > 0 && (
                 <p className="flex flex-wrap gap-1.5 text-sm">
                   {u.memberships.map((m) => (
-                    <Link key={m.slug + m.role} href={'/console/snacks/' + m.slug} className="rounded-full bg-ink/[0.06] px-2.5 py-1 text-xs font-semibold hover:bg-ink/[0.1]">
+                    <Link key={m.slug + m.role} href={'/console/restaurants/' + m.slug} className="rounded-full bg-ink/[0.06] px-2.5 py-1 text-xs font-semibold hover:bg-ink/[0.1]">
                       {m.tenant} · {m.role === 'manager' ? 'gérant' : 'équipe'}
                     </Link>
                   ))}

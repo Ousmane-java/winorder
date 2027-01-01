@@ -174,7 +174,7 @@ async function preorders() {
     assert.ok(info.preorder);
     const slots = await getPreorderSlots(tenant);
     assert.equal(slots[0]!.start, info.preorder!.firstSlot);
-    ok('snack fermé : le site annonce le premier retrait possible (même sans « commander pour plus tard »)');
+    ok('restaurant fermé : le site annonce le premier retrait possible (même sans « commander pour plus tard »)');
 
     const at = slots[0]!.start;
     const none = await place(slug, line, { paymentMethod: 'online' });
@@ -201,7 +201,7 @@ async function preorders() {
     await admin.from('tenants').update({ preorder_counter_allowed: true }).eq('id', id);
     const allowed = await place(slug, line, { paymentMethod: 'counter', scheduledFor: at });
     assert.ok(allowed.ok);
-    ok('le snack peut autoriser le comptoir pour les commandes à l’avance');
+    ok('le restaurant peut autoriser le comptoir pour les commandes à l’avance');
 
     await admin.from('tenants').update({ ordering_enabled: false }).eq('id', id);
     const paused = await place(slug, line, { paymentMethod: 'online', scheduledFor: at });
@@ -243,7 +243,7 @@ async function withTenant<T>(run: (ctx: { id: string; slug: string; reload: () =
     })
     .select('*')
     .single();
-  if (error || !t) throw new Error(`création du snack de test : ${error?.message}`);
+  if (error || !t) throw new Error(`création du restaurant de test : ${error?.message}`);
   try {
     await applySnackTemplate(admin, t.id);
     const catalog = await fetchCatalog(admin, t.id);
@@ -274,7 +274,7 @@ async function database() {
   await withTenant(async ({ id, slug, reload, line }) => {
     let tenant = await reload();
     const slots = await getSlots(tenant);
-    assert.ok(slots.length >= 1, 'le snack ouvert toute la journée propose des créneaux');
+    assert.ok(slots.length >= 1, 'le restaurant ouvert toute la journée propose des créneaux');
     const free = slots.find((s) => !s.full)!;
 
     // ---- capacité : 6 clients valident le MÊME créneau à la même seconde, 2 places
@@ -457,7 +457,7 @@ async function database() {
     assert.ok(fake.ok);
     const { data: fakeRow } = await admin.from('orders').select('id').eq('public_token', (fake as { token: string }).token).single();
     assert.equal(await setOrderDeviceBlocked(admin, { tenantId: crypto.randomUUID(), orderId: fakeRow!.id, blocked: true, by: 'autre' }), false);
-    assert.ok((await send(client)).ok, 'un autre snack ne peut pas bloquer depuis une commande qui n’est pas la sienne');
+    assert.ok((await send(client)).ok, 'un autre restaurant ne peut pas bloquer depuis une commande qui n’est pas la sienne');
     assert.equal(await setOrderDeviceBlocked(admin, { tenantId: id, orderId: fakeRow!.id, blocked: true, by: 'gerant' }), true);
     assert.equal((await deviceStates(admin, id, [fakeRow!.id])).get(fakeRow!.id), 'blocked');
     const refused = await send(client);
@@ -465,7 +465,7 @@ async function database() {
     assert.ok((await send({ ip: client.ip, userAgent: 'autre-telephone' })).ok, 'un autre téléphone du même réseau commande toujours');
     assert.equal(await setOrderDeviceBlocked(admin, { tenantId: id, orderId: fakeRow!.id, blocked: false, by: 'gerant' }), true);
     assert.ok((await send(client)).ok);
-    ok('appareil d’une fausse commande : bloqué puis débloqué par le snack, sans toucher aux autres téléphones');
+    ok('appareil d’une fausse commande : bloqué puis débloqué par le restaurant, sans toucher aux autres téléphones');
   });
 
   // ---- historique « Recommander » revalidé avec la carte d'aujourd'hui

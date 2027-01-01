@@ -7,7 +7,7 @@ export const gerantCheck: GoLiveCheck = {
   level: 'blocking',
   group: 'comptes',
   run: ({ tenant, managers }) => {
-    if (managers.length === 0) return { ok: false, detail: 'Aucun gérant : personne ne pourra gérer ce snack.', href: `/console/snacks/${tenant.slug}` };
+    if (managers.length === 0) return { ok: false, detail: 'Aucun gérant : personne ne pourra gérer ce restaurant.', href: `/console/restaurants/${tenant.slug}` };
     return { ok: true, detail: `${managers.length} gérant(s) rattaché(s).` };
   },
 };
@@ -18,12 +18,12 @@ export const gerantConnecteCheck: GoLiveCheck = {
   level: 'warning',
   group: 'comptes',
   run: ({ tenant, managers }) => {
-    if (managers.length === 0) return { ok: false, detail: 'Aucun gérant à connecter.', href: `/console/snacks/${tenant.slug}` };
+    if (managers.length === 0) return { ok: false, detail: 'Aucun gérant à connecter.', href: `/console/restaurants/${tenant.slug}` };
     const connected = managers.filter((m) => m.lastSignInAt).length;
     return {
       ok: connected > 0,
-      detail: connected > 0 ? 'Le gérant s’est déjà connecté.' : 'Le gérant est invité mais ne s’est encore jamais connecté : relance son invitation ou appelle-le.',
-      href: connected > 0 ? undefined : `/console/snacks/${tenant.slug}`,
+      detail: connected > 0 ? 'Le gérant s’est déjà connecté.' : 'Le gérant est invité mais ne s’est encore jamais connecté : relancez son invitation ou appelez-le.',
+      href: connected > 0 ? undefined : `/console/restaurants/${tenant.slug}`,
     };
   },
 };

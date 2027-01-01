@@ -45,7 +45,7 @@ export async function saveLegal(slug: string, input: LegalInput): Promise<Action
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = schema.safeParse(input);
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message || 'Vérifie les champs : un texte est trop long ou contient un retour à la ligne.');
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message || 'Vérifiez les champs : un texte est trop long ou contient un retour à la ligne.');
   const v = parsed.data;
 
   const trimmed = {
@@ -65,7 +65,7 @@ export async function saveLegal(slug: string, input: LegalInput): Promise<Action
     privacyEmail: v.privacyEmail.trim(),
   };
 
-  if (trimmed.siret && !isValidSiret(trimmed.siret)) return fail('Le SIRET n’est pas valide : 14 chiffres, avec une clé correcte. Vérifie-le sur ton extrait Kbis ou sur l’avis de situation INSEE.');
+  if (trimmed.siret && !isValidSiret(trimmed.siret)) return fail('Le SIRET n’est pas valide : 14 chiffres, avec une clé correcte. Vérifiez-le sur votre extrait Kbis ou sur l’avis de situation INSEE.');
   if (v.siret.trim() && digitsOnly(v.siret).length !== v.siret.replace(/[\s.-]/g, '').length) return fail('Le SIRET ne doit contenir que des chiffres (les espaces sont acceptés).');
   if (trimmed.vatNumber && !isValidVat(trimmed.vatNumber)) return fail('Le numéro de TVA intracommunautaire n’est pas valide (ex. FR12345678901).');
   if (trimmed.contactEmail && !isValidEmail(trimmed.contactEmail)) return fail('L’e-mail de contact n’est pas valide.');
@@ -85,14 +85,14 @@ export async function saveLegal(slug: string, input: LegalInput): Promise<Action
   if (v.reviewConfirmed) {
     const gaps = legalSheetGaps(candidate);
     if (gaps.missing.length > 0 || gaps.invalid.length > 0 || !mediatorComplete(candidate)) {
-      return fail('Complète d’abord la fiche (identité, SIRET, adresse, e-mail, directeur de la publication, médiateur) avant de confirmer que les textes sont validés.');
+      return fail('Complétez d’abord la fiche (identité, SIRET, adresse, e-mail, directeur de la publication, médiateur) avant de confirmer que les textes sont validés.');
     }
   }
 
   // « Allergènes vérifiés » : impossible à cocher tant qu'un produit n'est pas renseigné
   if (v.allergensConfirmed && !existing.allergensConfirmedAt) {
     const { count } = await admin.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).eq('allergens_declared', false);
-    if (count) return fail(`${count} produit(s) sans allergènes renseignés : complète-les dans « Carte » avant de confirmer.`);
+    if (count) return fail(`${count} produit(s) sans allergènes renseignés : complétez-les dans « Carte » avant de confirmer.`);
   }
 
   const now = new Date().toISOString();

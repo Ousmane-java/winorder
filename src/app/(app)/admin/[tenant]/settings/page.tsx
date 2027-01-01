@@ -68,7 +68,7 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
         }}
       />
       <div className="mt-6 space-y-6 pb-24">
-        <div id="creneaux" className="scroll-mt-32">
+        <div id="creneaux">
         <OrderFlowSettings
           slug={slug}
           initial={{
@@ -87,7 +87,7 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
           }}
         />
         </div>
-        <div id="paiements" className="scroll-mt-32">
+        <div id="paiements">
       <PaymentsCard
         slug={slug}
         mode={mode}
@@ -95,15 +95,15 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
         stripe={{ accountId: pay?.stripe_account_id ?? '', chargesEnabled: pay?.charges_enabled ?? false, feeBps: role === 'operator' ? (pay?.platform_fee_bps ?? 0) : 0, feeFixedCents: role === 'operator' ? (pay?.platform_fee_fixed_cents ?? 0) : 0 }}
       />
         </div>
-        <div id="emails" className="scroll-mt-32">
+        <div id="emails">
           <NotificationSettingsSection slug={slug} />
         </div>
         <details className="rounded-card border border-line bg-surface px-5 py-4">
-          <summary className="cursor-pointer font-bold">Ce que l’équipe Winorder peut faire sur ton snack</summary>
+          <summary className="cursor-pointer font-bold">Ce que l’équipe Winorder peut faire sur votre restaurant</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
-            <li>Configurer ta carte, ton site, tes réglages et tes comptes pour t’aider à démarrer, à ta demande.</li>
-            <li>Voir les chiffres d’ensemble, la liste des commandes (numéro, prénom, montant) et l’état de ton écran, pour la facturation, le support et la détection de pannes ou de fraude.</li>
-            <li>Ne voit jamais les téléphones de tes clients, n’ouvre pas ton écran de service ni ton espace d’exploitation, et n’agit pas à ta place.</li>
+            <li>Configurer votre carte, votre site, vos réglages et vos comptes pour vous aider à démarrer, à votre demande.</li>
+            <li>Voir les chiffres d’ensemble, la liste des commandes (numéro, prénom, montant) et l’état de votre écran, pour la facturation, le support et la détection de pannes ou de fraude.</li>
+            <li>Ne voit jamais les téléphones de vos clients, n’ouvre pas votre écran de service ni votre espace d’exploitation, et n’agit pas à votre place.</li>
             <li>Chaque action de l’équipe Winorder est inscrite dans un journal.</li>
           </ul>
         </details>

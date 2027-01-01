@@ -27,7 +27,7 @@ const make = (id: string, label: string, level: 'blocking' | 'warning'): GoLiveC
   },
 });
 
-export const legalSheetCheck = make('legal-sheet', 'Fiche légale du snack', 'blocking');
+export const legalSheetCheck = make('legal-sheet', 'Fiche légale du restaurant', 'blocking');
 export const legalMediatorCheck = make('legal-mediator', 'Médiateur de la consommation', 'blocking');
 export const allergensConfirmedCheck = make('allergens-confirmed', 'Allergènes confirmés', 'blocking');
 export const meatOriginCheck = make('meat-origin', 'Origine des viandes', 'warning');

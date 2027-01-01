@@ -25,7 +25,7 @@ async function Company() {
   await requireOperator();
   return (
     <>
-      <PageHeader title="Mes informations" description="Remplies une fois, reprises dans chaque nouveau contrat. Les contrats déjà créés ne changent pas." />
+      <PageHeader title="Mes informations" />
       <CompanyForm initial={await getCompany(createSupabaseAdminClient())} />
     </>
   );

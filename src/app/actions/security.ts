@@ -20,7 +20,7 @@ export async function setTenantMfaPolicy(slug: string, policy: string): Promise<
   if (!parsed.success || !z.string().min(2).max(60).safeParse(slug).success) return { ok: false, error: 'Réglage invalide.' };
   const admin = createSupabaseAdminClient();
   const { data: tenant } = await admin.from('tenants').select('id, slug, mfa_policy').eq('slug', slug).maybeSingle();
-  if (!tenant) return { ok: false, error: 'Snack introuvable.' };
+  if (!tenant) return { ok: false, error: 'Restaurant introuvable.' };
   const { error } = await admin.from('tenants').update({ mfa_policy: parsed.data }).eq('id', tenant.id);
   if (error) return { ok: false, error: 'Enregistrement impossible.' };
   await audit({
@@ -46,7 +46,7 @@ export async function resetUserMfa(userId: string): Promise<SecurityResult> {
     return { ok: false, error: 'Action non autorisée.' };
   }
   if (!z.string().uuid().safeParse(userId).success) return { ok: false, error: 'Compte invalide.' };
-  if (userId === operator.id) return { ok: false, error: 'Pour ton propre compte, utilise « Mon compte » (ou la procédure de secours de docs/SECURITE.md).' };
+  if (userId === operator.id) return { ok: false, error: 'Pour votre propre compte, utilisez « Mon compte » (ou la procédure de secours de docs/SECURITE.md).' };
   const admin = createSupabaseAdminClient();
   const { data: target } = await admin.auth.admin.getUserById(userId);
   if (!target.user) return { ok: false, error: 'Compte introuvable.' };

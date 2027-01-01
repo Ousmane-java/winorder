@@ -18,7 +18,7 @@ export async function TableQr({ tenantId, slug, name, base }: { tenantId: string
   );
   return (
     <div className="mt-6 print:mt-0">
-      <Card title="QR codes par table" description={`Chaque QR ouvre ton site déjà en « sur place » avec le bon numéro de table (${count} tables). Réglé dans Réglages → Parcours de commande. Imprime cette page.`}>
+      <Card title="QR codes par table" description={`${count} tables. Imprimez cette page.`}>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-3">
           {tables.map((n, i) => (
             <figure key={n} className="break-inside-avoid rounded-card border border-line bg-white p-3 text-center">

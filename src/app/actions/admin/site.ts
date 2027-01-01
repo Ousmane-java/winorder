@@ -98,7 +98,7 @@ export async function saveIdentity(slug: string, name: string): Promise<ActionRe
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
   const parsed = z.string().trim().min(1).max(80).safeParse(name);
-  if (!parsed.success) return fail('Le nom du snack est obligatoire.');
+  if (!parsed.success) return fail('Le nom du restaurant est obligatoire.');
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from('tenants').update({ name: parsed.data }).eq('id', g.access.tenant.id);
   if (error) return fail('Enregistrement impossible.');

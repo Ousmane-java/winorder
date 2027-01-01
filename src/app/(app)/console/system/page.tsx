@@ -48,7 +48,7 @@ async function System() {
         </ul>
       </Card>
 
-      <Card title="Interrupteur général" description="En cas de panne grave, d’attaque ou de maintenance : coupe les commandes partout en un clic." className="mt-6">
+      <Card title="Interrupteur général" description="Pour tous les restaurants à la fois." className="mt-6">
         <KillSwitch paused={settings.orderingPaused} message={settings.message ?? ''} />
         {settings.updatedAt && <p className="mt-3 text-xs text-muted">Dernière modification {ago(settings.updatedAt)}{settings.updatedBy ? ' par ' + settings.updatedBy : ''}.</p>}
       </Card>
@@ -58,7 +58,7 @@ async function System() {
           <MaintenanceControls retentionDays={retention} />
           {maint[0] && <p className="mt-4 text-xs text-muted">Dernière exécution {ago(maint[0].at)} : {String(maint[0].details.summary ?? '')}</p>}
         </Card>
-        <Card title="Appareils bloqués" description="Empreintes anonymes d’appareils interdits de commande (fausses commandes)." padded={false}>
+        <Card title="Appareils bloqués" padded={false}>
           <ul className="divide-y divide-line">
             {blocked.length === 0 && <li className="p-5 text-sm text-muted">Aucun appareil bloqué.</li>}
             {blocked.map((b) => (
@@ -74,7 +74,7 @@ async function System() {
         </Card>
       </div>
 
-      <Card title="Connexions échouées récentes" description="Des échecs répétés sur un même compte déclenchent une alerte critique." className="mt-6" padded={false}>
+      <Card title="Connexions échouées récentes" className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
           {logins.length === 0 && <li className="p-5 text-sm text-muted">Aucune tentative échouée récente.</li>}
           {logins.map((l) => (

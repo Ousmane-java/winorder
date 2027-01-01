@@ -64,7 +64,7 @@ function validations() {
   assert.equal(isValidVat('12345678901'), false);
   ok('TVA intracommunautaire : forme française et européenne');
 
-  for (const good of ['contact@monsnack.fr', 'a.b+c@sub.exemple.com']) assert.equal(isValidEmail(good), true, good);
+  for (const good of ['contact@monrestaurant.fr', 'a.b+c@sub.exemple.com']) assert.equal(isValidEmail(good), true, good);
   for (const bad of ['', 'sans-arobase', 'a@b', 'a b@c.fr', 'a@b.fr\nBcc: x@y.fr', 'a@b.fr,c@d.fr', '<x@y.fr>', 'a@@b.fr', 'x@y.f']) assert.equal(isValidEmail(bad), false, JSON.stringify(bad));
   ok('e-mail : fautes de frappe, espaces, virgules et injection d’en-têtes refusés');
 
@@ -82,7 +82,7 @@ function validations() {
 /* ------------------------------------------------------------------ pur : textes */
 const FULL: PublicLegal = {
   ...EMPTY_LEGAL,
-  companyName: 'Snack Test SARL',
+  companyName: 'Restaurant Test SARL',
   legalForm: 'SARL',
   siret: '12345678900007',
   vatNumber: 'FR12345678901',
@@ -109,7 +109,7 @@ const flat = (d: LegalDoc) =>
 function texts() {
   console.log('Textes légaux générés');
   const notice = flat(buildLegalNotice(ctx()));
-  for (const s of ['Snack Test SARL', '123 456 789 00007', 'FR12345678901', '1 rue du Test, 75001 Paris', 'contact@snack-test.fr', 'Prénom Nom', 'Winorder']) assert.ok(notice.includes(s), s);
+  for (const s of ['Restaurant Test SARL', '123 456 789 00007', 'FR12345678901', '1 rue du Test, 75001 Paris', 'contact@snack-test.fr', 'Prénom Nom', 'Winorder']) assert.ok(notice.includes(s), s);
   ok('mentions légales : identité du vendeur, SIRET formaté, TVA, adresse, e-mail, directeur de la publication, prestataire technique');
 
   const terms = flat(buildTerms(ctx()));
@@ -125,7 +125,7 @@ function texts() {
   const delivery = flat(buildTerms(ctx({ tenant: { ...ctx().tenant, hasDelivery: true } })));
   assert.ok(delivery.includes('plateformes de livraison'));
   assert.ok(!terms.includes('plateformes de livraison'));
-  ok('CGV : la mention de livraison par plateformes n’apparaît que si le snack en propose');
+  ok('CGV : la mention de livraison par plateformes n’apparaît que si le restaurant en propose');
 
   const privacy = flat(buildPrivacy(ctx({ retentionDays: 90 })));
   for (const s of ['prénom', 'téléphone', '90 jours', 'CNIL', 'Stripe', 'stockage local', 'identifiant aléatoire', 'panier', 'contact@snack-test.fr']) assert.ok(privacy.toLowerCase().includes(s.toLowerCase()), s);
@@ -253,7 +253,7 @@ async function database() {
     const readA = await anon.from('tenant_legal').select('company_name').eq('tenant_id', idA);
     assert.equal(readA.data?.[0]?.company_name, 'Société A');
     const readC = await anon.from('tenant_legal').select('company_name').eq('tenant_id', idC);
-    assert.equal(readC.data?.length ?? 0, 0, 'la fiche d’un snack hors ligne ne doit pas être lisible publiquement');
+    assert.equal(readC.data?.length ?? 0, 0, 'la fiche d’un restaurant hors ligne ne doit pas être lisible publiquement');
     const hack = await anon.from('tenant_legal').update({ company_name: 'PIRATÉ' }).eq('tenant_id', idA).select();
     assert.ok(hack.error || (hack.data?.length ?? 0) === 0);
     const hackInsert = await anon.from('tenant_legal').insert({ tenant_id: idA, company_name: 'PIRATÉ' });
@@ -262,14 +262,14 @@ async function database() {
     assert.ok(hackDelete.error || (hackDelete.data?.length ?? 0) === 0);
     const still = await admin.from('tenant_legal').select('company_name').eq('tenant_id', idA).single();
     assert.equal(still.data?.company_name, 'Société A');
-    ok('RLS : fiche lisible publiquement seulement pour un snack en ligne ; modification, ajout et suppression impossibles avec la clé publique');
+    ok('RLS : fiche lisible publiquement seulement pour un restaurant en ligne ; modification, ajout et suppression impossibles avec la clé publique');
 
     // isolation : la fiche de A n'apparaît pas dans B
     const rowA = parseLegalRow((await admin.from('tenant_legal').select('*').eq('tenant_id', idA).single()).data);
     const rowB = parseLegalRow((await admin.from('tenant_legal').select('*').eq('tenant_id', idB).single()).data);
     assert.notEqual(rowA.companyName, rowB.companyName);
     assert.ok(!flat(buildLegalNotice(ctx({}, rowB))).includes('Société A'));
-    ok('isolation : la fiche d’un snack n’apparaît jamais dans les textes d’un autre');
+    ok('isolation : la fiche d’un restaurant n’apparaît jamais dans les textes d’un autre');
 
     // origine exposée au catalogue, prix inchangés
     const catalog = await fetchCatalog(admin, idA);
@@ -348,7 +348,7 @@ async function database() {
 
     const none = await legalChecks('00000000-0000-4000-8000-000000000000');
     assert.deepEqual(none, []);
-    ok('contrôles de mise en ligne : snack inconnu = aucun contrôle, sans erreur');
+    ok('contrôles de mise en ligne : restaurant inconnu = aucun contrôle, sans erreur');
 
     // pages publiques (serveur de développement)
     const probe = await fetchPage('/fr/demo');
@@ -368,10 +368,10 @@ async function database() {
       assert.equal(r.status, 200, `${page} : ${r.status}`);
       assert.ok(r.html.includes(title), `${page} : titre`);
       assert.ok(r.html.includes(mustContain), `${page} : contenu`);
-      assert.ok(!/noindex/.test(r.html), `${page} : un snack réel doit être indexable`);
+      assert.ok(!/noindex/.test(r.html), `${page} : un restaurant réel doit être indexable`);
       assert.ok(!r.html.includes('<script>alert'), page);
     }
-    ok('les 4 pages publiques répondent 200 en français avec leur titre et leur contenu, et sont indexables pour un snack réel');
+    ok('les 4 pages publiques répondent 200 en français avec leur titre et leur contenu, et sont indexables pour un restaurant réel');
 
     const en = await fetchPage(`/en/${A}/cgv`);
     assert.ok(en && en.status === 200 && en.html.includes('Terms and conditions of sale'));
@@ -402,16 +402,16 @@ async function database() {
       // snack inconnu ou langue inconnue : non indexée (un snack existant mais hors ligne a sa propre page d'état, gérée ailleurs)
       if (!path.includes(`/${C}/`)) assert.ok(/noindex/.test(r.html), `${path} : une page introuvable ne doit pas être indexée`);
       assert.ok(!/at .*\.tsx?:\d+/.test(r.html), `${path} : pas de trace d’erreur`);
-      assert.ok(!r.html.includes('Société C') && !r.html.includes('Société A'), `${path} : aucune donnée d’un snack`);
+      assert.ok(!r.html.includes('Société C') && !r.html.includes('Société A'), `${path} : aucune donnée d’un restaurant`);
     }
     const badLocale = await fetchPage(`/xx/${A}/cgv`);
     assert.ok(badLocale && (badLocale.status === 404 || badLocale.status === 307 || badLocale.status === 308 || /Page introuvable|Page not found/i.test(badLocale.html)), 'langue inconnue : redirigée ou introuvable');
-    ok('snack inconnu, snack hors ligne ou langue inconnue (redirigée) : page « introuvable » non indexée, sans trace d’erreur ni donnée d’un snack');
+    ok('restaurant inconnu, restaurant hors ligne ou langue inconnue (redirigée) : page « introuvable » non indexée, sans trace d’erreur ni donnée d’un restaurant');
 
     const demo = await fetchPage('/fr/demo/cgv');
     if (demo && demo.status === 200) {
-      assert.ok(/noindex/.test(demo.html), 'le snack de démonstration ne doit jamais être indexé');
-      ok('le snack de démonstration reste invisible pour Google sur ses pages légales');
+      assert.ok(/noindex/.test(demo.html), 'le restaurant de démonstration ne doit jamais être indexé');
+      ok('le restaurant de démonstration reste invisible pour Google sur ses pages légales');
     }
   } finally {
     await admin.from('tenants').delete().in('slug', [A, B, C]);

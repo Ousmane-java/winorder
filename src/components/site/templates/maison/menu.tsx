@@ -25,7 +25,7 @@ const EMPTY_FILTER: AllergenKey[] = [];
  * « La carte » : recherche, filtre d'allergènes, onglets de catégories collants, puis les plats par catégorie.
  * Pas de colonne latérale ni de panier permanent : le panier s'ouvre en tiroir (barre du haut ou barre flottante).
  */
-export function MaisonMenu() {
+export function MaisonMenu({ followsHero = false }: { followsHero?: boolean }) {
   const { catalog, locale, dict, tenant, hydrated } = useSite();
   const d = useDesign();
   const t = getDesignDict(locale).maison;
@@ -65,23 +65,22 @@ export function MaisonMenu() {
 
   if (catalog.products.length === 0) {
     return (
-      <section id="menu" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-24 md:px-6">
+      <section id="menu" className="mx-auto max-w-6xl -scroll-mt-[8.5rem] px-5 py-24 md:px-6">
         <div className="grid place-items-center gap-3 rounded-sheet border border-dashed border-line bg-surface px-6 py-16 text-center">
           <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent-ink">
             <UtensilsCrossed className="size-6" aria-hidden />
           </span>
           <h2 className="heading text-3xl">{d.states.emptyMenuTitle}</h2>
-          <p className="max-w-sm text-muted">{d.states.emptyMenuText}</p>
         </div>
       </section>
     );
   }
 
   return (
-    <section id="menu" aria-labelledby="menu-title" className="scroll-mt-24 pb-24 md:pb-32">
+    <section id="menu" aria-labelledby="menu-title" className={cn('pb-24 md:pb-32', followsHero ? '-scroll-mt-[8.5rem] pt-24 md:pt-32' : '-scroll-mt-10')}>
       <div className="mx-auto max-w-6xl px-5 md:px-6">
         <div className="mz-rv">
-          <SectionHead id="menu-title" eyebrow={t.menu.eyebrow} title={t.menu.title} text={t.menu.text}>
+          <SectionHead id="menu-title" eyebrow={t.menu.eyebrow} title={t.menu.title}>
             <ModeSwitch />
           </SectionHead>
         </div>
@@ -190,7 +189,6 @@ export function MaisonMenu() {
               <EmptyState
                 icon={<SearchX className="size-6" aria-hidden />}
                 title={fmt(dict.menu.noResults, { q: query.trim() })}
-                text={dict.menu.noResultsHint}
                 action={dict.menu.seeAll}
                 onAction={() => setQuery('')}
               />
@@ -217,7 +215,7 @@ export function MaisonMenu() {
   );
 }
 
-function EmptyState({ icon, title, text, action, onAction }: { icon: React.ReactNode; title: string; text: string; action: string; onAction: () => void }) {
+function EmptyState({ icon, title, text, action, onAction }: { icon: React.ReactNode; title: string; text?: string; action: string; onAction: () => void }) {
   return (
     <div className="grid place-items-center gap-3 rounded-sheet border border-dashed border-line bg-surface px-6 py-14 text-center">
       <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent-ink">{icon}</span>
@@ -300,7 +298,7 @@ const SectionList = memo(function SectionList({ sections, grid }: { sections: Se
   return (
     <div className="space-y-14 pt-10 md:space-y-20 md:pt-14">
       {sections.map((s) => (
-        <section key={s.id} id={`cat-${s.id}`} aria-labelledby={`h-${s.id}`} className="scroll-mt-40 md:scroll-mt-44">
+        <section key={s.id} id={`cat-${s.id}`} aria-labelledby={`h-${s.id}`} className="scroll-mt-2 md:scroll-mt-4">
           <div className="mb-6 flex items-baseline justify-between gap-3 border-b border-line pb-4 md:mb-9">
             <h3 id={`h-${s.id}`} className="heading text-[clamp(1.7rem,3.4vw,2.5rem)] leading-none">
               {s.title}

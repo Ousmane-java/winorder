@@ -25,7 +25,7 @@ export function Featured({ products }: { products: CatalogProduct[] }) {
   };
 
   return (
-    <section aria-labelledby="featured-title" className="overflow-hidden pb-24 md:pb-32">
+    <section aria-labelledby="featured-title" className="overflow-hidden py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-5 md:px-6">
         <div className="mz-rv">
           <SectionHead id="featured-title" eyebrow={t.featured.eyebrow} title={t.featured.title}>

@@ -39,7 +39,7 @@ export async function createPromo(slug: string, input: PromoInput): Promise<Acti
 
   const admin = createSupabaseAdminClient();
   const { count } = await admin.from('promo_codes').select('id', { count: 'exact', head: true }).eq('tenant_id', g.access.tenant.id);
-  if ((count ?? 0) >= MAX_CODES) return fail('Tu as atteint la limite de 100 codes : supprime les anciens.');
+  if ((count ?? 0) >= MAX_CODES) return fail('Vous avez atteint la limite de 100 codes : supprimez les anciens.');
   const { error } = await admin.from('promo_codes').insert({
     tenant_id: g.access.tenant.id,
     code,

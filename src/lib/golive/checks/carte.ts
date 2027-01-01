@@ -16,7 +16,7 @@ export const carteCheck: GoLiveCheck = {
       detail: ok
         ? `${products.length} produit(s) dont ${available} disponible(s), ${activeCategories} catégorie(s) active(s).`
         : products.length === 0
-          ? 'La carte est vide : ajoute des produits ou importe un fichier tableur.'
+          ? 'La carte est vide : ajoutez des produits ou importez un fichier tableur.'
           : `Il faut au moins 3 produits disponibles et 1 catégorie active (actuellement ${available} et ${activeCategories}).`,
       href: ok ? undefined : `/admin/${tenant.slug}/catalog`,
     };

@@ -29,16 +29,16 @@ async function GoLive({ params }: Pick<PageProps<'/admin/[tenant]/mise-en-ligne'
   const state = STATE_INFO[access.tenant.status as TenantState];
   return (
     <>
-      <PageHeader title="Mise en ligne" description="Ce qu’il reste à faire pour que les clients puissent voir la carte et commander." />
+      <PageHeader title="Mise en ligne" />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Badge tone={state?.tone ?? 'neutral'}>{state?.label ?? access.tenant.status}</Badge>
         <span className="text-sm text-muted">{state?.hint}</span>
       </div>
-      <Card title="Contrôle avant mise en ligne" description={access.role === 'operator' ? 'La mise en ligne se décide depuis la fiche du snack dans la console.' : 'La mise en ligne est décidée par l’équipe Winorder, une fois les points bloquants réglés.'}>
+      <Card title="Contrôle avant mise en ligne" description={access.role === 'operator' ? undefined : 'La mise en ligne est décidée par Winorder.'}>
         <GoLivePanel results={results} />
         {access.role === 'operator' && (
           <p className="mt-5 text-sm">
-            <Link href={`/console/snacks/${slug}`} className="font-bold text-accent hover:underline">Ouvrir la fiche dans la console</Link>
+            <Link href={`/console/restaurants/${slug}`} className="font-bold text-accent hover:underline">Ouvrir la fiche dans la console</Link>
           </p>
         )}
       </Card>

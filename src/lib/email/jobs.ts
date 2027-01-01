@@ -130,7 +130,7 @@ export async function syncIncidents(opts: { detected: DetectedIncident[]; now: D
       await notifyManagers({ tenantId: d.tenantId, kind: 'screen_offline', data: { minutes: screen.seenMinutes, waiting: screen.waiting, serviceUrl: `${siteUrl()}/service/${tm.slug}`, reminder: number - 1 }, dedupe }, opts.deps);
       // l’opérateur : au début de la panne, puis une fois si elle dure
       if (number <= 2) {
-        await notifyOperators({ tenantId: d.tenantId, kind: 'screen_offline_platform', data: { minutes: screen.seenMinutes, phone: screen.phone, reminder: number - 1, consoleUrl: `${siteUrl()}/console/snacks/${tm.slug}` }, dedupe: (r) => `incident:${row!.id}:n${number}:op:${r.userId}` }, opts.deps);
+        await notifyOperators({ tenantId: d.tenantId, kind: 'screen_offline_platform', data: { minutes: screen.seenMinutes, phone: screen.phone, reminder: number - 1, consoleUrl: `${siteUrl()}/console/restaurants/${tm.slug}` }, dedupe: (r) => `incident:${row!.id}:n${number}:op:${r.userId}` }, opts.deps);
       }
     } else if (d.kind === 'payment_blocked') {
       await notifyManagers({ tenantId: d.tenantId, kind: 'payment_blocked', data: { reason: 'account_incomplete', settingsUrl: `${base}/settings` }, dedupe }, opts.deps);

@@ -174,7 +174,7 @@ export async function runHealthChecks(): Promise<Check[]> {
     mode === 'stripe'
       ? { label: 'Paiement en ligne', state: 'ok', detail: 'Stripe est configuré.' }
       : mode === 'demo'
-        ? { label: 'Paiement en ligne', state: prod ? 'bad' : 'warn', detail: prod ? 'Mode DÉMONSTRATION actif sur un serveur de production : retire PAYMENTS_MODE.' : 'Mode démonstration (fausse carte). Normal en local.' }
+        ? { label: 'Paiement en ligne', state: prod ? 'bad' : 'warn', detail: prod ? 'Mode DÉMONSTRATION actif sur un serveur de production : retirez PAYMENTS_MODE.' : 'Mode démonstration (fausse carte). Normal en local.' }
         : { label: 'Paiement en ligne', state: 'warn', detail: 'Non configuré : les clients paient au comptoir.' },
   );
   if (mode === 'stripe') {
@@ -205,7 +205,7 @@ export async function runHealthChecks(): Promise<Check[]> {
     .or(`scheduled_for.is.null,scheduled_for.lt.${new Date().toISOString()}`);
   checks.push(
     (stale.count ?? 0) > 0
-      ? { label: 'Maintenance quotidienne', state: 'warn', detail: 'Elle semble ne pas tourner : lance-la ci-dessous et vérifie le planificateur.' }
+      ? { label: 'Maintenance quotidienne', state: 'warn', detail: 'Elle semble ne pas tourner : lancez-la ci-dessous et vérifiez le planificateur.' }
       : { label: 'Maintenance quotidienne', state: 'ok', detail: 'Rien en retard.' },
   );
 
@@ -272,7 +272,7 @@ export async function loadAlerts(): Promise<Alert[]> {
   };
 
   if (settings.orderingPaused) {
-    add({ id: 'platform-paused', severity: 'critical', title: 'Interrupteur général activé', detail: 'Plus aucune commande ne peut être passée, sur aucun snack.', href: '/console/system' });
+    add({ id: 'platform-paused', severity: 'critical', title: 'Interrupteur général activé', detail: 'Plus aucune commande ne peut être passée, sur aucun restaurant.', href: '/console/system' });
   }
 
   const { openStatus, activeClosure, parseClosures, SCREEN_SILENCE_MS } = await import('@/lib/service');
@@ -290,8 +290,8 @@ export async function loadAlerts(): Promise<Alert[]> {
         severity: 'critical',
         ...who(t.id),
         title: 'Aucun écran de service connecté',
-        detail: seen ? `Dernier signe de vie il y a ${duration(now - seen)}, alors que le snack est ouvert.` : 'Aucun écran de service n’a jamais été ouvert pour ce snack, alors qu’il est ouvert.',
-        href: `/console/snacks/${t.slug}`,
+        detail: seen ? `Dernier signe de vie il y a ${duration(now - seen)}, alors que le restaurant est ouvert.` : 'Aucun écran de service n’a jamais été ouvert pour ce restaurant, alors qu’il est ouvert.',
+        href: `/console/restaurants/${t.slug}`,
       });
     }
   }
@@ -302,7 +302,7 @@ export async function loadAlerts(): Promise<Alert[]> {
     add({ id: `payfail-${tid}`, severity: 'warning', ...who(tid), title: 'Paiements en ligne refusés à répétition', detail: 'Depuis 1 h. Un problème de compte Stripe ou de configuration est possible.', href: '/console/payments' });
   }
   for (const tid of group(refundRes.data).keys()) {
-    add({ id: `refund-${tid}`, severity: 'critical', ...who(tid), title: 'Remboursement échoué', detail: 'Dans les dernières 24 h : préviens le snack, un client n’a peut-être pas été remboursé.', href: '/console/journal' });
+    add({ id: `refund-${tid}`, severity: 'critical', ...who(tid), title: 'Remboursement échoué', detail: 'Dans les dernières 24 h : prévenez le restaurant, un client n’a peut-être pas été remboursé.', href: '/console/journal' });
   }
   if (mode === 'stripe') {
     const { data: pays } = await admin().from('tenant_payments').select('tenant_id, charges_enabled');
@@ -318,24 +318,24 @@ export async function loadAlerts(): Promise<Alert[]> {
     const days = Math.round((new Date(b.nextBillingAt).getTime() - Date.parse(businessDate(new Date(now), TZ))) / 86_400_000);
     const due = b.monthlyCents + b.marketingCents;
     if (days < 0 && due > 0) add({ id: `due-${b.tenantId}`, severity: 'warning', tenantName: b.name, tenantSlug: b.slug, title: `Échéance en retard de ${-days} jour${-days > 1 ? 's' : ''}`, detail: `${(due / 100).toFixed(2)} € attendus depuis le ${b.nextBillingAt}.`, href: '/console/billing' });
-    else if (days <= 3 && due > 0) add({ id: `duesoon-${b.tenantId}`, severity: 'info', tenantName: b.name, tenantSlug: b.slug, title: `Échéance ${days <= 0 ? 'aujourd’hui' : `dans ${days} jour${days > 1 ? 's' : ''}`}`, detail: `${(due / 100).toFixed(2)} € à encaisser. Pense à envoyer un rappel.`, href: '/console/billing' });
+    else if (days <= 3 && due > 0) add({ id: `duesoon-${b.tenantId}`, severity: 'info', tenantName: b.name, tenantSlug: b.slug, title: `Échéance ${days <= 0 ? 'aujourd’hui' : `dans ${days} jour${days > 1 ? 's' : ''}`}`, detail: `${(due / 100).toFixed(2)} € à encaisser. Pensez à envoyer un rappel.`, href: '/console/billing' });
     if (b.contractEnd) {
       const left = Math.round((new Date(b.contractEnd).getTime() - Date.parse(businessDate(new Date(now), TZ))) / 86_400_000);
       if (left >= 0 && left <= 30) add({ id: `contract-${b.tenantId}`, severity: 'info', tenantName: b.name, tenantSlug: b.slug, title: `Contrat à renouveler dans ${left} jour${left > 1 ? 's' : ''}`, detail: `Fin du contrat le ${b.contractEnd}.`, href: '/console/billing' });
     }
   }
   for (const l of leadsRes.data ?? []) {
-    add({ id: `lead-${l.id}`, severity: 'warning', title: `Demande de démo sans réponse : ${l.snack_name}`, detail: `Reçue il y a plus de ${Math.max(24, Math.round((now - new Date(l.created_at).getTime()) / 3600_000))} h. Ta promesse est une réponse sous 24 h.`, href: '/console/demandes' });
+    add({ id: `lead-${l.id}`, severity: 'warning', title: `Demande de démo sans réponse : ${l.snack_name}`, detail: `Reçue il y a plus de ${Math.max(24, Math.round((now - new Date(l.created_at).getTime()) / 3600_000))} h. Votre promesse est une réponse sous 24 h.`, href: '/console/demandes' });
   }
   const failedLogins = new Map<string, number>();
   for (const r of loginsRes.data ?? []) failedLogins.set(r.actor_email ?? '?', (failedLogins.get(r.actor_email ?? '?') ?? 0) + 1);
   for (const [email, n] of failedLogins) {
-    if (n >= 5) add({ id: `brute-${email}`, severity: 'critical', title: 'Tentatives de connexion répétées', detail: `${n} échecs en 10 minutes pour « ${email} » : attaque possible. Suspends le compte si besoin.`, href: '/console/journal' });
+    if (n >= 5) add({ id: `brute-${email}`, severity: 'critical', title: 'Tentatives de connexion répétées', detail: `${n} échecs en 10 minutes pour « ${email} » : attaque possible. Suspendez le compte si besoin.`, href: '/console/journal' });
   }
   for (const k of ticketsRes.data ?? []) {
     const waitingMin = (now - new Date(k.updated_at).getTime()) / 60_000;
     if (k.operator_unread && k.priority !== 'urgent' && waitingMin > 120) {
-      add({ id: `ticket-late-${k.id}`, severity: 'warning', ...who(k.tenant_id), title: `Sans réponse depuis ${Math.round(waitingMin / 60)} h : ${k.subject}`, detail: 'Un snack attend ta réponse.', href: `/console/support/${k.id}` });
+      add({ id: `ticket-late-${k.id}`, severity: 'warning', ...who(k.tenant_id), title: `Sans réponse depuis ${Math.round(waitingMin / 60)} h : ${k.subject}`, detail: 'Un restaurant attend votre réponse.', href: `/console/support/${k.id}` });
     }
     if (k.priority === 'urgent' || k.operator_unread) {
       add({
@@ -343,7 +343,7 @@ export async function loadAlerts(): Promise<Alert[]> {
         severity: k.priority === 'urgent' ? 'critical' : 'info',
         ...who(k.tenant_id),
         title: k.priority === 'urgent' ? `Message URGENT : ${k.subject}` : `Nouveau message : ${k.subject}`,
-        detail: k.priority === 'urgent' ? 'Un snack signale un problème urgent.' : 'Un snack t’a écrit.',
+        detail: k.priority === 'urgent' ? 'Un restaurant signale un problème urgent.' : 'Un restaurant vous a écrit.',
         href: `/console/support/${k.id}`,
       });
     }
@@ -519,7 +519,7 @@ export async function globalSearch(raw: string): Promise<SearchHit[]> {
     admin().from('support_tickets').select('id, subject, tenants(name)').ilike('subject', like).limit(6),
     admin().auth.admin.listUsers({ perPage: 500 }),
   ]);
-  for (const t of tenants.data ?? []) hits.push({ kind: 'snack', title: t.name, sub: `/${t.slug} · ${t.status}`, href: `/console/snacks/${t.slug}` });
+  for (const t of tenants.data ?? []) hits.push({ kind: 'snack', title: t.name, sub: `/${t.slug} · ${t.status}`, href: `/console/restaurants/${t.slug}` });
   for (const u of (users.data.users ?? []).filter((u) => u.email?.toLowerCase().includes(q.toLowerCase())).slice(0, 6)) hits.push({ kind: 'user', title: u.email ?? '', sub: 'Compte', href: '/console/users' });
   for (const l of leads.data ?? []) hits.push({ kind: 'lead', title: l.snack_name, sub: `${l.name}${l.city ? ` · ${l.city}` : ''}`, href: '/console/demandes' });
   for (const k of tickets.data ?? []) hits.push({ kind: 'ticket', title: k.subject, sub: (k.tenants as unknown as { name: string } | null)?.name ?? '', href: `/console/support/${k.id}` });

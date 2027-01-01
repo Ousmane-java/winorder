@@ -37,9 +37,9 @@ export function defaultContent(name: string) {
   return {
     hero: {
       eyebrow: { fr: 'Sur place ou à emporter', en: 'Eat in or takeaway' },
-      title: { fr: `${name}\nCommande en deux minutes.`, en: `${name}\nOrder in two minutes.` },
+      title: { fr: `${name}\nCommandez en deux minutes.`, en: `${name}\nOrder in two minutes.` },
       subtitle: {
-        fr: 'Compose ta commande, choisis l’heure de retrait et suis-la en direct.',
+        fr: 'Composez votre commande, choisissez l’heure de retrait et suivez-la en direct.',
         en: 'Build your order, see the pickup time and follow it live.',
       },
     },
@@ -47,7 +47,7 @@ export function defaultContent(name: string) {
     engagements: [
       { icon: 'flame', title: { fr: 'Préparé à la commande', en: 'Made to order' }, text: { fr: 'Chaque commande est lancée en cuisine au moment où elle est validée.', en: 'Every order goes to the kitchen the moment it is confirmed.' } },
       { icon: 'leaf', title: { fr: 'Des produits frais', en: 'Fresh ingredients' }, text: { fr: 'Des ingrédients choisis avec soin, préparés chaque jour.', en: 'Carefully chosen ingredients, prepared every day.' } },
-      { icon: 'clock', title: { fr: 'Un retrait rapide', en: 'Fast pickup' }, text: { fr: 'Tu vois l’heure de retrait avant de commander.', en: 'You see the pickup time before ordering.' } },
+      { icon: 'clock', title: { fr: 'Un retrait rapide', en: 'Fast pickup' }, text: { fr: 'Vous voyez l’heure de retrait avant de commander.', en: 'You see the pickup time before ordering.' } },
     ],
   };
 }
@@ -112,7 +112,7 @@ export async function createDraftTenant(db: Db, actor: Actor, input: unknown): P
     await db.from('tenants').delete().eq('id', tenant.id);
     return fail('Création impossible.');
   }
-  await db.from('tenant_status_history').insert({ tenant_id: tenant.id, from_status: null, to_status: 'draft', reason: 'Création du snack', actor_id: actor.id, actor_email: actor.email });
+  await db.from('tenant_status_history').insert({ tenant_id: tenant.id, from_status: null, to_status: 'draft', reason: 'Création du restaurant', actor_id: actor.id, actor_email: actor.email });
   await audit({ actorId: actor.id, actorEmail: actor.email, tenantId: tenant.id, tenantSlug: slug, action: 'tenant.created', details: { name, via: 'wizard' } });
   return { ok: true, slug, tenantId: tenant.id };
 }
@@ -129,9 +129,9 @@ export type StepResult = { ok: true; warning?: string; next: WizardStep | 'done'
 
 export async function saveOnboardingStep(db: Db, actor: Actor, slug: string, step: WizardStep, input: unknown): Promise<StepResult> {
   const { data: tenant } = await db.from('tenants').select('*').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
+  if (!tenant) return fail('Restaurant introuvable.');
   if (tenant.status !== 'draft' && tenant.status !== 'configuring') {
-    return fail('La création est terminée : modifie ce snack depuis sa fiche et son espace de configuration.');
+    return fail('La création est terminée : modifiez ce restaurant depuis sa fiche et son espace de configuration.');
   }
   let warning: string | undefined;
 
@@ -162,7 +162,7 @@ export async function saveOnboardingStep(db: Db, actor: Actor, slug: string, ste
           await applySnackTemplate(db, tenant.id);
         } catch {
           await clearCatalog(db, tenant.id);
-          return fail('Le modèle de carte n’a pas pu être appliqué : rien n’a été créé, réessaie.');
+          return fail('Le modèle de carte n’a pas pu être appliqué : rien n’a été créé, réessayez.');
         }
       }
     }
@@ -190,7 +190,7 @@ export async function saveOnboardingStep(db: Db, actor: Actor, slug: string, ste
   } else if (step === 'manager') {
     // l'invitation elle-même passe par inviteManager ; ici on enregistre seulement que l'étape est faite (gérant rattaché)
     const { count } = await db.from('tenant_members').select('user_id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('role', 'manager');
-    if ((count ?? 0) === 0) return fail('Invite d’abord le gérant : aucun compte n’est rattaché à ce snack.');
+    if ((count ?? 0) === 0) return fail('Invitez d’abord le gérant : aucun compte n’est rattaché à ce restaurant.');
   } else if (step === 'review') {
     if (tenant.status === 'draft') {
       const moved = await transitionTenant(db, actor, { slug, to: 'configuring', reason: 'Création terminée' });
@@ -234,8 +234,8 @@ export async function inviteManager(db: Db, actor: Actor, slug: string, input: u
   if (!parsed.success) return fail(firstIssue(parsed.error));
   const { email } = parsed.data;
   const { data: tenant } = await db.from('tenants').select('id, name, slug, status').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
-  if (tenant.status === 'archived') return fail('Ce snack est archivé.');
+  if (!tenant) return fail('Restaurant introuvable.');
+  if (tenant.status === 'archived') return fail('Ce restaurant est archivé.');
 
   let userId: string | null = null;
   let created = false;
@@ -254,13 +254,13 @@ export async function inviteManager(db: Db, actor: Actor, slug: string, input: u
   if (!userId) return fail('Impossible de créer ou retrouver ce compte.');
 
   const { error } = await db.from('tenant_members').upsert({ tenant_id: tenant.id, user_id: userId, role: 'manager' }, { onConflict: 'tenant_id,user_id' });
-  if (error) return fail('Impossible de rattacher ce compte au snack.');
+  if (error) return fail('Impossible de rattacher ce compte au restaurant.');
 
   let link: string | null = null;
   if (created) {
     const gen = await db.auth.admin.generateLink({ type: 'recovery', email });
     const hashed = gen.data?.properties?.hashed_token;
-    if (!hashed) return fail('Le compte est créé mais le lien d’invitation n’a pas pu être fabriqué : utilise « Renvoyer l’invitation ».');
+    if (!hashed) return fail('Le compte est créé mais le lien d’invitation n’a pas pu être fabriqué : utilisez « Renvoyer l’invitation ».');
     link = `${siteUrl.replace(/\/$/, '')}/auth/confirm?token_hash=${encodeURIComponent(hashed)}&type=recovery`;
   }
 
@@ -278,12 +278,12 @@ export async function inviteManager(db: Db, actor: Actor, slug: string, input: u
 /** Renvoie une invitation : nouveau lien à usage unique pour un gérant qui n'a pas encore choisi son mot de passe. */
 export async function resendManagerInvitation(db: Db, actor: Actor, slug: string, siteUrl: string): Promise<InviteResult> {
   const { data: tenant } = await db.from('tenants').select('id, name, slug').eq('slug', slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
+  if (!tenant) return fail('Restaurant introuvable.');
   const { data: ob } = await db.from('tenant_onboarding').select('manager_email, invitation_count').eq('tenant_id', tenant.id).maybeSingle();
   const email = ob?.manager_email;
-  if (!email) return fail('Aucune invitation à renvoyer : invite d’abord un gérant.');
+  if (!email) return fail('Aucune invitation à renvoyer : invitez d’abord un gérant.');
   const userId = await findUserByEmail(db, email);
-  if (!userId) return fail('Le compte du gérant n’existe plus : invite-le à nouveau.');
+  if (!userId) return fail('Le compte du gérant n’existe plus : invitez-le à nouveau.');
   const { data: user } = await db.auth.admin.getUserById(userId);
   if (user.user?.last_sign_in_at) return fail('Ce gérant s’est déjà connecté : il peut utiliser « Mot de passe oublié ? » sur la page de connexion.');
   const gen = await db.auth.admin.generateLink({ type: 'recovery', email });
@@ -312,7 +312,7 @@ export async function transitionTenant(
   input: { slug: string; to: string; reason?: unknown; force?: boolean },
 ): Promise<TransitionResult> {
   const { data: tenant } = await db.from('tenants').select('id, slug, name, status').eq('slug', input.slug).maybeSingle();
-  if (!tenant) return fail('Snack introuvable.');
+  if (!tenant) return fail('Restaurant introuvable.');
   const verdict = canTransition(tenant.status, input.to);
   if (!verdict.ok) return fail(verdict.error);
   const to = input.to as TenantState;
@@ -320,7 +320,7 @@ export async function transitionTenant(
 
   const wantsForce = Boolean(input.force) && to === 'live';
   const reason = cleanReason(input.reason, verdict.needsReason || wantsForce);
-  if (!reason.ok) return fail(wantsForce && !verdict.needsReason ? `Pour publier malgré les points bloquants, indique la raison (au moins ${MIN_REASON_LENGTH} caractères).` : reason.error);
+  if (!reason.ok) return fail(wantsForce && !verdict.needsReason ? `Pour publier malgré les points bloquants, indiquez la raison (au moins ${MIN_REASON_LENGTH} caractères).` : reason.error);
 
   let forced = false;
   if (verdict.checksRequired) {
@@ -334,7 +334,7 @@ export async function transitionTenant(
     const summary = summarizeGoLive(results);
     if (!summary.ready) {
       if (to === 'pending_review' || !wantsForce) {
-        return { ok: false, error: `Ce snack n’est pas prêt : ${summary.blockers.map((b) => `${b.label} (${b.detail})`).join(' · ')}`, blockers: summary.blockers };
+        return { ok: false, error: `Ce restaurant n’est pas prêt : ${summary.blockers.map((b) => `${b.label} (${b.detail})`).join(' · ')}`, blockers: summary.blockers };
       }
       forced = true;
     }
@@ -347,7 +347,7 @@ export async function transitionTenant(
     .eq('status', from) // si quelqu'un d'autre l'a changé entre-temps, on n'écrase rien
     .select('id');
   if (error) return fail('Enregistrement impossible.');
-  if (!updated || updated.length === 0) return fail('L’état de ce snack vient de changer : recharge la page.');
+  if (!updated || updated.length === 0) return fail('L’état de ce restaurant vient de changer : rechargez la page.');
 
   await db.from('tenant_status_history').insert({ tenant_id: tenant.id, from_status: from, to_status: to, reason: reason.reason, forced, actor_id: actor.id, actor_email: actor.email });
   await audit({ actorId: actor.id, actorEmail: actor.email, tenantId: tenant.id, tenantSlug: tenant.slug, action: 'tenant.status', details: { from, to, reason: reason.reason, forced } });

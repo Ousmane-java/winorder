@@ -53,7 +53,7 @@ export function StatsProducts({ report }: { report: Report }) {
         <Card title="Les moins vendus" description="Parmi les produits vendus sur la période" padded={false}>
           <ProductTable rows={products.flop} empty="Pas encore de ventes" />
         </Card>
-        <Card title="Aucune vente" description="Produits disponibles qui n’ont pas été commandés sur la période">
+        <Card title="Aucune vente">
           {products.neverSold.length === 0 ? (
             <p className="text-sm text-muted">Tous les produits disponibles se sont vendus au moins une fois.</p>
           ) : (
@@ -77,7 +77,7 @@ export function StatsProducts({ report }: { report: Report }) {
             <ShareBar items={categories.slice(0, 6).map((c) => ({ label: c.name ? loc(c.name, 'fr') : 'Autres', value: c.cents, display: euro(c.cents) }))} />
           )}
         </Card>
-        <Card title="Les choix les plus pris" description="Sauces, viandes, extras… ceux que les clients choisissent le plus" padded={false}>
+        <Card title="Les choix les plus pris" padded={false}>
           {options.length === 0 ? (
             <div className="p-5"><EmptyState title="Pas encore de choix" /></div>
           ) : (

@@ -43,6 +43,6 @@ export const logoCheck: GoLiveCheck = {
   run: ({ tenant }) => {
     const logo = (tenant.theme as { logoUrl?: unknown } | null)?.logoUrl;
     const ok = typeof logo === 'string' && logo.length > 0;
-    return { ok, detail: ok ? 'Logo envoyé.' : 'Pas de logo (l’initiale du snack est affichée à la place).', href: ok ? undefined : `/admin/${tenant.slug}/site` };
+    return { ok, detail: ok ? 'Logo envoyé.' : 'Pas de logo (l’initiale du restaurant est affichée à la place).', href: ok ? undefined : `/admin/${tenant.slug}/site` };
   },
 };

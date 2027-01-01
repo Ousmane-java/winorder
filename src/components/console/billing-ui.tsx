@@ -38,7 +38,7 @@ export function BillingActions({ line }: { line: BillingLine }) {
           </Button>
         )}
         {line.nextBillingAt && line.dueCents > 0 && (
-          <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => sendPaymentReminder(line.slug), 'Rappel affiché dans l’espace du snack')}>
+          <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => sendPaymentReminder(line.slug), 'Rappel affiché dans l’espace du restaurant')}>
             <BellRing className="size-4" aria-hidden />
             Rappel
           </Button>

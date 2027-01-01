@@ -56,7 +56,7 @@ export async function runDailyMaintenance(opts: { by: string }): Promise<{ summa
 
   const days = retentionDays();
   const { data: anonymized } = await admin.rpc('anonymize_old_orders', { p_days: days });
-  const summary = `${tenants?.length ?? 0} snack(s) vérifié(s), ${pastDue} passé(s) en impayé, ${reminders} rappel(s) envoyé(s), ${Number(anonymized ?? 0)} commande(s) anonymisée(s) (> ${days} j).`;
+  const summary = `${tenants?.length ?? 0} restaurant(s) vérifié(s), ${pastDue} passé(s) en impayé, ${reminders} rappel(s) envoyé(s), ${Number(anonymized ?? 0)} commande(s) anonymisée(s) (> ${days} j).`;
   await audit({ action: 'maintenance.daily', details: { by: opts.by, summary } });
   return { summary };
 }

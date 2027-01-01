@@ -12,7 +12,7 @@ export const paiementCheck: GoLiveCheck = {
     const ok = Boolean(payments?.chargesEnabled && payments.stripeAccountId);
     return {
       ok,
-      detail: ok ? 'Compte Stripe prêt à encaisser.' : 'Le paiement en ligne est activé mais le compte Stripe du snack n’est pas prêt.',
+      detail: ok ? 'Compte Stripe prêt à encaisser.' : 'Le paiement en ligne est activé mais le compte Stripe du restaurant n’est pas prêt.',
       href: ok ? undefined : `/admin/${tenant.slug}/settings`,
     };
   },
