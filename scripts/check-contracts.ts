@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
 import { contractToDocx } from '../src/lib/contracts/docx';
-import { applyTerms, deleteDraft, getContract, prefill, saveContract, setContractStatus, signedFileType, storeSignedFile } from '../src/lib/contracts/service';
+import { applyTerms, deleteDraft, getContract, prefill, saveContract, setContractStatus, signedFileType, prepareSignedUpload, confirmSignedUpload } from '../src/lib/contracts/service';
 import { buildDocument } from '../src/lib/contracts/template';
 import { addMonths, missingFields } from '../src/lib/contracts/types';
 
@@ -84,7 +84,7 @@ async function main() {
     }
     ok('chaque contrat a son numéro ; un brouillon se modifie et se supprime');
 
-    assert.equal((await storeSignedFile(admin, saved.id, new TextEncoder().encode('%PDF-1.4'))).ok, false);
+    assert.equal((await prepareSignedUpload(admin, saved.id, 'application/pdf', 100)).ok, false);
     assert.equal((await setContractStatus(admin, saved.id, 'terminated', { reason: 'x' })).ok, false);
     assert.ok((await setContractStatus(admin, saved.id, 'sent')).ok);
     assert.equal((await saveContract(admin, { id: saved.id, tenantId, data }, null)).ok, false);
@@ -95,8 +95,22 @@ async function main() {
     ok('une fois envoyé, le contrat est figé : ni modification, ni retour au brouillon, ni suppression');
 
     assert.equal(signedFileType(new TextEncoder().encode('<html>')), null);
-    assert.equal((await storeSignedFile(admin, saved.id, new TextEncoder().encode('<html>pas un pdf</html>'))).ok, false);
-    assert.ok((await storeSignedFile(admin, saved.id, new TextEncoder().encode('%PDF-1.4\n%%EOF'))).ok);
+    // comme le navigateur : autorisation du serveur, puis envoi direct au stockage avec la clé publique
+    const send = async (text: string) => {
+      const ticket = await prepareSignedUpload(admin, saved.id, 'application/pdf', text.length);
+      if (!ticket.ok) throw new Error(ticket.error);
+      const sent = await anon.storage.from('contracts').uploadToSignedUrl(ticket.path, ticket.token, new TextEncoder().encode(text), { contentType: 'application/pdf' });
+      assert.equal(sent.error, null);
+      return ticket.path;
+    };
+    assert.equal((await prepareSignedUpload(admin, saved.id, 'text/html', 100)).ok, false);
+    assert.equal((await prepareSignedUpload(admin, saved.id, 'application/pdf', 9 * 1024 * 1024)).ok, false);
+    const fake = await send('<html>pas un pdf</html>');
+    assert.equal((await confirmSignedUpload(admin, saved.id, fake)).ok, false);
+    assert.ok((await admin.storage.from('contracts').download(fake)).error, 'un faux PDF est supprimé');
+    assert.equal((await confirmSignedUpload(admin, saved.id, 'autre/1.pdf')).ok, false);
+    // plus de 4,5 Mo : accepté, car le fichier ne passe plus par le serveur du site
+    assert.ok((await confirmSignedUpload(admin, saved.id, await send('%PDF-1.4\n' + 'x'.repeat(6 * 1024 * 1024)))).ok);
     const path = (await getContract(admin, saved.id))!.signedFile!;
     assert.ok((await anon.storage.from('contracts').download(path)).error);
     assert.equal((await anon.from('contracts').select('id')).data?.length ?? 0, 0);

@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Clapperboard, Loader2, Trash2, XCircle } from 'lucide-react';
-import { uploadCoverVideo } from '@/app/actions/admin/site';
+import { confirmCoverVideo, prepareCoverVideo } from '@/app/actions/admin/site';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { AA_LARGE, AA_TEXT, checkPalette, contrastRatio, readableOn } from '@/lib/design/contrast';
 import { FONT_PAIRS, TEMPLATES, TEMPLATE_KEYS, findFontPair, type TemplateKey } from '@/lib/design/templates';
 import { MODES, TONES, TONE_SUGGESTIONS, type Theme, type Tone } from '@/lib/theme';
@@ -348,9 +349,11 @@ function CoverVideoField({ slug, value, onChange }: { slug: string; value: strin
     if (!file) return;
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.set('file', file);
-      const res = await uploadCoverVideo(slug, fd);
+      const ticket = await prepareCoverVideo(slug, file.type, file.size);
+      if (!ticket.ok) return toast(ticket.error, 'error');
+      const sent = await getSupabaseBrowserClient().storage.from('tenant-assets').uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type, cacheControl: '31536000' });
+      if (sent.error) return toast('Envoi impossible.', 'error');
+      const res = await confirmCoverVideo(slug, ticket.path);
       if (res.ok) onChange(res.url);
       else toast(res.error, 'error');
     } catch {

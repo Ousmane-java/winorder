@@ -9,6 +9,8 @@ const isDev = process.env.NODE_ENV !== "production";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // photos : 3 Mo maximum, au-delà de la limite par défaut de 1 Mo. Les fichiers plus lourds vont directement au stockage.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   poweredByHeader: false,
   async headers() {
     return buildSecurityHeaders({ isDev, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "" });

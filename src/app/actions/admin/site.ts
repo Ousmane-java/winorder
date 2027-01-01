@@ -74,24 +74,42 @@ function isOwnVideo(url: string | null, tenantId: string): boolean {
 }
 
 const MAX_VIDEO_BYTES = 8 * 1024 * 1024;
+const VIDEO_TYPES: Record<string, 'mp4' | 'webm'> = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
-/** Vidéo de couverture : courte boucle muette (MP4 ou WebM, 8 Mo maximum), vérifiée sur ses premiers octets. */
-export async function uploadCoverVideo(slug: string, formData: FormData): Promise<ActionResult<{ url: string }>> {
+/**
+ * Vidéo de couverture : courte boucle muette (MP4 ou WebM, 8 Mo maximum).
+ * L'hébergeur refuse les envois de plus de 4,5 Mo : le navigateur envoie donc le fichier directement au stockage,
+ * avec une autorisation à usage unique, puis on vérifie ce qui est réellement arrivé.
+ */
+export async function prepareCoverVideo(slug: string, type: string, size: number): Promise<ActionResult<{ path: string; token: string }>> {
   const g = await guard(slug, 'manager');
   if ('error' in g) return g.error;
-  const file = formData.get('file');
-  if (!(file instanceof File)) return fail('Aucun fichier reçu.');
-  if (file.size > MAX_VIDEO_BYTES) return fail('Vidéo trop lourde (8 Mo maximum) : une boucle de 5 à 10 secondes suffit.');
+  const ext = VIDEO_TYPES[type];
+  if (!ext) return fail('Ce fichier n’est pas une vraie vidéo MP4 ou WebM.');
+  if (!(size > 0) || size > MAX_VIDEO_BYTES) return fail('Vidéo trop lourde (8 Mo maximum) : une boucle de 5 à 10 secondes suffit.');
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage.from('tenant-assets').createSignedUploadUrl(`${g.access.tenant.id}/${randomUUID()}.${ext}`);
+  if (error) return fail('Envoi impossible.');
+  return { ok: true, path: data.path, token: data.token };
+}
+
+/** Le fichier reçu est relu (premiers octets, taille) : s'il n'est pas une vraie vidéo, il est supprimé. */
+export async function confirmCoverVideo(slug: string, path: string): Promise<ActionResult<{ url: string }>> {
+  const g = await guard(slug, 'manager');
+  if ('error' in g) return g.error;
+  const [folder, name, ...rest] = path.split('/');
+  if (folder !== g.access.tenant.id || rest.length > 0 || !/^[0-9a-f-]{36}\.(mp4|webm)$/.test(name ?? '')) return fail('Aucun fichier reçu.');
+  const bucket = createSupabaseAdminClient().storage.from('tenant-assets');
+  const { data: file, error } = await bucket.download(path);
+  if (error) return fail('Envoi impossible.');
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const isMp4 = head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70; // « ftyp »
   const isWebm = head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
-  if (!isMp4 && !isWebm) return fail('Ce fichier n’est pas une vraie vidéo MP4 ou WebM.');
-  const ext = isMp4 ? 'mp4' : 'webm';
-  const admin = createSupabaseAdminClient();
-  const path = `${g.access.tenant.id}/${randomUUID()}.${ext}`;
-  const { error } = await admin.storage.from('tenant-assets').upload(path, file, { contentType: isMp4 ? 'video/mp4' : 'video/webm', cacheControl: '31536000' });
-  if (error) return fail('Envoi impossible.');
-  return { ok: true, url: admin.storage.from('tenant-assets').getPublicUrl(path).data.publicUrl };
+  if (file.size > MAX_VIDEO_BYTES || !(path.endsWith('.mp4') ? isMp4 : isWebm)) {
+    await bucket.remove([path]);
+    return fail('Ce fichier n’est pas une vraie vidéo MP4 ou WebM.');
+  }
+  return { ok: true, url: bucket.getPublicUrl(path).data.publicUrl };
 }
 
 export async function saveIdentity(slug: string, name: string): Promise<ActionResult> {

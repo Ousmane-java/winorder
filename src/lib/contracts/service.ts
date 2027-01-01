@@ -207,17 +207,43 @@ export function signedFileType(bytes: Uint8Array): { ext: 'pdf' | 'jpg' | 'png';
   return null;
 }
 
-/** Range l'exemplaire signé dans l'espace privé. Les précédents sont conservés. */
-export async function storeSignedFile(db: Db, id: string, bytes: Uint8Array): Promise<{ ok: true } | Fail> {
+const SIGNED_EXT: Record<string, 'pdf' | 'jpg' | 'png'> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+const NOT_A_SCAN = 'Envoyez un PDF, ou une photo JPG ou PNG du contrat signé.';
+
+async function awaitingSignedCopy(db: Db, id: string): Promise<{ ok: true } | Fail> {
   const contract = await getContract(db, id);
   if (!contract) return fail('Contrat introuvable.');
   if (contract.status === 'draft' || contract.status === 'cancelled') return fail('Marquez d’abord le contrat comme envoyé ou signé.');
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_SIGNED_BYTES) return fail('Le fichier doit faire moins de 8 Mo.');
-  const type = signedFileType(bytes);
-  if (!type) return fail('Envoyez un PDF, ou une photo JPG ou PNG du contrat signé.');
-  const path = `${id}/${Date.now()}.${type.ext}`;
-  const up = await db.storage.from(BUCKET).upload(path, bytes, { contentType: type.mime });
-  if (up.error) return fail('Envoi impossible.');
+  return { ok: true };
+}
+
+/**
+ * Exemplaire signé, étape 1 : une autorisation d'envoi à usage unique, directement vers l'espace privé
+ * (l'hébergeur refuse les envois de plus de 4,5 Mo).
+ */
+export async function prepareSignedUpload(db: Db, id: string, mime: string, size: number): Promise<{ ok: true; path: string; token: string } | Fail> {
+  const allowed = await awaitingSignedCopy(db, id);
+  if (!allowed.ok) return allowed;
+  if (!(size > 0) || size > MAX_SIGNED_BYTES) return fail('Le fichier doit faire moins de 8 Mo.');
+  const ext = SIGNED_EXT[mime];
+  if (!ext) return fail(NOT_A_SCAN);
+  const { data, error } = await db.storage.from(BUCKET).createSignedUploadUrl(`${id}/${Date.now()}.${ext}`);
+  return error ? fail('Envoi impossible.') : { ok: true, path: data.path, token: data.token };
+}
+
+/** Étape 2 : le fichier reçu est relu (type réel, taille) avant d'être rattaché au contrat. Les précédents sont conservés. */
+export async function confirmSignedUpload(db: Db, id: string, path: string): Promise<{ ok: true } | Fail> {
+  const allowed = await awaitingSignedCopy(db, id);
+  if (!allowed.ok) return allowed;
+  const [folder, name, ...rest] = path.split('/');
+  if (folder !== id || rest.length > 0 || !/^\d+\.(pdf|jpg|png)$/.test(name ?? '')) return fail('Aucun fichier reçu.');
+  const file = await db.storage.from(BUCKET).download(path);
+  if (file.error) return fail('Envoi impossible.');
+  const type = signedFileType(new Uint8Array(await file.data.slice(0, 12).arrayBuffer()));
+  if (!type || !path.endsWith(`.${type.ext}`) || file.data.size > MAX_SIGNED_BYTES) {
+    await db.storage.from(BUCKET).remove([path]);
+    return fail(NOT_A_SCAN);
+  }
   const { error } = await db.from('contracts').update({ signed_file: path, updated_at: new Date().toISOString() }).eq('id', id);
   return error ? fail('Enregistrement impossible.') : { ok: true };
 }

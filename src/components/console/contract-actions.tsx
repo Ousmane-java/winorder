@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { FileDown, FileText, Mail, Pencil, Trash2, Upload } from 'lucide-react';
 import { applyContractTerms, changeContractStatus, deleteContractDraft } from '@/app/actions/contracts';
 import type { ContractStatus } from '@/lib/contracts/types';
@@ -45,11 +46,20 @@ export function ContractActions({ id, number, status, email, clientName, today, 
   const upload = async (chosen: File) => {
     setUploading(true);
     try {
-      const form = new FormData();
-      form.set('file', chosen);
-      const res = await fetch(`/console/contracts/${id}/signed`, { method: 'POST', body: form });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) toast(body.error ?? 'Envoi impossible.', 'error');
+      const url = `/console/contracts/${id}/signed`;
+      const call = async (method: 'POST' | 'PUT', data: object) => {
+        const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const body = (await res.json().catch(() => ({}))) as { error?: string; path?: string; token?: string };
+        return res.ok ? body : { error: body.error ?? 'Envoi impossible.' };
+      };
+      // le fichier part directement au stockage privé ; le serveur le vérifie ensuite
+      const ticket = await call('POST', { type: chosen.type, size: chosen.size });
+      let error = ticket.error;
+      if (!error && ticket.path && ticket.token) {
+        const sent = await getSupabaseBrowserClient().storage.from('contracts').uploadToSignedUrl(ticket.path, ticket.token, chosen, { contentType: chosen.type });
+        error = sent.error ? 'Envoi impossible.' : (await call('PUT', { path: ticket.path })).error;
+      }
+      if (error) toast(error, 'error');
       else {
         toast('Exemplaire signé rangé');
         router.refresh();

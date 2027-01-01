@@ -174,12 +174,29 @@ npm run typecheck && npm run lint && npm run build
 
 Sans clés Stripe, le serveur est en **mode démonstration** (`PAYMENTS_MODE=demo`, fausse carte `4242 4242 4242 4242`, aucun vrai débit) — réservé aux snacks marqués `is_demo`. Pour de vrais paiements, suis `docs/PAIEMENT.md` (compte Stripe, clés de test, webhook « comptes connectés », compte de chaque snack, Apple Pay).
 
-## Passer en production (Supabase cloud + Vercel)
+## Mise en ligne sur Vercel
 
-1. Crée un projet Supabase ; applique les migrations : `npx supabase link --project-ref <ref>` puis `npx supabase db push`.
-2. Dans Vercel, renseigne `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (voir `.env.example`).
-3. Crée ton compte opérateur (Auth Supabase) puis ajoute son `user_id` dans `platform_admins`.
-4. Supabase Auth : désactive les inscriptions publiques et configure l'URL du site.
+La base Supabase en ligne est déjà installée. Il reste :
+
+1. **Créer le compte Vercel**, offre Pro (l'alerte lancée chaque minute et l'usage commercial l'exigent), puis importer le dépôt `winorder`, branche `main`. Le serveur est réglé sur Dublin, à côté de la base (`vercel.json`).
+2. **Saisir les variables** (Settings > Environment Variables) avant le premier déploiement :
+
+   | Variable | Valeur |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | comme dans `.env.local` |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | comme dans `.env.local` |
+   | `SUPABASE_SERVICE_ROLE_KEY` | comme dans `.env.local` |
+   | `STRIPE_SECRET_KEY` | clé de test pour les essais |
+   | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | clé publique de test |
+   | `NEXT_PUBLIC_SITE_URL` | l'adresse du site, par exemple `https://winorder.vercel.app` |
+   | `CRON_SECRET` | une nouvelle valeur longue et aléatoire |
+   | `STRIPE_APPLE_PAY_DOMAIN_REGISTRATION` | `1` |
+
+   Ne pas y mettre `SUPABASE_ACCESS_TOKEN`, `PAYMENTS_MODE` ni `MFA_POLICY`. Si l'adresse obtenue diffère de celle saisie, corriger `NEXT_PUBLIC_SITE_URL` et redéployer.
+3. **Supabase** (Authentication > URL Configuration) : mettre l'adresse du site dans « Site URL » et `https://<adresse>/**` dans « Redirect URLs ».
+4. **Stripe** (Développeurs > Webhooks, « comptes connectés ») : ajouter `https://<adresse>/api/stripe/webhook` avec les événements `payment_intent.succeeded`, `payment_intent.payment_failed`, `account.updated`, puis saisir `STRIPE_WEBHOOK_SECRET` dans Vercel et redéployer.
+5. **Apple Pay** : dans les paiements de chaque restaurant, « Actualiser l'état ».
+6. **E-mails** : voir `docs/EMAILS.md` (sans cela, « Mot de passe oublié » n'arrive pas aux gérants).
 
 ## À venir
 
