@@ -31,7 +31,7 @@ async function Settings({ params }: Pick<PageProps<'/admin/[tenant]/settings'>, 
   const { data: pay } = await createSupabaseAdminClient().from('tenant_payments').select('*').eq('tenant_id', t.id).maybeSingle();
   return (
     <>
-      <PageHeader title="Réglages" />
+      <PageHeader title="Horaires et commandes" />
       <nav aria-label="Aller à" className="sticky top-[65px] z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto bg-bg/95 px-4 py-2 backdrop-blur lg:top-0">
         {[
           ['horaires', 'Horaires'],

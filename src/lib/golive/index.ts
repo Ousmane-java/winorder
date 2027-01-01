@@ -53,7 +53,7 @@ export async function loadGoLiveContext(db: Db, tenantId: string): Promise<GoLiv
 async function runOne(check: GoLiveCheck, ctx: GoLiveContext): Promise<GoLiveResult> {
   try {
     const out = await check.run(ctx);
-    return { key: check.key, label: check.label, level: check.level, group: check.group, ok: out.ok, detail: out.detail, href: out.href ?? null };
+    return { key: check.key, label: check.label, level: check.level, group: check.group, ok: out.ok, detail: out.detail, short: out.short, href: out.href ?? null };
   } catch (e) {
     console.error('go-live check failed', check.key, e instanceof Error ? e.message : e);
     return { key: check.key, label: check.label, level: check.level, group: check.group, ok: false, detail: 'Ce contrôle n’a pas pu être effectué : réessaie dans un instant.', href: null };

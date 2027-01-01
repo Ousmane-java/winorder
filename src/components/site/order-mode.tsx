@@ -82,7 +82,7 @@ export function OrderingBlockedSheet() {
             {tenant.phone && (
               <a href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`} className={buttonClasses('secondary', 'lg')}>
                 <Phone className="size-4" aria-hidden />
-                {dict.blocked.call}
+                {fmt(dict.blocked.call, { name: tenant.name })}
               </a>
             )}
           </div>

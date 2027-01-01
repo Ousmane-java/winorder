@@ -23,7 +23,7 @@ const make = (id: string, label: string, level: 'blocking' | 'warning'): GoLiveC
   run: async (ctx) => {
     const found = (await compute(ctx)).find((c) => c.id === id);
     if (!found) return { ok: true, detail: 'Rien à vérifier.' };
-    return { ok: found.ok, detail: found.hint, href: found.ok ? undefined : found.href };
+    return { ok: found.ok, detail: found.hint, short: found.short, href: found.ok ? undefined : found.href };
   },
 });
 

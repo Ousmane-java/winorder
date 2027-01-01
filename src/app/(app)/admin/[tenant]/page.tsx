@@ -3,14 +3,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, PauseCircle } from 'lucide-react';
 import { requireAccess } from '@/lib/auth';
-import { loc } from '@/i18n/config';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import { BarChart, euro } from '@/components/admin/charts';
 import { MoneyCards } from '@/components/admin/money-cards';
 import { OperatorOverview } from '@/components/admin/operator-overview';
+import { TodoList } from '@/components/admin/todo-list';
+import { runGoLiveChecks } from '@/lib/golive';
 import { MfaBanner } from '@/components/security/mfa-banner';
-import { Card, EmptyState, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
+import { PageHeader, PageSkeleton } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -25,8 +25,6 @@ export default function OverviewPage(props: PageProps<'/admin/[tenant]'>) {
   );
 }
 
-const WEEKDAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-
 async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>) {
   const { tenant: slug } = await params;
   const { tenant, role } = await requireAccess(slug, 'manager');
@@ -34,8 +32,10 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
   if (role === 'operator') return <OperatorOverview tenant={tenant} />;
   const admin = createSupabaseAdminClient();
 
-  const [stats, active, unavailable] = await Promise.all([
-    loadStats(tenant.id, tenant.timezone, 7),
+  const [stats, checks, active, unavailable] = await Promise.all([
+    // l’accueil ne montre qu’aujourd’hui (comparé à hier) ; le reste est dans « Chiffres »
+    loadStats(tenant.id, tenant.timezone, 2),
+    runGoLiveChecks(admin, tenant.id),
     admin.from('orders').select('status').eq('tenant_id', tenant.id).in('status', ['awaiting_payment', 'preparing', 'ready']),
     admin.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_available', false),
   ]);
@@ -45,20 +45,22 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
   const revenueDelta = yesterday ? deltaPercent(today.revenue, yesterday.revenue) : null;
   const counts = { awaiting_payment: 0, preparing: 0, ready: 0 };
   for (const o of active.data ?? []) counts[o.status as keyof typeof counts]++;
-  const todayAverage = today.orders > 0 ? Math.round(today.revenue / today.orders) : 0;
-
-  const label = (d: { date: string }) => WEEKDAYS[new Date(`${d.date}T12:00:00Z`).getUTCDay()]!;
   const trend = (v: number | null) =>
     v === null ? undefined : `${v >= 0 ? '+' : ''}${v} % vs hier`;
+
+  const live = tenant.status === 'live';
+  const todo = <TodoList checks={checks} live={live} slug={slug} operator={false} />;
 
   return (
     <>
       <MfaBanner role={role} slug={slug} />
       <PageHeader title="Accueil" />
 
-      {(tenant.status !== 'live' || !tenant.ordering_enabled || (unavailable.count ?? 0) > 0) && (
+      {!live && todo}
+
+      {(!live || !tenant.ordering_enabled || (unavailable.count ?? 0) > 0) && (
         <div className="mb-6 space-y-2">
-          {tenant.status !== 'live' && (
+          {!live && (
             <p className="flex items-center gap-2.5 rounded-card border border-warn/30 bg-warn-soft px-4 py-3 text-sm font-semibold text-warn">
               <AlertTriangle className="size-4 shrink-0" aria-hidden />
               Le site est hors ligne : les clients ne peuvent pas commander.
@@ -88,7 +90,7 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
       <Link href={`/service/${slug}`} className="mb-4 block rounded-card border border-line bg-surface p-4 transition hover:border-ink/30">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-muted">En cours maintenant</p>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-extrabold text-accent-fg">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-extrabold text-accent-fg lg:hidden">
             Lancer le service
             <ArrowRight className="size-4" aria-hidden />
           </span>
@@ -110,44 +112,15 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
       </Link>
 
       <h2 className="mb-2 mt-6 text-lg font-extrabold">Aujourd’hui</h2>
-      <div className="mb-6">
-        <MoneyCards
-          total={{ orders: today.orders, cents: today.revenue }}
-          online={{ orders: stats.today.online.orders, cents: stats.today.online.revenue }}
-          counter={{ orders: stats.today.counter.orders, cents: stats.today.counter.revenue }}
-          trend={trend(revenueDelta)}
-          tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'}
-          extra={<Stat label="Panier moyen" value={euro(todayAverage)} hint={stats.totals.average ? `${euro(stats.totals.average)} sur 7 jours` : undefined} />}
-        />
-      </div>
+      <MoneyCards
+        total={{ orders: today.orders, cents: today.revenue }}
+        online={{ orders: stats.today.online.orders, cents: stats.today.online.revenue }}
+        counter={{ orders: stats.today.counter.orders, cents: stats.today.counter.revenue }}
+        trend={trend(revenueDelta)}
+        tone={revenueDelta === null ? 'neutral' : revenueDelta >= 0 ? 'up' : 'down'}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <Card title="Chiffre d’affaires, 7 derniers jours" description={`Total : ${euro(stats.totals.revenue)} · ${stats.totals.orders} commande${stats.totals.orders > 1 ? 's' : ''} · en ligne ${euro(stats.byPayment.online.revenue)} · au comptoir ${euro(stats.byPayment.counter.revenue)}`}>
-          <BarChart
-            data={stats.days.map((d) => ({ label: label(d), value: d.revenue, sub: new Date(`${d.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) }))}
-            format={(v) => euro(v)}
-            highlight="last"
-          />
-        </Card>
-        <Card title="Produits les plus vendus" description="Sur 7 jours" padded={false}>
-          {stats.top.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title="Pas encore de ventes" text="Les produits les plus commandés apparaîtront ici." />
-            </div>
-          ) : (
-            <ol className="divide-y divide-line">
-              {stats.top.slice(0, 6).map((p, i) => (
-                <li key={i} className="flex items-center gap-3 px-5 py-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink/[0.07] text-xs font-extrabold">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-semibold">{loc(p.name, 'fr')}</span>
-                  <span className="text-sm tabular-nums text-muted">{p.quantity}×</span>
-                  <span className="w-20 text-right text-sm font-bold tabular-nums">{euro(p.revenue)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-      </div>
+      {live && todo}
     </>
   );
 }

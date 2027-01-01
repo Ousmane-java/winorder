@@ -97,7 +97,9 @@ export function useReadyAlert({ status, title, body, active }: { status: string;
 
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.visibilityState === 'hidden') {
       try {
-        new Notification(title, { body, tag: 'order-ready', requireInteraction: true });
+        // la notification du téléphone porte l'icône du restaurant (celle de l'onglet)
+        const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"][sizes="192x192"]')?.href;
+        new Notification(title, { body, icon, tag: 'order-ready', requireInteraction: true });
       } catch {
         /* certains mobiles exigent un service worker : le son et la vibration suffisent */
       }

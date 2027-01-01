@@ -25,7 +25,7 @@ export type RouteDecision =
 export const PRIVATE_SEGMENTS: ReadonlySet<string> = new Set(['admin', 'service', 'console', 'account', 'support', 'login', 'auth']);
 
 /** Seules ces routes d'API sont utiles à un site de snack (suivi de commande, état du service). */
-const API_ALLOWED = new Set(['orders', 'service']);
+const API_ALLOWED = new Set(['orders', 'service', 'site-icon', 'site-manifest']);
 
 /** Fichier de vérification d'Apple Pay : doit être servi sur CHAQUE domaine, quel que soit le snack. */
 export const APPLE_PAY_PATH = '/.well-known/apple-developer-merchantid-domain-association';

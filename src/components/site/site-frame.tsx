@@ -44,6 +44,9 @@ export function SiteFrame({ data, locale, children }: { data: SiteData; locale: 
 
   return (
     <div data-site-root data-template={tenant.template} style={themeToStyle(tenant.theme, tenant.template)} className="flex min-h-dvh flex-col bg-bg font-body text-ink">
+      {/* la barre du navigateur sur téléphone et le fond en bout de défilement prennent la couleur du restaurant */}
+      <meta name="theme-color" content={tenant.theme.colors.bg} />
+      <style>{`html{background-color:${tenant.theme.colors.bg}}`}</style>
       <SiteProvider locale={locale} dict={dict} tenant={clientTenant} catalog={catalog}>
         <a
           href="#main"

@@ -25,7 +25,8 @@ import { useSite } from './site-context';
 type Mode = 'takeaway' | 'dine_in';
 type Pay = 'counter' | 'online';
 
-const NAME_KEY = 'winorder:customer-name';
+/** Prénom retenu sur l’appareil, séparément pour chaque restaurant. */
+const nameKey = (slug: string) => `customer-name:${slug}`;
 
 export function CheckoutForm() {
   const { dict, locale, tenant, lines, subtotalCents, hydrated, href, clearCart, removeLine, openProduct, invalidCount, catalog, mode: chosenMode, setMode: rememberMode, service } = useSite();
@@ -80,11 +81,11 @@ export function CheckoutForm() {
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- on retrouve le prénom d'une commande précédente
-      setName(window.localStorage.getItem(NAME_KEY) ?? '');
+      setName(window.localStorage.getItem(nameKey(tenant.slug)) ?? '');
     } catch {
       /* ignoré */
     }
-  }, []);
+  }, [tenant.slug]);
 
   useEffect(() => {
     // numéro de table venu d'un QR code (?table=12) ou saisi lors d'une commande précédente
@@ -218,7 +219,7 @@ export function CheckoutForm() {
     }
     if (result.ok) {
       try {
-        window.localStorage.setItem(NAME_KEY, name.trim());
+        window.localStorage.setItem(nameKey(tenant.slug), name.trim());
       } catch {
         /* ignoré */
       }

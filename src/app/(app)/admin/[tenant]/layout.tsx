@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import { listMySnacks, requireAccess } from '@/lib/auth';
 import { activeAnnouncementsFor, countTenantUnread } from '@/lib/data/platform';
 import { AdminNav } from '@/components/admin/admin-nav';
+import { SectionTabs } from '@/components/admin/section-tabs';
 import { AnnouncementBanner } from '@/components/announcement-banner';
 import { ToastProvider } from '@/components/admin/toast';
 
@@ -39,6 +40,7 @@ async function Shell({ params, children }: { params: LayoutProps<'/admin/[tenant
                 <AnnouncementBanner items={announcements} />
               </div>
             )}
+            <SectionTabs slug={slug} operator={access.role === 'operator'} />
             {children}
           </div>
         </main>

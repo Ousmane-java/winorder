@@ -21,7 +21,7 @@ import { useReadyAlert } from './use-ready-alert';
 const ACTIVE = ['awaiting_payment', 'preparing', 'ready'];
 
 export function OrderTracker({ initial, token }: { initial: PublicOrder; token: string }) {
-  const { dict, href, locale } = useSite();
+  const { dict, href, locale, tenant } = useSite();
   const [order, setOrder] = useState(initial);
   const [offline, setOffline] = useState(false);
 
@@ -67,7 +67,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
     preparing: { icon: ChefHat, title: dict.order.statusPreparing, hint: dict.order.statusPreparingHint, tone: 'accent' },
     ready: { icon: BellRing, title: dict.order.statusReady, hint: dict.order.statusReadyHint, tone: 'ok' },
     completed: { icon: PartyPopper, title: dict.order.statusCompleted, hint: dict.order.statusCompletedHint, tone: 'ok' },
-    cancelled: { icon: XCircle, title: dict.order.statusCancelled, hint: dict.order.statusCancelledHint, tone: 'danger' },
+    cancelled: { icon: XCircle, title: dict.order.statusCancelled, hint: fmt(dict.order.statusCancelledHint, { name: tenant.name }), tone: 'danger' },
     expired: { icon: XCircle, title: dict.order.statusExpired, hint: dict.order.statusExpiredHint, tone: 'danger' },
   }[s] ?? { icon: Hourglass, title: s, hint: '', tone: 'accent' };
   const info = order.upcoming ? { icon: CalendarClock, title: dict.order.statusScheduled, hint: dict.order.scheduledHint, tone: 'accent' } : statusInfo;
@@ -179,7 +179,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
         {order.tenant.phone && (
           <a href={`tel:${order.tenant.phone.replace(/[^\d+]/g, '')}`} className={cn(buttonClasses('secondary', 'lg', true))}>
             <Phone className="size-4" aria-hidden />
-            {dict.order.callUs}
+            {fmt(dict.order.callUs, { name: order.tenant.name })}
           </a>
         )}
         <ReorderButton token={token} slug={order.tenant.slug} />
@@ -223,7 +223,7 @@ function ReorderButton({ token, slug }: { token: string; slug: string }) {
 
 /** Annulation par le client : seulement tant que c'est encore possible (le serveur revérifie), avec remboursement automatique si payée en ligne. */
 function CancelBox({ order, token, onDone }: { order: PublicOrder; token: string; onDone: () => Promise<void> | void }) {
-  const { dict } = useSite();
+  const { dict, tenant } = useSite();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; tone: 'ok' | 'danger' } | null>(null);
@@ -239,7 +239,7 @@ function CancelBox({ order, token, onDone }: { order: PublicOrder; token: string
         setResult({ text: res.refunded ? dict.order.cancelDoneRefund : dict.order.cancelDone, tone: 'ok' });
       } else {
         setResult({
-          text: res.error === 'too_late' ? dict.order.cancelTooLate : res.error === 'refund_failed' ? dict.order.cancelRefundFailed : dict.order.cancelError,
+          text: res.error === 'too_late' ? fmt(dict.order.cancelTooLate, { name: tenant.name }) : res.error === 'refund_failed' ? fmt(dict.order.cancelRefundFailed, { name: tenant.name }) : dict.order.cancelError,
           tone: 'danger',
         });
       }

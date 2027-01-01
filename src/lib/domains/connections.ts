@@ -107,7 +107,7 @@ export async function loadConnections(tenant: TenantRow, slug: string): Promise<
       title: 'Mise en ligne',
       state: summary.ready ? 'warn' : 'todo',
       summary: summary.ready ? 'Tout ce qui bloque est réglé : ton snack peut être soumis à Winorder pour ouverture.' : `Ton snack n’est pas encore ouvert au public : ${summary.blockers.length} point${summary.blockers.length > 1 ? 's' : ''} à régler.`,
-      next: summary.ready ? 'Demande l’ouverture depuis la page « Mise en ligne ».' : 'Règle les points ci-dessous.',
+      next: summary.ready ? 'Demande l’ouverture à Winorder depuis « Aide et support ».' : 'Règle les points ci-dessous.',
       link: goLivePage,
       checks,
     };

@@ -34,7 +34,8 @@ export type GoLiveContext = {
   paymentsMode: 'demo' | 'stripe' | 'off';
 };
 
-export type GoLiveOutcome = { ok: boolean; detail: string; href?: string };
+/** `short` : la même chose en quelques mots, pour la liste « À faire » de l’accueil. */
+export type GoLiveOutcome = { ok: boolean; detail: string; href?: string; short?: string };
 
 /** Un contrôle : petite fonction pure sur le contexte. D'autres chantiers en ajoutent (fiche légale, origine des viandes, domaine…). */
 export type GoLiveCheck = {
@@ -52,6 +53,7 @@ export type GoLiveResult = {
   group: GoLiveGroup;
   ok: boolean;
   detail: string;
+  short?: string;
   href: string | null;
 };
 

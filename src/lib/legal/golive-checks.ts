@@ -12,6 +12,8 @@ export type LegalCheck = {
   ok: boolean;
   /** explication simple, avec ce qu'il reste à faire */
   hint: string;
+  /** la même chose en quelques mots, quand un nombre est utile */
+  short?: string;
   /** lien (relatif) pour corriger */
   href: string;
 };
@@ -74,6 +76,7 @@ export async function legalChecks(tenantId: string): Promise<LegalCheck[]> {
       : undeclared.length > 0
         ? `${undeclared.length} produit(s) sans allergènes renseignés (${list(undeclared)}). Pour chacun, coche les allergènes ou « aucun des 14 », puis confirme dans la fiche légale.`
         : 'Vérifie les allergènes de chaque produit, puis confirme-le dans la fiche légale.',
+    short: undeclared.length > 0 ? `${undeclared.length} produit${undeclared.length > 1 ? 's' : ''} sans allergènes` : undefined,
     href: allergensOk || undeclared.length > 0 ? catalogHref : legalHref,
   });
 

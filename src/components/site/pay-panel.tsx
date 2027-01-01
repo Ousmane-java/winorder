@@ -166,7 +166,7 @@ function Countdown({ payBy, onEnd }: { payBy: string; onEnd: () => void }) {
 }
 
 function StripeForm({ token, amountCents, onSettled }: { token: string; amountCents: number; onSettled: () => void }) {
-  const { dict, locale } = useSite();
+  const { dict, locale, tenant } = useSite();
   const stripe = useStripe();
   const elements = useElements();
   const [busy, setBusy] = useState(false);
@@ -215,7 +215,7 @@ function StripeForm({ token, amountCents, onSettled }: { token: string; amountCe
       </Button>
       <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
         <ShieldCheck className="size-3.5" aria-hidden />
-        {dict.pay.secure}
+        {fmt(dict.pay.secure, { name: tenant.name })}
       </p>
     </form>
   );

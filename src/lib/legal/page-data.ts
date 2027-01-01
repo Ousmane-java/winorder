@@ -50,10 +50,10 @@ const TITLE: Record<LegalPageKey, 'notice' | 'terms' | 'privacy' | 'allergens'> 
 export async function legalMetadata(page: LegalPageKey, params: Promise<{ locale: string; tenant: string }>): Promise<Metadata> {
   const { locale, tenant: slug } = await params;
   const data = await getSiteData(slug);
-  if (!data || !isLocale(locale)) return { title: 'Snack' };
+  if (!data || !isLocale(locale)) return { title: locale === 'en' ? 'Page not found' : 'Page introuvable', robots: { index: false, follow: false } };
   const label = LEGAL_LABELS[locale][TITLE[page]];
   return {
-    title: `${label} — ${data.tenant.name}`,
+    title: label,
     robots: data.tenant.isDemo ? { index: false, follow: false } : undefined,
     alternates: { languages: { fr: `/fr/${slug}/${page}`, en: `/en/${slug}/${page}` } },
   };
