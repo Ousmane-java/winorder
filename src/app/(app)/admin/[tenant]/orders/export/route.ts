@@ -6,6 +6,9 @@ import { parseFilters, searchAllOrders } from '@/lib/data/orders-admin';
 import { formatClock } from '@/lib/service';
 import { isCollected } from '@/lib/stats-report';
 
+const STATUS: Record<string, string> = { awaiting_payment: 'À encaisser', preparing: 'En préparation', ready: 'Prête', completed: 'Remise', cancelled: 'Annulée', expired: 'Expirée' };
+const PAYMENT: Record<string, string> = { unpaid: 'Non payée', paid: 'Payée', refunded: 'Remboursée' };
+
 /**
  * Export CSV des commandes filtrées (réservé au gérant). Toutes les commandes, pas seulement les 1 000 premières.
  * La colonne « Encaissé (€) » vaut le total de la commande si elle est encaissée, 0 sinon ; la dernière ligne « Total »
@@ -42,8 +45,8 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
       o.customerPhone ?? '',
       o.diningMode === 'dine_in' ? 'Sur place' : 'À emporter',
       o.paymentMethod === 'online' ? 'En ligne' : 'Comptoir',
-      o.paymentStatus,
-      o.status,
+      PAYMENT[o.paymentStatus] ?? o.paymentStatus,
+      STATUS[o.status] ?? o.status,
       o.items.map((i) => i.quantity + 'x ' + loc(i.name, 'fr')).join(' | '),
       o.promoCode ?? '',
       csvEuros(o.discountCents),

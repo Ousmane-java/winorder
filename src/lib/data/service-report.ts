@@ -1,4 +1,5 @@
 import 'server-only';
+import { SNACK_VISIBLE } from '@/lib/orders/visible';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { asLocalized } from './catalog';
 import { localParts } from '@/lib/service';
@@ -96,6 +97,7 @@ export async function loadOrdersBetween(tenantId: string, from: string, to: stri
       .eq('tenant_id', tenantId)
       .gte('business_date', from)
       .lte('business_date', to)
+      .or(SNACK_VISIBLE)
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(offset, offset + PAGE - 1);

@@ -2,7 +2,6 @@ import 'server-only';
 import { audit } from '@/lib/audit';
 import { expireStaleOrders } from '@/lib/data/board';
 import { businessDate } from '@/lib/service';
-import { expireStaleOnlineOrders } from '@/lib/payments/orders';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 /** Durée de conservation des données personnelles des commandes (RGPD) ; réglable par ORDER_RETENTION_DAYS (minimum 30). */
@@ -19,11 +18,9 @@ export async function runDailyMaintenance(opts: { by: string }): Promise<{ summa
   const admin = createSupabaseAdminClient();
   const today = businessDate(new Date(), 'Europe/Paris');
 
-  const { data: tenants } = await admin.from('tenants').select('id, slug, counter_expiry_minutes').eq('status', 'live');
-  for (const t of tenants ?? []) {
-    await expireStaleOrders(t.id, t.counter_expiry_minutes);
-    await expireStaleOnlineOrders(t.id);
-  }
+  const { data: tenants } = await admin.from('tenants').select('id, slug, counter_expiry_minutes');
+  // tous les snacks, même hors ligne : une commande oubliée ne doit pas rester « à encaisser » pour toujours
+  for (const t of tenants ?? []) await expireStaleOrders(t.id, t.counter_expiry_minutes);
 
   let pastDue = 0;
   let reminders = 0;

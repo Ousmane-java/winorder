@@ -2,6 +2,7 @@ import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { addDays } from './stats';
 import { businessDate } from '@/lib/service';
+import { SNACK_VISIBLE } from '@/lib/orders/visible';
 import { isYmd, summarizeOrders, type ReportOrder } from '@/lib/stats-report';
 import { toBoardOrder, type BoardOrder } from './board';
 
@@ -44,13 +45,14 @@ export function parseFilters(sp: Record<string, string | string[] | undefined>):
 export type OrderRow = BoardOrder & { businessDate: string };
 
 /** Les mêmes filtres pour la liste, le résumé et l'export : les chiffres se recoupent toujours. */
-function applyFilters<Q extends { eq: (c: string, v: string | number) => Q; gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q; ilike: (c: string, v: string) => Q }>(
+function applyFilters<Q extends { eq: (c: string, v: string | number) => Q; gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; in: (c: string, v: string[]) => Q; ilike: (c: string, v: string) => Q; or: (f: string) => Q }>(
   query: Q,
   tenant: { timezone: string },
   f: OrderFilters,
 ): Q {
   const today = businessDate(new Date(), tenant.timezone);
-  let q = query;
+  // jamais les paiements en ligne non terminés : ni dans la liste, ni dans les totaux, ni dans l’export
+  let q = query.or(SNACK_VISIBLE);
   if (f.range === 'today') q = q.eq('business_date', today);
   else if (f.range === '7d') q = q.gte('business_date', addDays(today, -6));
   else if (f.range === '30d') q = q.gte('business_date', addDays(today, -29));

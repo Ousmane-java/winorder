@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import type { Database } from '../src/lib/supabase/database.types';
-import { preparePayment, refundOnlineOrder, switchToCounter, syncPayment } from '../src/lib/payments/orders';
+import { parseFilters, searchOrders } from '../src/lib/data/orders-admin';
+import { loadOrdersBetween } from '../src/lib/data/service-report';
+import { cancelOrderByCustomer } from '../src/lib/orders/cancel';
+import { expireStaleOnlineOrders, preparePayment, refundOnlineOrder, switchToCounter, syncPayment } from '../src/lib/payments/orders';
 import { feeLabel, platformFee } from '../src/lib/payments/fee';
 import { savePaymentSettings } from '../src/lib/payments/settings';
 import { canSell, newAccountParams, paysItsOwnFees, setStripeForTests } from '../src/lib/payments/stripe';
@@ -169,6 +172,55 @@ async function main() {
     assert.equal(last('refund')!.account, account);
     assert.deepEqual([(await row(b.id)).status, (await row(b.id)).payment_status], ['awaiting_payment', 'unpaid']);
     ok('passée au comptoir puis payée quand même : remboursée d’office, la commande attend toujours « Encaisser »');
+
+    console.log('Paiements non terminés');
+    const list = async () => (await searchOrders({ id, timezone: 'Europe/Paris' }, parseFilters({ range: 'all' }))).rows.map((o) => o.id);
+    const age = (orderId: string) => admin.from('orders').update({ created_at: new Date(Date.now() - 20 * 60_000).toISOString() }).eq('id', orderId);
+    const { error: promoError } = await admin.from('promo_codes').insert({ tenant_id: id, code: 'UNE', kind: 'percent', value: 10, max_uses: 1, uses_count: 1 });
+    assert.ok(!promoError, promoError?.message);
+    const uses = async () => (await admin.from('promo_codes').select('uses_count').eq('tenant_id', id).eq('code', 'UNE').single()).data!.uses_count;
+
+    const c = await order();
+    await admin.from('orders').update({ promo_code: 'UNE' }).eq('id', c.id);
+    await preparePayment(c.public_token);
+    assert.ok(!(await list()).includes(c.id));
+    const report = await loadOrdersBetween(id, '2026-11-24', '2026-11-24', false);
+    assert.ok(!report.some((o) => o.id === c.id));
+    ok('paiement ouvert mais pas terminé : le snack ne voit la commande ni dans la liste ni dans les chiffres');
+
+    await age(c.id);
+    await expireStaleOnlineOrders(id);
+    assert.equal((await row(c.id)).status, 'expired');
+    assert.ok(!(await list()).includes(c.id));
+    assert.equal(await uses(), 0);
+    await expireStaleOnlineOrders(id);
+    assert.equal(await uses(), 0);
+    ok('abandonné : la commande expire sans jamais apparaître, et le code promo est rendu');
+
+    // payé chez Stripe, page fermée avant le retour, pas de notification de Stripe
+    const paidAway = async () => {
+      const o = await order();
+      await preparePayment(o.public_token);
+      Object.assign(intents.get((await row(o.id)).payment_intent_id!)!, { status: 'succeeded', amount_received: 1000 });
+      return o;
+    };
+    const d = await paidAway();
+    await age(d.id);
+    await expireStaleOnlineOrders(id);
+    assert.deepEqual([(await row(d.id)).status, (await row(d.id)).payment_status], ['preparing', 'paid']);
+    assert.ok((await list()).includes(d.id));
+    ok('client débité puis parti : la commande n’expire pas, elle part en cuisine');
+
+    const e = await paidAway();
+    assert.equal(await switchToCounter(e.public_token), 'closed');
+    assert.deepEqual([(await row(e.id)).payment_method, (await row(e.id)).payment_status], ['online', 'paid']);
+    ok('déjà débité : on ne lui fait pas payer une seconde fois au comptoir');
+
+    const f = await paidAway();
+    const refundsBefore = calls.filter((x) => x.what === 'refund').length;
+    assert.deepEqual(await cancelOrderByCustomer(f.public_token), { ok: true, refunded: true });
+    assert.equal(calls.filter((x) => x.what === 'refund').length, refundsBefore + 1);
+    ok('déjà débité puis annulé par le client : remboursé');
 
     const flags = async () => [
       (await admin.from('tenant_payments').select('charges_enabled').eq('tenant_id', id).single()).data!.charges_enabled,

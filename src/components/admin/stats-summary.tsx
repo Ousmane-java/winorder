@@ -39,8 +39,8 @@ export function StatsGap({ report }: { report: Report }) {
       ...gap.cancelled,
       tone: '',
     },
-    { label: 'Expirées', hint: 'jamais réglées ou jamais récupérées', ...gap.expired, tone: '' },
-    { label: 'En attente d’encaissement', hint: 'à encaisser au comptoir ou à payer en ligne', ...gap.pending, tone: '' },
+    { label: 'Expirées', hint: 'jamais encaissées à temps', ...gap.expired, tone: '' },
+    { label: 'En attente d’encaissement', hint: 'à encaisser au comptoir', ...gap.pending, tone: '' },
     { label: 'À vérifier', hint: 'préparées mais jamais marquées payées', ...gap.anomalies, tone: 'text-danger' },
   ].filter((l) => l.orders > 0);
   if (lines.length === 0 && discounts.orders === 0) return null;

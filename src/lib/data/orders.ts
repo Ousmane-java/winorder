@@ -117,8 +117,10 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
   let status = order.status;
   // commande à payer en ligne laissée de côté : elle expire ici aussi, sans attendre le balayage
   if (online && status === 'awaiting_payment' && order.payment_status === 'unpaid' && Date.now() > payBy.getTime()) {
-    await expireOnlineOrder(order);
-    status = 'expired';
+    const result = await expireOnlineOrder(order);
+    // le paiement était bien passé : on relit la commande, désormais payée
+    if (result === 'paid') return getOrderByToken(token);
+    if (result === 'expired') status = 'expired';
   }
   return {
     number: order.number,

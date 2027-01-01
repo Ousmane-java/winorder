@@ -80,12 +80,13 @@ export async function retrieveIntent(id: string, account: string | null): Promis
   return getStripe().paymentIntents.retrieve(id, {}, on(account));
 }
 
-/** Annule un paiement non terminé (commande expirée ou abandonnée). Sans erreur si déjà terminé. */
-export async function cancelIntent(id: string, account: string | null): Promise<void> {
+/** Annule un paiement non terminé (commande expirée ou abandonnée). `false` s’il n’a pas pu l’être (déjà payé, annulé ou inconnu). */
+export async function cancelIntent(id: string, account: string | null): Promise<boolean> {
   try {
     await getStripe().paymentIntents.cancel(id, {}, on(account));
+    return true;
   } catch {
-    /* déjà payé, annulé ou inconnu : rien à faire */
+    return false;
   }
 }
 

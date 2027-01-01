@@ -287,6 +287,7 @@ async function database() {
     await seed({ date: '2026-11-24', at: '2026-11-24T09:00:00Z', status: 'preparing', pay: 'paid', method: 'counter', sub: 900, disc: 100, promo: 'BIENVENUE', paid: '2026-11-24T09:05:00Z', items: [{ productId: tacos, name: 'Tacos', qty: 1, cents: 900 }] });
     await seed({ date: '2026-11-24', at: '2026-11-24T09:30:00Z', status: 'awaiting_payment', pay: 'unpaid', method: 'counter', sub: 500 });
     await seed({ date: '2026-11-24', at: '2026-11-24T09:40:00Z', status: 'cancelled', pay: 'refunded', method: 'counter', sub: 600 });
+    // paiement en ligne jamais terminé : ne compte nulle part
     await seed({ date: '2026-11-24', at: '2026-11-24T09:50:00Z', status: 'expired', pay: 'unpaid', method: 'online', sub: 700 });
     // 00h00 passées à Paris : appartient bien au 24
     await seed({ date: '2026-11-24', at: '2026-11-23T23:00:30Z', status: 'completed', pay: 'paid', method: 'counter', sub: 300, items: [{ productId: frites, name: 'Frites', qty: 2, cents: 300 }] });
@@ -303,9 +304,9 @@ async function database() {
     const today = await loadServiceReport(t, {}, now);
     assert.equal(today.choice, 'today');
     assert.deepEqual([today.report.collected.cents, today.report.collected.orders], [2100, 3]);
-    assert.equal(today.report.ordered.cents, 3900);
-    assert.equal(today.report.gap.cents, 1800);
-    assert.deepEqual([today.report.gap.cancelled.cents, today.report.gap.expired.cents, today.report.gap.pending.cents], [600, 700, 500]);
+    assert.equal(today.report.ordered.cents, 3200);
+    assert.equal(today.report.gap.cents, 1100);
+    assert.deepEqual([today.report.gap.cancelled.cents, today.report.gap.expired.cents, today.report.gap.pending.cents], [600, 0, 500]);
     assert.deepEqual([today.report.byPayment.online.cents, today.report.byPayment.counter.cents], [1000, 1100]);
     assert.equal(today.report.discounts.cents, 100);
     assert.equal(today.report.prep.averageMinutes, 10);
@@ -349,12 +350,12 @@ async function database() {
     const filters = parseFilters({ from: month1, to: month2 });
     assert.equal(filters.range, 'custom');
     const summary = await summarizeFilteredOrders(t, filters);
-    assert.deepEqual([summary.collected.cents, summary.collected.orders, summary.count], [6000, 6, 9]);
+    assert.deepEqual([summary.collected.cents, summary.collected.orders, summary.count], [6000, 6, 8]);
     const all = await searchAllOrders(t, filters);
-    assert.equal(all.rows.length, 9);
+    assert.equal(all.rows.length, 8);
     assert.equal(all.rows.filter((o) => isCollected(o)).reduce((n, o) => n + o.totalCents, 0), month.report.collected.cents);
     assert.equal(parseFilters({ from: month1, to: month2, range: '7d' }).range, '7d');
-    ok('liste des commandes et export : 9 commandes, 6 000 € encaissés, identique au bilan');
+    ok('liste des commandes et export : 8 commandes (le paiement en ligne abandonné n’y est pas), 6 000 € encaissés, identique au bilan');
 
     // ---- pagination : un gros mois n'est jamais tronqué à 1 000 lignes
     const rows = Array.from({ length: 1100 }, (_, i) => ({

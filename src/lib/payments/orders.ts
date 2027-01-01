@@ -1,4 +1,5 @@
 import 'server-only';
+import { releasePromoUse } from '@/lib/orders/promo-use';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { ONLINE_PAYMENT_WINDOW_MINUTES, onlineProvider } from './config';
 import { isStripeReady } from '@/lib/data/stripe-ready';
@@ -101,7 +102,7 @@ export async function preparePayment(token: string): Promise<{ ok: true; session
 }
 
 /** Marque la commande payée (une seule fois). Si elle est déjà morte (expirée/annulée), rembourse automatiquement. */
-export async function settle(order: OrderRow, intentId: string, paidCents: number): Promise<'paid' | 'refunded' | 'noop'> {
+export async function settle(order: Pick<OrderRow, 'id' | 'tenant_id' | 'payment_account'>, intentId: string, paidCents: number): Promise<'paid' | 'refunded' | 'noop'> {
   const { data: first } = await admin().rpc('mark_order_paid', { p_order: order.id, p_intent: intentId, p_paid_cents: paidCents });
   if (first) return 'paid';
 
@@ -130,7 +131,18 @@ export async function syncPayment(token: string): Promise<SyncStatus> {
   const order = await loadByToken(token);
   if (!order || order.payment_method !== 'online') return 'closed';
   if (order.payment_status === 'paid') return 'paid';
-  if (order.status !== 'awaiting_payment') return 'closed';
+  if (order.status !== 'awaiting_payment') {
+    // expirée ou annulée, mais l’argent est parti quand même : il est rendu tout de suite
+    if (order.payment_status === 'unpaid' && order.payment_intent_id && order.payment_provider === 'stripe') {
+      try {
+        const late = await retrieveIntent(order.payment_intent_id, order.payment_account);
+        if (late.status === 'succeeded') await settle(order, late.id, late.amount_received || late.amount);
+      } catch (e) {
+        console.error('syncPayment', e instanceof Error ? e.message : e);
+      }
+    }
+    return 'closed';
+  }
   if (!order.payment_intent_id || order.payment_provider !== 'stripe') return 'pending';
   try {
     const intent = await retrieveIntent(order.payment_intent_id, order.payment_account);
@@ -164,8 +176,35 @@ export async function payDemo(token: string, cardNumber: string): Promise<'paid'
   return result === 'refunded' ? 'closed' : 'paid';
 }
 
-/** Une commande à payer en ligne qui n'est pas réglée à temps disparaît, et son paiement est annulé chez Stripe. */
-export async function expireOnlineOrder(order: Pick<OrderRow, 'id' | 'payment_intent_id' | 'payment_provider' | 'payment_account'>) {
+export type ExpiryResult = 'expired' | 'paid' | 'kept';
+
+/** Au-delà, on n’attend plus Stripe : la commande expire même s’il ne répond pas. */
+const GIVE_UP_MS = 24 * 3600_000;
+
+/**
+ * Une commande à payer en ligne qui n'est pas réglée à temps disparaît, et son paiement est annulé chez Stripe.
+ * Le client a pu payer sans revenir sur le site : on demande à Stripe AVANT, et une commande payée part en cuisine.
+ * `kept` : Stripe ne permet pas encore de trancher, on réessaiera au prochain passage.
+ */
+export async function expireOnlineOrder(
+  order: Pick<OrderRow, 'id' | 'tenant_id' | 'created_at' | 'payment_intent_id' | 'payment_provider' | 'payment_account'>,
+): Promise<ExpiryResult> {
+  if (order.payment_intent_id && order.payment_provider === 'stripe') {
+    try {
+      const intent = await retrieveIntent(order.payment_intent_id, order.payment_account);
+      if (intent.status === 'succeeded') {
+        const result = await settle(order, intent.id, intent.amount_received || intent.amount);
+        if (result !== 'refunded') return result === 'paid' ? 'paid' : 'kept';
+      } else if (intent.status === 'processing') {
+        return 'kept';
+      } else if (intent.status !== 'canceled' && !(await cancelIntent(intent.id, order.payment_account))) {
+        return 'kept';
+      }
+    } catch (e) {
+      console.error('expireOnlineOrder', e instanceof Error ? e.message : e);
+      if (Date.now() - new Date(order.created_at).getTime() < GIVE_UP_MS) return 'kept';
+    }
+  }
   const { data } = await admin()
     .from('orders')
     .update({ status: 'expired', cancelled_at: new Date().toISOString() })
@@ -173,8 +212,9 @@ export async function expireOnlineOrder(order: Pick<OrderRow, 'id' | 'payment_in
     .eq('status', 'awaiting_payment')
     .eq('payment_status', 'unpaid')
     .eq('payment_method', 'online')
-    .select('id');
-  if (data?.length && order.payment_intent_id && order.payment_provider === 'stripe') await cancelIntent(order.payment_intent_id, order.payment_account);
+    .select('promo_code');
+  if (data?.length) await releasePromoUse(admin(), order.tenant_id, data[0]!.promo_code);
+  return 'expired';
 }
 
 /** Balayage : toutes les commandes en ligne non réglées d'un snack, trop anciennes. */
@@ -182,7 +222,7 @@ export async function expireStaleOnlineOrders(tenantId: string) {
   const limit = new Date(Date.now() - ONLINE_PAYMENT_WINDOW_MINUTES * 60_000).toISOString();
   const { data } = await admin()
     .from('orders')
-    .select('id, payment_intent_id, payment_provider, payment_account')
+    .select('id, tenant_id, created_at, payment_intent_id, payment_provider, payment_account')
     .eq('tenant_id', tenantId)
     .eq('payment_method', 'online')
     .eq('status', 'awaiting_payment')
@@ -216,6 +256,17 @@ export async function switchToCounter(token: string): Promise<'ok' | 'closed' | 
   if (!order || order.payment_method !== 'online' || order.status !== 'awaiting_payment' || order.payment_status !== 'unpaid') return 'closed';
   const { data: tenant } = await admin().from('tenants').select('pay_counter_enabled, preorder_counter_allowed').eq('id', order.tenant_id).maybeSingle();
   if (!tenant?.pay_counter_enabled || (order.is_preorder && !tenant.preorder_counter_allowed)) return 'unavailable';
+  // déjà débité (retour de la banque manqué) : la commande part en cuisine, on ne fait pas payer une seconde fois au comptoir
+  if (order.payment_intent_id && order.payment_provider === 'stripe') {
+    try {
+      const intent = await retrieveIntent(order.payment_intent_id, order.payment_account);
+      if (intent.status === 'succeeded') await settle(order, intent.id, intent.amount_received || intent.amount);
+      if (intent.status === 'succeeded' || intent.status === 'processing') return 'closed';
+    } catch (e) {
+      console.error('switchToCounter', e instanceof Error ? e.message : e);
+      return 'unavailable';
+    }
+  }
   const { data } = await admin()
     .from('orders')
     .update({ payment_method: 'counter', payment_provider: null })

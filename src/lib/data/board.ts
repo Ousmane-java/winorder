@@ -1,5 +1,7 @@
 import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
+import { releasePromoUse } from '@/lib/orders/promo-use';
+import { SNACK_VISIBLE } from '@/lib/orders/visible';
 import { expireStaleOnlineOrders } from '@/lib/payments/orders';
 import { parseItem, type PublicOrderItem } from './orders';
 
@@ -101,8 +103,11 @@ export async function expireStaleOrders(tenantId: string, expiryMinutes: number)
       .eq('payment_method', 'counter')
       .eq('status', 'awaiting_payment');
   // commande immédiate : le délai court depuis la commande ; commande pour plus tard : depuis l'heure demandée (elle n'est pas « oubliée » avant)
-  await expire().is('scheduled_for', null).lt('created_at', limit);
-  await expire().not('scheduled_for', 'is', null).lt('scheduled_for', limit);
+  const [now, later] = await Promise.all([
+    expire().is('scheduled_for', null).lt('created_at', limit).select('promo_code'),
+    expire().not('scheduled_for', 'is', null).lt('scheduled_for', limit).select('promo_code'),
+  ]);
+  for (const o of [...(now.data ?? []), ...(later.data ?? [])]) await releasePromoUse(admin, tenantId, o.promo_code);
   await expireStaleOnlineOrders(tenantId);
 }
 
@@ -130,6 +135,8 @@ export async function loadBoardState(tenant: {
       .select(select)
       .eq('tenant_id', tenant.id)
       .in('status', ['awaiting_payment', 'preparing', 'ready'])
+      // une commande à payer EN LIGNE n'apparaît qu'une fois réglée : le comptoir n'a rien à encaisser, la cuisine rien à préparer
+      .or(SNACK_VISIBLE)
       .order('created_at', { ascending: true }),
     admin
       .from('orders')
@@ -138,18 +145,15 @@ export async function loadBoardState(tenant: {
       .in('status', ['completed', 'cancelled', 'expired'])
       // passées récemment, ou passées à l’avance pour un retrait récent
       .or(`created_at.gte.${since},scheduled_for.gte.${since}`)
+      .or(SNACK_VISIBLE)
       .order('created_at', { ascending: false })
       .limit(15),
   ]);
 
-  // une commande à payer EN LIGNE n'apparaît qu'une fois réglée : le comptoir n'a rien à encaisser, la cuisine rien à préparer
-  const unpaidOnline = (o: { status: string; payment_method: string; payment_status: string }) =>
-    o.payment_method === 'online' && o.payment_status === 'unpaid';
-
   return {
     timezone: tenant.timezone,
-    orders: (active.data ?? []).filter((o) => !unpaidOnline(o)).map((o) => toBoardOrder(o as unknown as OrderRow)),
-    recent: (recent.data ?? []).filter((o) => !unpaidOnline(o)).map((o) => toBoardOrder(o as unknown as OrderRow)),
+    orders: (active.data ?? []).map((o) => toBoardOrder(o as unknown as OrderRow)),
+    recent: (recent.data ?? []).map((o) => toBoardOrder(o as unknown as OrderRow)),
     ordering: {
       enabled: tenant.ordering_enabled,
       rushMinutes: tenant.rush_extra_minutes,

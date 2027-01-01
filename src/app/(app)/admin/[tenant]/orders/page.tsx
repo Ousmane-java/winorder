@@ -7,6 +7,7 @@ import { auditAccess } from '@/lib/audit';
 import { loc } from '@/i18n/config';
 import { PAGE_SIZE, parseFilters, searchOrders, summarizeFilteredOrders, type OrderFilters } from '@/lib/data/orders-admin';
 import { formatClock, formatWhen } from '@/lib/service';
+import { expireStaleOrders } from '@/lib/data/board';
 import { deviceStates } from '@/lib/orders/block';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { cn, formatPrice } from '@/lib/utils';
@@ -77,6 +78,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
   const operator = access.role === 'operator';
   if (operator) await auditAccess(access, 'orders.viewed');
   const f = parseFilters(await searchParams);
+  await expireStaleOrders(access.tenant.id, access.tenant.counter_expiry_minutes);
   const [{ rows, total }, summary] = await Promise.all([searchOrders(access.tenant, f), summarizeFilteredOrders(access.tenant, f)]);
   const devices = await deviceStates(createSupabaseAdminClient(), access.tenant.id, rows.map((o) => o.id));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -88,7 +90,6 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
     <>
       <PageHeader
         title="Commandes"
-       
         actions={
           operator ? undefined : (
             <a href={base + '/export' + qs(f, { page: 1 })} className={buttonClasses('secondary', 'md')}>
@@ -207,7 +208,10 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                         </Info>
                         {o.scheduledFor && <Info label="Voulue pour">{formatWhen(new Date(o.scheduledFor), tz, 'fr')}</Info>}
                         <Info label="Retrait">{o.diningMode === 'dine_in' ? 'Sur place' : 'À emporter'}{o.tableLabel ? ` · table ${o.tableLabel}` : ''}</Info>
-                        <Info label="Paiement">{o.paymentMethod === 'online' ? 'En ligne' : 'Au comptoir'} · {PAYMENT[o.paymentStatus] ?? o.paymentStatus}</Info>
+                        <Info label="Paiement">
+                          {o.paymentMethod === 'online' ? 'En ligne' : 'Au comptoir'} ·{' '}
+                          {o.paymentStatus === 'unpaid' && (o.status === 'cancelled' || o.status === 'expired') ? 'jamais payée' : PAYMENT[o.paymentStatus] ?? o.paymentStatus}
+                        </Info>
                         {o.discountCents > 0 && <Info label="Code promo">{o.promoCode} · −{formatPrice(o.discountCents)}</Info>}
                       </dl>
                       <ul className="space-y-2">
@@ -240,8 +244,12 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                       )}
                       {open && canRefund && <OrderCancel slug={slug} orderId={o.id} paid={o.paymentStatus === 'paid'} online={o.paymentMethod === 'online'} />}
                       {canRefund && devices.has(o.id) && <OrderDevice slug={slug} orderId={o.id} blocked={devices.get(o.id) === 'blocked'} />}
-                      {o.status === 'cancelled' && o.paymentStatus === 'refunded' && (
-                        <p className="text-sm font-semibold text-muted">Annulée après paiement : à rembourser au client.</p>
+                      {o.paymentStatus === 'refunded' && (
+                        <p className="text-sm font-semibold text-muted">
+                          {o.paymentMethod === 'online'
+                            ? 'Paiement déjà remboursé sur la carte du client : rien à rendre.'
+                            : 'Annulée après paiement au comptoir : l’argent est à rendre au client.'}
+                        </p>
                       )}
                     </div>
                   </details>

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { AlertTriangle, ArrowRight, PauseCircle } from 'lucide-react';
 import { requireAccess } from '@/lib/auth';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
+import { expireStaleOrders } from '@/lib/data/board';
+import { SNACK_VISIBLE } from '@/lib/orders/visible';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { MoneyCards } from '@/components/admin/money-cards';
 import { OperatorOverview } from '@/components/admin/operator-overview';
@@ -31,12 +33,14 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
   // Winorder voit l’état et les réglages du snack, jamais ses commandes ni ses ventes
   if (role === 'operator') return <OperatorOverview tenant={tenant} />;
   const admin = createSupabaseAdminClient();
+  // les commandes au comptoir oubliées expirent même si l’écran de service n’est pas ouvert
+  await expireStaleOrders(tenant.id, tenant.counter_expiry_minutes);
 
   const [stats, checks, active, unavailable] = await Promise.all([
     // l’accueil ne montre qu’aujourd’hui (comparé à hier) ; le reste est dans « Chiffres »
     loadStats(tenant.id, tenant.timezone, 2),
     runGoLiveChecks(admin, tenant.id),
-    admin.from('orders').select('status').eq('tenant_id', tenant.id).in('status', ['awaiting_payment', 'preparing', 'ready']),
+    admin.from('orders').select('status').eq('tenant_id', tenant.id).in('status', ['awaiting_payment', 'preparing', 'ready']).or(SNACK_VISIBLE),
     admin.from('products').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('is_available', false),
   ]);
 

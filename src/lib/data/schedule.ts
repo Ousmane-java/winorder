@@ -2,12 +2,15 @@ import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { computePreorderSlots, computeSlots, preorderPayments, PREORDER_HORIZON_DAYS, SCHEDULE_HORIZON_MINUTES, type Slot, type SlotInput } from '@/lib/schedule';
 import { activeClosure, openStatus } from '@/lib/service';
+import { expireStaleOnlineOrders } from '@/lib/payments/orders';
 import type { PublicTenant } from './tenant';
 
 type SlotTenant = Pick<PublicTenant, 'id' | 'timezone' | 'openingHours' | 'closures' | 'settings'>;
 
 /** Commandes actives par début de créneau, sur les prochaines minutes. */
 async function slotUsage(tenantId: string, now: Date, minutes: number): Promise<Record<string, number>> {
+  // un paiement abandonné ne garde pas sa place dans un créneau, même la nuit quand aucun écran n’est ouvert
+  await expireStaleOnlineOrders(tenantId);
   const { data } = await createSupabaseAdminClient()
     .from('orders')
     .select('scheduled_for')

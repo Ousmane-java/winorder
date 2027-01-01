@@ -1,7 +1,8 @@
 import 'server-only';
 import { audit } from '@/lib/audit';
 import { onlineCancelOpen } from '@/lib/schedule';
-import { refundOnlineOrder } from '@/lib/payments/orders';
+import { releasePromoUse } from '@/lib/orders/promo-use';
+import { refundOnlineOrder, syncPayment } from '@/lib/payments/orders';
 import { cancelIntent } from '@/lib/payments/stripe';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
@@ -21,6 +22,7 @@ type Row = {
   payment_account: string | null;
   paid_at: string | null;
   scheduled_for: string | null;
+  promo_code: string | null;
   tenants: { slug: string; customer_cancel_window_minutes: number; schedule_release_minutes: number };
 };
 
@@ -46,13 +48,20 @@ export function canCustomerCancel(order: Pick<Row, 'status' | 'payment_method' |
 export async function cancelOrderByCustomer(token: string): Promise<CustomerCancelResult> {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return { ok: false, error: 'not_found' };
   const admin = createSupabaseAdminClient();
-  const { data } = await admin
-    .from('orders')
-    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, paid_at, scheduled_for, tenants!inner(slug, customer_cancel_window_minutes, schedule_release_minutes)')
-    .eq('public_token', token)
-    .maybeSingle();
-  if (!data) return { ok: false, error: 'not_found' };
-  const order = data as unknown as Row;
+  const load = async () => {
+    const { data } = await admin
+      .from('orders')
+      .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, paid_at, scheduled_for, promo_code, tenants!inner(slug, customer_cancel_window_minutes, schedule_release_minutes)')
+      .eq('public_token', token)
+      .maybeSingle();
+    return data as unknown as Row | null;
+  };
+  let order = await load();
+  if (!order) return { ok: false, error: 'not_found' };
+  // en ligne « pas encore payée » : on vérifie auprès de Stripe avant d’annuler, pour ne jamais garder l’argent d’une commande annulée
+  if (order.payment_method === 'online' && order.payment_status === 'unpaid' && order.payment_provider === 'stripe' && order.payment_intent_id) {
+    if ((await syncPayment(token)) === 'paid') order = (await load())!;
+  }
 
   if (!canCustomerCancel({ ...order, windowMinutes: order.tenants.customer_cancel_window_minutes, releaseMinutes: order.tenants.schedule_release_minutes }, Date.now())) {
     return { ok: false, error: 'too_late' };
@@ -82,6 +91,7 @@ export async function cancelOrderByCustomer(token: string): Promise<CustomerCanc
     await cancelIntent(order.payment_intent_id, order.payment_account);
   }
 
+  await releasePromoUse(admin, order.tenant_id, order.promo_code);
   await admin.from('order_events').insert({ order_id: order.id, tenant_id: order.tenant_id, type: 'cancelled_by_customer' });
   await audit({
     tenantId: order.tenant_id,

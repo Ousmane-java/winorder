@@ -8,6 +8,7 @@ import { auditAccess } from '@/lib/audit';
 import { uncollectCore } from '@/lib/orders/uncollect';
 import { setOrderDeviceBlocked } from '@/lib/orders/block';
 import { refundOnlineOrder } from '@/lib/payments/orders';
+import { releasePromoUse } from '@/lib/orders/promo-use';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 
 type Result = { ok: true } | { ok: false; error: 'forbidden' | 'stale' | 'invalid' | 'refund_failed' };
@@ -110,11 +111,13 @@ export async function cancelOrder(slug: string, orderId: string): Promise<Result
   const admin = createSupabaseAdminClient();
   const { data: order } = await admin
     .from('orders')
-    .select('status, payment_status, payment_method')
+    .select('status, payment_status, payment_method, promo_code')
     .eq('id', orderId)
     .eq('tenant_id', access.tenant.id)
     .maybeSingle();
   if (!order || !['awaiting_payment', 'preparing', 'ready'].includes(order.status)) return { ok: false, error: 'stale' };
+  // en ligne et pas encore payée : le snack ne la voit pas, il n’a donc rien à annuler (elle expire toute seule)
+  if (order.payment_method === 'online' && order.payment_status === 'unpaid') return { ok: false, error: 'stale' };
   const wasPaid = order.payment_status === 'paid';
   // rembourser reste une décision du snack
   if (wasPaid && (access.role === 'operator' || !atLeast(access.role, 'manager'))) return { ok: false, error: 'forbidden' };
@@ -139,6 +142,7 @@ export async function cancelOrder(slug: string, orderId: string): Promise<Result
     .eq('status', order.status)
     .select('id');
   if (!data || data.length === 0) return { ok: false, error: 'stale' };
+  await releasePromoUse(admin, access.tenant.id, order.promo_code);
   await admin.from('order_events').insert({ order_id: orderId, tenant_id: access.tenant.id, type: 'cancelled', user_id: access.userId });
   await auditAccess(access, 'order.cancelled', { order: orderId, wasPaid, online: order.payment_method === 'online' });
   return { ok: true };
