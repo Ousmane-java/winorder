@@ -1,5 +1,6 @@
 import 'server-only';
 import type { Localized } from '@/i18n/config';
+import { computePreorderSlots, preorderPayments } from '@/lib/schedule';
 import { activeClosure, estimateKitchen, openStatus, type DayKey } from '@/lib/service';
 import { getKitchenLoad } from './kitchen-load';
 import { getPlatformSettings } from './platform';
@@ -12,6 +13,8 @@ export type ServiceInfo = {
   /** raison de la pause, écrite par le snack ou l'opérateur */
   message: Localized | null;
   closesAt: string | null;
+  /** fermé, mais on peut commander : premier retrait possible (ISO) au prochain jour d'ouverture */
+  preorder: { firstSlot: string } | null;
   /** fermeture exceptionnelle en cours (dernier jour inclus, YYYY-MM-DD) */
   closure: { until: string; reason: Localized | null } | null;
   next: { day: DayKey; time: string; dayOffset: number } | null;
@@ -44,8 +47,23 @@ export async function getServiceInfo(
   });
 
   const state: ServiceInfo['state'] = platform.orderingPaused || !tenant.settings.orderingEnabled ? 'paused' : status.isOpen && !closure ? 'open' : 'closed';
+  // fermé : peut-on commander pour le prochain jour d'ouverture ? (la capacité est vérifiée au choix du créneau)
+  const first =
+    state === 'closed' && preorderPayments(tenant.settings)
+      ? computePreorderSlots({
+          now,
+          timeZone: tenant.timezone,
+          hours: tenant.openingHours,
+          closures: tenant.closures,
+          slotMinutes: tenant.settings.scheduleSlotMinutes,
+          minLeadMinutes: tenant.settings.scheduleMinLeadMinutes,
+          capacity: 0,
+          usage: {},
+        })[0]
+      : undefined;
   return {
     state,
+    preorder: first ? { firstSlot: first.start } : null,
     reason: platform.orderingPaused ? 'platform' : !tenant.settings.orderingEnabled ? 'tenant' : null,
     message: !platform.orderingPaused && !tenant.settings.orderingEnabled ? tenant.settings.pauseMessage : null,
     closesAt: !closure && status.isOpen && status.hasHours ? status.closesAt : null,

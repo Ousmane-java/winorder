@@ -6,6 +6,8 @@ import { connection } from 'next/server';
 import { ArrowLeft } from 'lucide-react';
 import { getAssurance, getCurrentUser, isMfaRequiredForUser } from '@/lib/auth';
 import { safeNext } from '@/lib/security/safe-redirect';
+import { currentSpace } from '@/lib/supabase/server';
+import { homeOf, withSpace } from '@/lib/supabase/space';
 import { AccountForm, SignOutEverywhere } from '@/components/auth-forms';
 import { AuthShell } from '@/components/auth-shell';
 import { MfaSettings } from '@/components/security/mfa-settings';
@@ -26,11 +28,13 @@ export default function AccountPage(props: PageProps<'/account'>) {
 async function Account({ searchParams }: Pick<PageProps<'/account'>, 'searchParams'>) {
   await connection();
   const user = await getCurrentUser();
-  if (!user) redirect('/login?next=/account');
+  const space = await currentSpace();
+  const self = withSpace('/account', space);
+  if (!user) redirect(`/login?next=${encodeURIComponent(self)}`);
   const { force, mfa, next } = await searchParams;
   // un compte protégé par un code doit le valider avant de gérer son compte (mot de passe, appareils)
   const assurance = await getAssurance();
-  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect('/auth/mfa?next=/account');
+  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect(withSpace(`/auth/mfa?next=${encodeURIComponent(self)}`, space));
   const forced = force === '1' || user.user_metadata?.must_change_password === true;
   const required = await isMfaRequiredForUser(user.id);
   const target = typeof next === 'string' && next ? safeNext(next) : null;
@@ -42,13 +46,13 @@ async function Account({ searchParams }: Pick<PageProps<'/account'>, 'searchPara
             La double authentification est obligatoire pour ton compte. Active-la ci-dessous pour accéder à ton espace.
           </p>
         )}
-        <AccountForm forced={forced} />
+        <AccountForm forced={forced} home={homeOf(space)} />
         {!forced && (
           <>
-            <MfaSettings factors={assurance.factors} required={required} next={target ?? (assurance.hasVerifiedFactor ? '/admin' : null)} />
+            <MfaSettings factors={assurance.factors} required={required} next={target ?? (assurance.hasVerifiedFactor ? homeOf(space) : null)} />
             <SignOutEverywhere />
             <p className="text-center text-sm">
-              <Link href="/admin" className="inline-flex items-center gap-1.5 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
+              <Link href={homeOf(space)} className="inline-flex items-center gap-1.5 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
                 <ArrowLeft className="size-4" aria-hidden />
                 Retour
               </Link>

@@ -28,7 +28,7 @@ export function Featured({ products }: { products: CatalogProduct[] }) {
     <section aria-labelledby="featured-title" className="overflow-hidden pb-24 md:pb-32">
       <div className="mx-auto max-w-6xl px-5 md:px-6">
         <div className="mz-rv">
-          <SectionHead id="featured-title" eyebrow={t.featured.eyebrow} title={t.featured.title} text={t.featured.text}>
+          <SectionHead id="featured-title" eyebrow={t.featured.eyebrow} title={t.featured.title}>
             <div className="flex items-center gap-2">
               <a href={href('#menu')} className="mr-2 hidden min-h-11 items-center gap-2 rounded-full border border-ink/25 px-5 text-sm font-bold transition hover:border-ink sm:inline-flex">
                 {t.featured.seeAll}

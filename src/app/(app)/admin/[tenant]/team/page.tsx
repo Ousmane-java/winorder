@@ -31,7 +31,7 @@ async function Team({ params }: Pick<PageProps<'/admin/[tenant]/team'>, 'params'
   );
   return (
     <>
-      <PageHeader title="Mon équipe" description="Les personnes qui ont accès à ton snack. Ajoute un employé, dépanne-le s’il oublie son mot de passe, retire un accès." />
+      <PageHeader title="Mon équipe" description="Qui a accès à ton snack." />
       <TeamEditor slug={slug} members={members} viewerRole={access.role} selfId={access.userId} />
     </>
   );

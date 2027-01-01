@@ -40,7 +40,7 @@ async function Domains() {
   const toAdd = custom.filter((d) => d.status === 'verified' && d.hosting_state !== 'ok');
   return (
     <>
-      <PageHeader title="Domaines" description="Adresses de tous les snacks : domaines personnalisés, vérification DNS, activation chez l’hébergeur et Apple Pay." />
+      <PageHeader title="Domaines" description="Les adresses web des snacks." />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <Stat label="Domaines personnalisés" value={String(custom.length)} />

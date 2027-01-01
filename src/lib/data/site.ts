@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { createSupabaseAdminClient, createSupabaseAnonClient } from '@/lib/supabase/server';
 import { fetchCatalog } from './catalog';
 import { toPublicTenant, type PublicTenant } from './tenant';
+import { isStripeReady } from './stripe-ready';
 import type { Catalog } from '@/lib/catalog/types';
 
 export type SiteData = { tenant: PublicTenant; catalog: Catalog };
@@ -21,8 +22,8 @@ export async function getSiteData(slug: string): Promise<SiteData | null> {
   const supabase = createSupabaseAnonClient();
   const { data: row, error } = await supabase.from('tenants').select('*').eq('slug', slug).maybeSingle();
   if (error || !row) return null;
-  const catalog = await fetchCatalog(supabase, row.id);
-  return { tenant: toPublicTenant(row), catalog };
+  const [catalog, stripeReady] = await Promise.all([fetchCatalog(supabase, row.id), isStripeReady(row.id)]);
+  return { tenant: toPublicTenant(row, stripeReady), catalog };
 }
 
 /** Snacks en ligne (page d'accueil de la plateforme). */

@@ -2,19 +2,20 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { loc } from '@/i18n/config';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
 import { cn } from '@/lib/utils';
 import { buttonClasses } from '@/components/ui/button';
 import { BarChart, ShareBar, euro } from '@/components/admin/charts';
 import { MoneyCards } from '@/components/admin/money-cards';
+import { FiguresTabs } from '@/components/admin/figures-tabs';
 import { Card, EmptyState, PageHeader, PageSkeleton, Stat, Table, td, th } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Tendances' };
+export const metadata: Metadata = { title: 'Mes chiffres' };
 
 const RANGES = [7, 30, 90] as const;
 
@@ -34,7 +35,9 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
   const sp = await searchParams;
   const requested = Number(Array.isArray(sp.days) ? sp.days[0] : sp.days);
   const days = (RANGES as readonly number[]).includes(requested) ? requested : 30;
-  const { tenant } = await requireOperational(slug, 'manager');
+  const { tenant, role } = await requireAccess(slug, 'manager');
+  const operator = role === 'operator';
+  const pageTitle = operator ? 'Les chiffres' : 'Mes chiffres';
   const stats = await loadStats(tenant.id, tenant.timezone, days);
 
   const revenueDelta = deltaPercent(stats.totals.revenue, stats.previous.revenue);
@@ -49,8 +52,8 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
   return (
     <>
       <PageHeader
-        title="Tendances"
-        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to).replace(/\.$/, '')}. Seules les commandes payées et non annulées sont encaissées. Pour le détail d’un jour ou d’un mois, ouvre le Bilan du service.`}
+        title={pageTitle}
+        description={`Du ${fmtDay(stats.from)} au ${fmtDay(stats.to).replace(/\.$/, '')}.`}
         actions={
           <>
             <div className="flex rounded-full border border-line bg-surface p-1" role="group" aria-label="Période">
@@ -72,6 +75,7 @@ async function Reports({ params, searchParams }: Pick<PageProps<'/admin/[tenant]
           </>
         }
       />
+      <FiguresTabs slug={slug} current="trend" />
 
       <div className="mb-6">
         <MoneyCards

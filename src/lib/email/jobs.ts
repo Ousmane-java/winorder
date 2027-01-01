@@ -69,7 +69,8 @@ async function screenContext(tenantId: string, now: Date): Promise<{ seenMinutes
       .or('payment_method.eq.counter,status.eq.preparing')
       // une commande « pour plus tard » ne compte que lorsque son heure approche
       .or(`scheduled_for.is.null,scheduled_for.lte.${new Date(now.getTime() + 20 * 60_000).toISOString()}`)
-      .gte('created_at', new Date(now.getTime() - 3 * 3_600_000).toISOString()),
+      // … y compris une commande passée la nuit d’avant pour maintenant
+      .or(`created_at.gte.${new Date(now.getTime() - 3 * 3_600_000).toISOString()},scheduled_for.gte.${new Date(now.getTime() - 3 * 3_600_000).toISOString()}`),
   ]);
   const seenMinutes = t?.service_last_seen_at ? Math.max(1, Math.round((now.getTime() - new Date(t.service_last_seen_at).getTime()) / 60_000)) : null;
   const waiting = count ?? 0;

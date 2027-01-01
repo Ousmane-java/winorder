@@ -24,15 +24,10 @@ export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: 
                   <Subtitle t={t} />
                 </p>
                 <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                  <Status t={t} />
+                  <SnackStatus t={t} />
                 </span>
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                <Fact label="Écran de service"><Screen t={t} /></Fact>
-                <Fact label="Paiement en ligne"><Online t={t} /></Fact>
-                <Fact label="Abonnement"><Subscription b={billingBy.get(t.id)} /></Fact>
-                <Fact label="Dernière activité">{ago(t.lastOrderAt)}</Fact>
-              </dl>
+              <SnackFacts t={t} billing={billingBy.get(t.id)} />
             </Link>
           </li>
         ))}
@@ -42,7 +37,7 @@ export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: 
           <table className="w-full min-w-[680px] [&_td]:px-3 [&_th]:px-3">
             <thead className="border-b border-line bg-bg/60">
               <tr>
-                <Th>Snack</Th><Th>Statut</Th><Th>Écran</Th><Th>Paiement en ligne</Th><Th>Abonnement</Th><Th>Activité</Th>
+                <Th>Snack</Th><Th>Statut</Th><Th>Écran</Th><Th>Paiement en ligne</Th><Th>Abonnement</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -52,11 +47,10 @@ export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: 
                     <Link href={`/console/snacks/${t.slug}`} className="font-bold before:absolute before:inset-0 before:content-[''] hover:text-accent">{t.name}</Link>
                     <Subtitle t={t} />
                   </Td>
-                  <Td><span className="flex flex-wrap gap-1.5"><Status t={t} /></span></Td>
+                  <Td><span className="flex flex-wrap gap-1.5"><SnackStatus t={t} /></span></Td>
                   <Td><Screen t={t} /></Td>
                   <Td><Online t={t} /></Td>
                   <Td><Subscription b={billingBy.get(t.id)} /></Td>
-                  <Td className="text-muted">{ago(t.lastOrderAt)}</Td>
                 </tr>
               ))}
             </tbody>
@@ -67,11 +61,22 @@ export function SnackTable({ rows, billing }: { rows: TenantSummary[]; billing: 
   );
 }
 
+export function SnackFacts({ t, billing }: { t: TenantSummary; billing?: BillingRow }) {
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+      <Fact label="Écran de service"><Screen t={t} /></Fact>
+      <Fact label="Paiement en ligne"><Online t={t} /></Fact>
+      <Fact label="Abonnement"><Subscription b={billing} /></Fact>
+      <Fact label="Comptes">{t.members === 0 ? <Badge tone="warn">Aucun gérant</Badge> : t.members}</Fact>
+    </dl>
+  );
+}
+
 function Subtitle({ t }: { t: TenantSummary }) {
   return <span className="block text-xs font-normal text-muted">/{t.slug}{t.isDemo ? ' · démo' : ''} · {t.members} compte{t.members > 1 ? 's' : ''}</span>;
 }
 
-function Status({ t }: { t: TenantSummary }) {
+export function SnackStatus({ t }: { t: TenantSummary }) {
   return (
     <>
       <TenantStatus status={t.status} />
@@ -88,6 +93,7 @@ function Screen({ t }: { t: TenantSummary }) {
 
 function Online({ t }: { t: TenantSummary }) {
   if (!t.payOnlineEnabled) return <span className="text-muted">Non proposé</span>;
+  if (t.simulatedPayment) return <Badge tone="neutral">Simulé (démo)</Badge>;
   return t.chargesEnabled ? <Badge tone="ok">Prêt</Badge> : <Badge tone="warn">À configurer</Badge>;
 }
 

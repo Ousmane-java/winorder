@@ -2,13 +2,11 @@ import { connection } from 'next/server';
 import { atLeast, getAccess } from '@/lib/auth';
 import { loadStats } from '@/lib/data/stats';
 
-/** Export CSV du récapitulatif journalier (réservé au gérant). */
+/** Export CSV du récapitulatif journalier (gérant du snack, ou Winorder) : des totaux, aucune donnée de client. */
 export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/reports/export'>) {
   await connection();
   const { tenant: slug } = await ctx.params;
   const access = await getAccess(slug);
-  // les chiffres et commandes d'un snack ne sortent jamais vers l'opérateur depuis son espace
-  if (access?.role === 'operator') return new Response('Non autorisé', { status: 403 });
   if (!access || !atLeast(access.role, 'manager')) return new Response('Forbidden', { status: 403 });
 
   const requested = Number(new URL(request.url).searchParams.get('days'));

@@ -34,6 +34,7 @@ export function SiteFrame({ data, locale, children }: { data: SiteData; locale: 
     acceptDineIn: tenant.settings.acceptDineIn,
     payCounterEnabled: tenant.settings.payCounterEnabled,
     payOnlineEnabled: tenant.settings.payOnlineEnabled,
+    preorderCounterAllowed: tenant.settings.preorderCounterAllowed,
     isDemo: tenant.isDemo,
     deliveryLinks: tenant.deliveryLinks,
     cartMessage: tenant.content.cartMessage,

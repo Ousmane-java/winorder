@@ -147,7 +147,7 @@ export function buildDocument(data: ContractData, retention = 365): ContractDocu
       title: 'Obligations du Prestataire',
       blocks: [
         { p: 'Le Prestataire apporte le soin d’un professionnel à la fourniture du service, à sa sécurité et à la correction des anomalies, au titre d’une obligation de moyens. Il ne garantit pas une disponibilité ininterrompue : des coupures peuvent résulter de la maintenance, des hébergeurs, du réseau ou des prestataires de paiement. Il annonce les maintenances prévisibles.' },
-        { p: 'Le Prestataire ne consulte pas le détail des commandes ni les données des clients du Client dans le cadre de l’exploitation courante de la plateforme.' },
+        { p: 'Le Prestataire peut consulter les commandes du Client pour l’assister et dépanner le service ; il n’utilise ces données à aucune autre fin. Chaque ouverture de la liste des commandes ou de l’écran de service est enregistrée au journal.' },
       ],
     },
     {

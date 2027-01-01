@@ -7,6 +7,7 @@
  * Les tests HTTP sont ignorés (avec un message) si le serveur de développement n'est pas joignable.
  * Toutes les données de test sont créées puis nettoyées.
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -17,6 +18,7 @@ import { csvCell } from '../src/lib/csv';
 import { PRIVATE_PREFIXES, buildCsp, buildSecurityHeaders } from '../src/lib/security/headers';
 import { isMfaRequired, mfaGate, mfaMode, parseTenantPolicy } from '../src/lib/security/mfa-policy';
 import { safeNext } from '../src/lib/security/safe-redirect';
+import { ACCOUNT_COOKIE, RESET_COOKIE, WINORDER_COOKIE, cookieFor, loginTargets, parseSpace, sessionNames, snackCookie, spaceFor, withSpace } from '../src/lib/supabase/space';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -295,9 +297,9 @@ function totp(secret: string, atMs = Date.now()): string {
   return String(value % 1_000_000).padStart(6, '0');
 }
 
-function sessionCookie(session: Session): string {
-  const name = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
-  const value = 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url');
+function sessionCookie(session: Session, name = snackCookie('demo')): string {
+  // comme le site : seulement les jetons, dans le cookie de l'espace concerné
+  const value = 'base64-' + Buffer.from(JSON.stringify({ ...session, user: undefined })).toString('base64url');
   const chunks = value.match(/.{1,3180}/g)!;
   return chunks.length === 1 ? `${name}=${value}` : chunks.map((c, i) => `${name}.${i}=${c}`).join('; ');
 }
@@ -422,6 +424,47 @@ async function mfaFlow(up: boolean) {
     await admin.auth.admin.deleteUser(userId);
     await admin.from('audit_log').delete().eq('actor_email', email);
   }
+}
+
+/* ------------------------------------------------------------------ plusieurs comptes dans le même navigateur */
+
+function spaces() {
+  console.log('Comptes séparés : Winorder et chaque snack dans le même navigateur');
+  assert.equal(spaceFor('/console/snacks/demo'), 'winorder');
+  for (const p of ['/admin/demo', '/admin/demo/orders', '/service/demo', '/support/demo']) assert.equal(spaceFor(p), 'snack:demo');
+  assert.equal(spaceFor('/account', 'demo'), 'snack:demo');
+  assert.equal(spaceFor('/console', 'demo'), 'winorder', 'le chemin passe avant le paramètre');
+  assert.equal(spaceFor('/auth/reset', 'demo'), 'reinit');
+  for (const bad of ['../x', 'A B', 'x;y', '', 'x'.repeat(61)]) assert.equal(spaceFor('/login', bad), 'auto');
+  assert.equal(parseSpace('snack:demo'), 'snack:demo');
+  assert.equal(parseSpace('auto'), 'auto', 'les pages communes ne sont pas un snack nommé « auto »');
+  assert.equal(parseSpace(spaceFor('/auth/mfa')), 'auto');
+  assert.equal(parseSpace('snack:..'), 'auto');
+  assert.equal(withSpace('/account?mfa=required', 'snack:demo'), '/account?mfa=required&espace=demo');
+  ok('chaque page sait à quel espace elle appartient ; un paramètre inventé est ignoré');
+
+  const both = [`${WINORDER_COOKIE}.0`, snackCookie('demo'), snackCookie('autre'), 'wo-lang'];
+  assert.equal(cookieFor('winorder', both), WINORDER_COOKIE);
+  assert.equal(cookieFor('snack:demo', both), snackCookie('demo'));
+  assert.equal(cookieFor('snack:sans-connexion', both), WINORDER_COOKIE, 'Winorder peut configurer un snack');
+  assert.equal(cookieFor('winorder', [snackCookie('demo')]), WINORDER_COOKIE, 'la console n’emprunte jamais la connexion d’un snack');
+  assert.equal(cookieFor('snack:autre', [snackCookie('demo')]), snackCookie('autre'), 'un snack n’emprunte jamais la connexion d’un autre');
+  assert.equal(cookieFor('reinit', both), RESET_COOKIE);
+  assert.deepEqual(sessionNames(['wo-snack-demo.0', 'wo-snack-demo.1', 'wo-lang', 'sb-x-auth-token']), ['wo-snack-demo']);
+  ok('la console et chaque snack utilisent leur propre connexion, sans jamais se la prêter entre snacks');
+
+  const manager = (slug: string) => ({ slug, role: 'manager' as const });
+  assert.deepEqual(loginTargets({ operator: true, snacks: [], next: '/admin' }), { cookies: [WINORDER_COOKIE], next: '/console', space: 'winorder' });
+  assert.equal(loginTargets({ operator: true, snacks: [], next: '/admin?espace=compte' }).next, '/console');
+  assert.equal(loginTargets({ operator: true, snacks: [], next: '/admin/demo' }).next, '/admin/demo');
+  assert.deepEqual(loginTargets({ operator: false, snacks: [manager('demo')], next: '/console' }), { cookies: [snackCookie('demo')], next: '/admin/demo', space: 'snack:demo' });
+  assert.equal(loginTargets({ operator: false, snacks: [{ slug: 'demo', role: 'staff' }], next: '/admin' }).next, '/service/demo');
+  const two = loginTargets({ operator: false, snacks: [manager('a'), manager('b')], next: '/admin' });
+  assert.deepEqual(two.cookies, [ACCOUNT_COOKIE, snackCookie('a'), snackCookie('b')]);
+  assert.deepEqual(loginTargets({ operator: false, snacks: [manager('a'), manager('b')], next: '/admin/b/orders' }).cookies, [snackCookie('b')]);
+  const many = loginTargets({ operator: false, snacks: Array.from({ length: 30 }, (_, i) => manager(`s${i}`)), next: '/admin' });
+  assert.equal(many.cookies.length, 8, 'plafond : les cookies ne doivent pas bloquer le serveur');
+  ok('à la connexion, chaque compte ouvre son propre espace, sans toucher aux autres');
 }
 
 /* ------------------------------------------------------------------ isolation et droits */
@@ -562,6 +605,7 @@ async function main() {
   const up = await serverUp();
   if (!up) console.log(`(serveur de développement injoignable sur ${BASE} : les tests HTTP seront ignorés)\n`);
   pureRules();
+  spaces();
   await rateLimits();
   await isolation();
   await mfaFlow(up);

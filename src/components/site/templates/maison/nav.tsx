@@ -39,7 +39,6 @@ export function MaisonNav({ hasStory }: { hasStory: boolean }) {
   const links = [
     { id: 'menu', label: t.menu },
     ...(hasStory ? [{ id: 'histoire', label: t.story }] : []),
-    { id: 'comment', label: t.how },
     { id: 'infos', label: t.info },
   ];
   const localePath = (target: Locale) => pathname.replace(/^\/(fr|en)(?=\/|$)/, `/${target}`);

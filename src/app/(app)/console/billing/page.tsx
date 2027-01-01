@@ -33,7 +33,7 @@ async function Billing() {
   const lines = [...o.lines].sort((a, b) => order[a.dueState] - order[b.dueState] || (a.daysToDue ?? 999) - (b.daysToDue ?? 999));
   return (
     <>
-      <PageHeader title="Facturation et échéances" description="Ce que chaque snack te doit, ce qu’il a payé, et qui relancer." actions={<LiveRefresh seconds={60} />} />
+      <PageHeader title="Abonnements" actions={<LiveRefresh seconds={60} />} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Revenu mensuel récurrent" value={eur(o.mrrCents)} hint="abonnements + marketing des snacks actifs" />
         <Stat label="Encaissé ce mois" value={eur(o.collectedMonthCents)} />

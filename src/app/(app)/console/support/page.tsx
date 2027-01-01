@@ -31,7 +31,7 @@ async function Support({ searchParams }: Pick<PageProps<'/console/support'>, 'se
   const tickets = await loadTickets({ status: filter === 'all' ? undefined : 'open' });
   return (
     <>
-      <PageHeader title="Support" description="Les messages de tes snacks. Réponds ici : ils le voient en haut de leur espace." actions={<LiveRefresh seconds={20} />} />
+      <PageHeader title="Support" description="Les messages de tes snacks." actions={<LiveRefresh seconds={20} />} />
       <div className="mb-4 flex gap-2">
         {[
           ['open', 'À traiter'],

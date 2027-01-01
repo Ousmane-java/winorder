@@ -42,7 +42,7 @@ async function Leads() {
   const demoOrBetter = funnel.demo_done + funnel.won;
   return (
     <>
-      <PageHeader title="Demandes de démo" description="Reçues depuis le site Winorder (français et anglais). Réponds sous 24 h : c’est ta promesse." actions={<LiveRefresh seconds={30} />} />
+      <PageHeader title="Demandes de démo" description="Réponds sous 24 h." actions={<LiveRefresh seconds={30} />} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <Stat label="Nouvelles" value={String(funnel.new)} hint={funnel.new > 0 ? 'à contacter' : 'tout est traité'} tone={funnel.new > 0 ? 'down' : 'up'} />
         <Stat label="Contactées" value={String(funnel.contacted)} hint={pct(funnel.contacted)} />

@@ -4,27 +4,21 @@ import {
   ArrowUpRight,
   Bike,
   BellRing,
-  Camera,
   ChefHat,
   CreditCard,
-  Globe,
   Heart,
   LineChart,
   MessageCircle,
   Palette,
   Play,
-  Printer,
   Send,
   Share2,
-  ShieldCheck,
   SlidersHorizontal,
   Target,
-  Timer,
   Video,
 } from 'lucide-react';
 import { ItemImage } from '@/components/site/item-image';
 import type { Mk } from '@/lib/marketing/dictionary';
-import type { Visual } from '@/lib/visuals';
 import { Logo, Mark } from './brand';
 import { Rich } from './rich';
 import { Spot } from './spotlight';
@@ -58,37 +52,6 @@ export function SectionHead({ id, eyebrow, title, wide }: { id: string; eyebrow:
   );
 }
 
-/* ------------------------------------------------------------------ bandeau */
-
-const STRIP: Visual[] = [
-  { kind: 'tacos', tone: '#E6B35E' },
-  { kind: 'burger', tone: '#D99A4E' },
-  { kind: 'sandwich', tone: '#DDAA62' },
-  { kind: 'wrap', tone: '#E9C27A' },
-  { kind: 'salad', tone: '#5FA845' },
-  { kind: 'fries', tone: '#F2C14E' },
-  { kind: 'drink', tone: '#F59E0B', variant: 'can' },
-  { kind: 'dessert', tone: '#C58E55', variant: 'tiramisu' },
-];
-
-export function Strip({ t }: { t: Mk['strip'] }) {
-  const items = [...t.words.map((w, i) => [w, STRIP[i]!] as const), ...t.words.map((w, i) => [w, STRIP[i]!] as const)];
-  return (
-    <section className="overflow-hidden border-y border-mk-line py-6" aria-label={t.aria}>
-      <div className="mk-marquee flex w-max gap-12" aria-hidden>
-        {items.map(([label, visual], i) => (
-          <span key={i} className="flex items-center gap-3">
-            <ItemImage visual={visual} className="size-11 rounded-full" />
-            <span className="mk-serif text-3xl text-mk-ink/80">{label}</span>
-            <span className="ml-9 text-mk-bronze">✦</span>
-          </span>
-        ))}
-      </div>
-      <p className="sr-only">{t.sr}</p>
-    </section>
-  );
-}
-
 /* ------------------------------------------------------------------ problème */
 
 export function Problem({ t }: { t: Mk['problem'] }) {
@@ -117,7 +80,7 @@ export function Problem({ t }: { t: Mk['problem'] }) {
 
 /* ------------------------------------------------------------------ fonctions */
 
-const FEATURE_ICONS = [Palette, SlidersHorizontal, Bike, CreditCard, ChefHat, Timer, Camera, BellRing, ShieldCheck];
+const FEATURE_ICONS = [Palette, SlidersHorizontal, Bike, CreditCard, ChefHat, BellRing];
 
 export function Features({ t }: { t: Mk['features'] }) {
   return (
@@ -140,24 +103,6 @@ export function Features({ t }: { t: Mk['features'] }) {
             );
           })}
         </div>
-        <RevealBlock delay={200} className="mt-4">
-          <div className="flex flex-col gap-6 rounded-[1.75rem] border border-dashed border-mk-ink/25 p-7 md:flex-row md:items-center md:justify-between md:p-8">
-            <div className="flex items-center gap-4">
-              <span className="rounded-full bg-mk-signal/12 px-3 py-1 text-xs font-bold uppercase tracking-wide text-mk-signal">{t.soon.badge}</span>
-              <p className="mk-serif text-2xl">{t.soon.title}</p>
-            </div>
-            <ul className="flex flex-wrap gap-x-8 gap-y-3 text-[14.5px] text-mk-muted">
-              <li className="flex items-center gap-2">
-                <Printer className="size-4 text-mk-bronze" aria-hidden />
-                {t.soon.items[0]}
-              </li>
-              <li className="flex items-center gap-2">
-                <Globe className="size-4 text-mk-bronze" aria-hidden />
-                {t.soon.items[1]}
-              </li>
-            </ul>
-          </div>
-        </RevealBlock>
       </div>
     </section>
   );
@@ -202,25 +147,9 @@ export function Growth({ t }: { t: Mk['growth'] }) {
           </RevealBlock>
         </div>
 
-        <div className="mt-20">
-          <RevealBlock>
-            <p className="text-[12px] font-medium uppercase tracking-[0.18em] text-mk-muted">{t.planTitle}</p>
-          </RevealBlock>
-          <ol className="relative mt-8 grid gap-8 md:grid-cols-4">
-            <span className="absolute left-0 right-0 top-[0.55rem] hidden h-px bg-mk-line md:block" aria-hidden />
-            {t.plan.map((s, i) => (
-              <li key={s.title}>
-                <RevealBlock delay={i * 110}>
-                  <span className="relative block size-[1.1rem] rounded-full border-2 border-mk-bronze bg-mk-bg" aria-hidden />
-                  <p className="mt-5 text-xs font-medium uppercase tracking-[0.16em] text-mk-bronze">{s.when}</p>
-                  <h3 className="mk-serif mt-2 text-2xl">{s.title}</h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-mk-muted">{s.text}</p>
-                </RevealBlock>
-              </li>
-            ))}
-          </ol>
+        <div className="mt-14">
           <RevealBlock delay={100}>
-            <p className="mt-12 max-w-2xl text-[13.5px] leading-relaxed text-mk-muted">{t.note}</p>
+            <p className="max-w-2xl text-[13.5px] leading-relaxed text-mk-muted">{t.note}</p>
             <a href="#demo" className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-mk-ink px-7 text-[14.5px] font-semibold text-mk-bg transition hover:opacity-90">
               {t.cta}
               <ArrowUpRight className="size-4" aria-hidden />

@@ -4,6 +4,7 @@
  * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-commande.ts
  * Le script crée son PROPRE snack de test (`check-commande`) et le supprime à la fin : il ne touche pas au snack de démo.
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';
@@ -15,13 +16,14 @@ import type { LineConfig } from '../src/lib/catalog/types';
 import { createOrder } from '../src/lib/orders/create';
 import { deviceStates, setOrderDeviceBlocked } from '../src/lib/orders/block';
 import { cancelOrderByCustomer, canCustomerCancel } from '../src/lib/orders/cancel';
-import { getSlots } from '../src/lib/data/schedule';
+import { getPreorderSlots, getSlots } from '../src/lib/data/schedule';
 import { getKitchenLoad } from '../src/lib/data/kitchen-load';
 import { getServiceInfo } from '../src/lib/data/service-info';
 import { expireStaleOrders } from '../src/lib/data/board';
 import { payDemo } from '../src/lib/payments/orders';
-import { cleanTableLabel, computeSlots, findSlot, isUpcoming, onlineCancelOpen } from '../src/lib/schedule';
-import { estimateKitchen, localParts } from '../src/lib/service';
+import { cleanTableLabel, computePreorderSlots, computeSlots, findSlot, isUpcoming, onlineCancelOpen, preorderPayments } from '../src/lib/schedule';
+import { switchToCounter } from '../src/lib/payments/orders';
+import { businessDate, estimateKitchen, formatWhen, localParts } from '../src/lib/service';
 import { classifyReorder, historyStore, MAX_HISTORY, rememberOrder } from '../src/lib/order-history';
 
 // Ces vérifications utilisent la fausse carte : jamais Stripe, même si des clés sont dans .env.local.
@@ -121,6 +123,96 @@ function pure() {
   assert.equal(cleanTableLabel('x'.repeat(11)), null);
   assert.equal(cleanTableLabel(''), null);
   ok('le numéro de table est nettoyé (pas de balises, 10 caractères au plus)');
+
+  // ---- commander quand c'est fermé : créneaux du prochain jour d'ouverture
+  const week = { mon: [['11:00', '14:00']] as [string, string][], tue: [['11:00', '14:00']] as [string, string][], wed: [['11:00', '14:00']] as [string, string][] };
+  const midnight = { now: new Date('2026-12-06T23:00:00Z'), timeZone: TZ, hours: week, closures: [], slotMinutes: 15, minLeadMinutes: 20, capacity: 2, usage: {} };
+  const clockOf = (iso: string) => formatWhen(new Date(iso), TZ, 'fr', midnight.now);
+  const next = computePreorderSlots(midnight); // lundi 00h00
+  assert.equal(clockOf(next[0]!.start), '11h30');
+  assert.equal(clockOf(next.at(-1)!.start), '13h45');
+  ok('à minuit : créneaux du jour même, premier après l’ouverture plus le délai, rien à la fermeture');
+
+  const evening = computePreorderSlots({ ...midnight, now: new Date('2026-12-07T21:00:00Z') });
+  assert.equal(formatWhen(new Date(evening[0]!.start), TZ, 'fr', new Date('2026-12-07T21:00:00Z')), 'demain à 11h30');
+  assert.ok(evening.every((s) => localParts(new Date(s.start), TZ).ymd === '2026-12-08'));
+  ok('le soir : uniquement le lendemain, annoncé « demain »');
+
+  const holidays = computePreorderSlots({ ...midnight, closures: [{ from: '2026-12-07', to: '2026-12-08', reason: null }] });
+  assert.equal(localParts(new Date(holidays[0]!.start), TZ).ymd, '2026-12-09');
+  assert.equal(computePreorderSlots({ ...midnight, hours: { mon: [] } }).length, 0);
+  ok('congés sautés ; aucun jour d’ouverture : aucun créneau');
+
+  const late = computePreorderSlots({ ...midnight, hours: { mon: [['18:00', '02:00']], tue: [['18:00', '02:00']] }, now: new Date('2026-12-07T09:00:00Z') });
+  assert.equal(formatWhen(new Date(late[0]!.start), TZ, 'fr', new Date('2026-12-07T09:00:00Z')), '18h30');
+  assert.equal(localParts(new Date(late.at(-1)!.start), TZ).ymd, '2026-12-08');
+  assert.equal(localParts(new Date(late.at(-1)!.start), TZ).minutes, 105);
+  ok('un service qui passe minuit reste entier, sans proposer le soir suivant');
+
+  const base2 = { preorderEnabled: true, preorderCounterAllowed: false, payOnlineEnabled: true, payCounterEnabled: true };
+  assert.deepEqual(preorderPayments(base2), { online: true, counter: false });
+  assert.equal(preorderPayments({ ...base2, payOnlineEnabled: false }), null);
+  assert.deepEqual(preorderPayments({ ...base2, preorderCounterAllowed: true }), { online: true, counter: true });
+  assert.equal(preorderPayments({ ...base2, preorderEnabled: false }), null);
+  ok('par défaut : paiement en ligne obligatoire ; sans lui, pas de commande à l’avance');
+}
+
+/* ------------------------------------------------------------------ commander quand c'est fermé (base) */
+
+async function preorders() {
+  console.log('Commander quand c’est fermé (base locale)');
+  await withTenant(async ({ id, slug, reload, line }) => {
+    // fermé maintenant à coup sûr : ouvert chaque jour sur une heure située dans six heures
+    const hour = (localParts(new Date(), TZ).minutes / 60 + 6) | 0;
+    const range = [`${String(hour % 24).padStart(2, '0')}:00`, `${String((hour + 1) % 24).padStart(2, '0')}:00`];
+    const hours = Object.fromEntries(Object.keys(ALL_DAYS).map((d) => [d, [range]]));
+    await admin.from('tenants').update({ opening_hours: hours, table_mode: 'off', schedule_enabled: false }).eq('id', id);
+    let tenant = await reload();
+
+    const info = await getServiceInfo(tenant);
+    assert.equal(info.state, 'closed');
+    assert.ok(info.preorder);
+    const slots = await getPreorderSlots(tenant);
+    assert.equal(slots[0]!.start, info.preorder!.firstSlot);
+    ok('snack fermé : le site annonce le premier retrait possible (même sans « commander pour plus tard »)');
+
+    const at = slots[0]!.start;
+    const none = await place(slug, line, { paymentMethod: 'online' });
+    assert.ok(!none.ok && none.error === 'closed');
+    const counter = await place(slug, line, { paymentMethod: 'counter', scheduledFor: at });
+    assert.ok(!counter.ok && counter.error === 'payment');
+    const wrong = await place(slug, line, { paymentMethod: 'online', scheduledFor: new Date(Date.parse(at) - 3 * 3600_000).toISOString() });
+    assert.ok(!wrong.ok && wrong.error === 'slot');
+    ok('fermé : sans heure, au comptoir ou hors horaires, le serveur refuse');
+
+    const paid = await place(slug, line, { paymentMethod: 'online', scheduledFor: at });
+    assert.ok(paid.ok);
+    const token = (paid as { token: string }).token;
+    const { data: row } = await admin.from('orders').select('is_preorder, scheduled_for, business_date').eq('public_token', token).single();
+    assert.equal(row!.is_preorder, true);
+    assert.equal(Date.parse(row!.scheduled_for!), Date.parse(at));
+    assert.equal(row!.business_date, businessDate(new Date(at), TZ));
+    ok('commande à l’avance enregistrée pour le jour du retrait');
+
+    assert.equal(await switchToCounter(token), 'unavailable');
+    assert.equal(await payDemo(token, '4242 4242 4242 4242'), 'paid');
+    ok('elle ne peut pas basculer au comptoir ; payée en ligne, elle est prise en compte');
+
+    await admin.from('tenants').update({ preorder_counter_allowed: true }).eq('id', id);
+    const allowed = await place(slug, line, { paymentMethod: 'counter', scheduledFor: at });
+    assert.ok(allowed.ok);
+    ok('le snack peut autoriser le comptoir pour les commandes à l’avance');
+
+    await admin.from('tenants').update({ ordering_enabled: false }).eq('id', id);
+    const paused = await place(slug, line, { paymentMethod: 'online', scheduledFor: at });
+    assert.ok(!paused.ok && paused.error === 'paused');
+    await admin.from('tenants').update({ ordering_enabled: true, preorder_enabled: false }).eq('id', id);
+    const off = await place(slug, line, { paymentMethod: 'online', scheduledFor: at });
+    assert.ok(!off.ok && off.error === 'closed');
+    tenant = await reload();
+    assert.equal((await getServiceInfo(tenant)).preorder, null);
+    ok('commandes en pause ou option désactivée : rien ne passe quand c’est fermé');
+  });
 }
 
 /* ------------------------------------------------------------------ base de données */
@@ -402,6 +494,7 @@ async function database() {
 async function main() {
   pure();
   await database();
+  await preorders();
   console.log(`\n${passed} vérifications réussies.`);
 }
 

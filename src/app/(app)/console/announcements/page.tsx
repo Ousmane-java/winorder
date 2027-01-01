@@ -28,7 +28,7 @@ async function Announcements() {
   const [items, tenants] = await Promise.all([loadAnnouncements(), createSupabaseAdminClient().from('tenants').select('slug, name').order('name')]);
   return (
     <>
-      <PageHeader title="Annonces" description="Un message affiché en haut de l’espace de tes snacks (administration et écran de service) : maintenance, nouveauté, rappel." />
+      <PageHeader title="Annonces aux snacks" description="Un message affiché en haut de l’espace de tes snacks." />
       <Card title="Nouvelle annonce" className="mb-6">
         <AnnouncementForm tenants={tenants.data ?? []} />
       </Card>

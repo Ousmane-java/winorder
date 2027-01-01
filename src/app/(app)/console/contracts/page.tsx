@@ -40,7 +40,7 @@ async function Contracts({ searchParams }: Pick<PageProps<'/console/contracts'>,
     <>
       <PageHeader
         title="Contrats"
-        description="Génère le contrat, envoie-le au snack, puis range ici la version signée."
+       
         actions={
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/console/contracts/company" variant="secondary">

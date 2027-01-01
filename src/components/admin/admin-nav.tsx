@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3, ExternalLink, LayoutDashboard, LogOut, Menu, MonitorSmartphone, Palette, ReceiptText,
-  Settings, Store, Users, UtensilsCrossed, X, ArrowLeftRight, LifeBuoy, UserCircle, QrCode, Megaphone, Tag, Scale, ClipboardList, Rocket, Plug,
+  Settings, Store, Users, UtensilsCrossed, X, ArrowLeftRight, LifeBuoy, UserCircle, QrCode, Megaphone, Tag, Scale, Rocket, Plug,
 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { cn } from '@/lib/utils';
@@ -34,72 +34,58 @@ export function AdminNav({
   const [open, setOpen] = useState(false);
   const base = `/admin/${slug}`;
 
-  // L'opérateur n'a que la configuration du snack (mise en place). Aucun lien vers la console depuis l'espace d'un snack.
-  // Le gérant a tout ce qu'il faut pour exploiter SON snack, de façon autonome (y compris relier son paiement, son domaine et ses e-mails : « Connexions »).
-  type Item = { href: string; label: string; icon: typeof Store; exact?: boolean; badge?: number };
-  const sections: { title: string | null; items: Item[] }[] =
-    role === 'operator'
-      ? [
-          {
-            title: null,
-            items: [
-              { href: `${base}/catalog`, label: 'Carte et règles', icon: UtensilsCrossed },
-              { href: `${base}/site`, label: 'Site & apparence', icon: Palette },
-              { href: `${base}/settings`, label: 'Réglages et paiements', icon: Settings },
-              { href: `${base}/legal`, label: 'Infos légales', icon: Scale },
-              { href: `${base}/team`, label: 'Équipe et comptes', icon: Users },
-              { href: `${base}/connections`, label: 'Connexions', icon: Plug },
-              { href: `${base}/mise-en-ligne`, label: 'Mise en ligne', icon: Rocket },
-            ],
-          },
-        ]
-      : [
-          {
-            title: 'Au quotidien',
-            items: [
-              { href: base, label: 'Vue d’ensemble', icon: LayoutDashboard, exact: true },
-              { href: `${base}/orders`, label: 'Commandes', icon: ReceiptText },
-              { href: `${base}/service-report`, label: 'Bilan du service', icon: ClipboardList },
-              { href: `${base}/reports`, label: 'Tendances', icon: BarChart3 },
-            ],
-          },
-          {
-            title: 'Ma carte',
-            items: [
-              { href: `${base}/catalog`, label: 'Produits et choix', icon: UtensilsCrossed },
-              { href: `${base}/promos`, label: 'Codes promo', icon: Tag },
-            ],
-          },
-          {
-            title: 'Mon site',
-            items: [
-              { href: `${base}/site`, label: 'Apparence et textes', icon: Palette },
-              { href: `${base}/announcements`, label: 'Annonces', icon: Megaphone },
-              { href: `${base}/share`, label: 'Partager (QR code)', icon: QrCode },
-            ],
-          },
-          {
-            title: 'Réglages',
-            items: [
-              { href: `${base}/settings`, label: 'Horaires et commandes', icon: Settings },
-              { href: `${base}/team`, label: 'Mon équipe', icon: Users },
-              { href: `${base}/connections`, label: 'Connexions', icon: Plug },
-              { href: `${base}/legal`, label: 'Infos légales', icon: Scale },
-              ...(status !== 'live' ? [{ href: `${base}/mise-en-ligne`, label: 'Mise en ligne', icon: Rocket }] : []),
-              { href: `/support/${slug}`, label: 'Aide et support', icon: LifeBuoy, badge: supportUnread },
-            ],
-          },
-        ];
+  // Le même menu pour tout le monde, pour s’y retrouver. Quand Winorder ouvre un snack, seule « Aide et support » manque
+  // (c’est la messagerie du snack vers Winorder). Aucun lien vers la console depuis l’espace d’un snack.
+  type Item = { href: string; label: string; icon: typeof Store; exact?: boolean; badge?: number; also?: string };
+  const operator = role === 'operator';
+  const sections: { title: string; items: Item[] }[] = [
+    {
+      title: 'Au quotidien',
+      items: [
+        { href: base, label: operator ? 'Vue d’ensemble' : 'Accueil', icon: LayoutDashboard, exact: true },
+        { href: `${base}/orders`, label: 'Commandes', icon: ReceiptText },
+        { href: `${base}/service-report`, label: operator ? 'Les chiffres' : 'Mes chiffres', icon: BarChart3, also: `${base}/reports` },
+      ],
+    },
+    {
+      title: 'Ma carte',
+      items: [
+        { href: `${base}/catalog`, label: 'Produits et choix', icon: UtensilsCrossed },
+        { href: `${base}/promos`, label: 'Codes promo', icon: Tag },
+      ],
+    },
+    {
+      title: 'Mon site',
+      items: [
+        { href: `${base}/site`, label: 'Apparence et textes', icon: Palette },
+        { href: `${base}/announcements`, label: 'Annonces', icon: Megaphone },
+        { href: `${base}/share`, label: 'Partager (QR code)', icon: QrCode },
+      ],
+    },
+    {
+      title: 'Réglages',
+      items: [
+        { href: `${base}/settings`, label: 'Horaires et commandes', icon: Settings },
+        { href: `${base}/team`, label: operator ? 'Équipe et comptes' : 'Mon équipe', icon: Users },
+        { href: `${base}/connections`, label: 'Paiement et domaine', icon: Plug },
+        { href: `${base}/legal`, label: 'Infos légales', icon: Scale },
+        ...(operator || status !== 'live' ? [{ href: `${base}/mise-en-ligne`, label: 'Mise en ligne', icon: Rocket }] : []),
+        ...(operator ? [] : [{ href: `/support/${slug}`, label: 'Aide et support', icon: LifeBuoy, badge: supportUnread }]),
+      ],
+    },
+  ];
+  // vu par Winorder, ce n’est pas « ma » carte ni « mon » site
+  const heading = (title: string) => (operator ? ({ 'Ma carte': 'La carte', 'Mon site': 'Le site' }[title] ?? title) : title);
 
-  const isActive = (item: { href: string; exact?: boolean }) =>
-    item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const isActive = (item: Item) =>
+    item.exact ? pathname === item.href : [item.href, item.also].some((h) => h && (pathname === h || pathname.startsWith(`${h}/`)));
 
   const links = (
     <>
       <nav className="flex-1 space-y-4" aria-label="Administration">
         {sections.map((section) => (
-          <div key={section.title ?? 'config'} className="space-y-0.5">
-            {section.title && <p className="px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">{section.title}</p>}
+          <div key={section.title} className="space-y-0.5">
+            <p className="px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">{heading(section.title)}</p>
             {section.items.map((item) => {
               const active = isActive(item);
               return (
@@ -123,23 +109,21 @@ export function AdminNav({
         ))}
       </nav>
       <div className="mt-6 space-y-1 border-t border-line pt-4">
-        {role !== 'operator' && (
-          <Link href={`/service/${slug}`} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
-            <MonitorSmartphone className="size-5" aria-hidden />
-            Écran de service
-          </Link>
-        )}
+        <Link href={`/service/${slug}`} className="mb-2 flex shrink-0 items-center justify-center gap-2 rounded-btn bg-accent px-4 py-3 text-[15px] font-extrabold text-accent-fg transition hover:opacity-90">
+          <MonitorSmartphone className="size-5" aria-hidden />
+          Lancer le service
+        </Link>
         <a href={`/fr/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
           <ExternalLink className="size-5" aria-hidden />
           Voir le site
         </a>
         {multi && role !== 'operator' && (
-          <Link href="/admin" className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
+          <Link href={`/admin?espace=${slug}`} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
             <ArrowLeftRight className="size-5" aria-hidden />
             Changer de snack
           </Link>
         )}
-        <Link href="/account" className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
+        <Link href={`/account?espace=${role === 'operator' ? 'winorder' : slug}`} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold text-ink/75 transition hover:bg-ink/[0.05] hover:text-ink">
           <UserCircle className="size-5" aria-hidden />
           Mon compte
         </Link>
@@ -160,6 +144,7 @@ export function AdminNav({
         <Store className="size-5" aria-hidden />
       </span>
       <div className="min-w-0">
+        <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">{role === 'operator' ? 'Réglage par Winorder' : 'Espace gérant'}</p>
         <p className="truncate text-[15px] font-extrabold leading-tight">{name}</p>
         <Badge tone={status === 'live' ? 'ok' : 'warn'} className="mt-1">
           {status === 'live' ? 'En ligne' : status === 'draft' ? 'Brouillon' : 'Hors ligne'}

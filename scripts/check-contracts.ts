@@ -3,6 +3,7 @@
  * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-contracts.ts
  * Crée un snack et des contrats de test, puis les supprime.
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

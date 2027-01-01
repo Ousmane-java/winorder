@@ -9,6 +9,8 @@ export type BoardOrder = {
   id: string;
   number: number;
   customerName: string;
+  /** donné par le client s'il le souhaite, « pour le prévenir en cas de problème » (espaces privés seulement) */
+  customerPhone: string | null;
   status: OrderStatus;
   paymentMethod: 'counter' | 'online';
   paymentStatus: string;
@@ -49,6 +51,7 @@ type OrderRow = {
   id: string;
   number: number;
   customer_name: string;
+  customer_phone: string | null;
   status: string;
   payment_method: string;
   payment_status: string;
@@ -69,6 +72,7 @@ export function toBoardOrder(o: OrderRow): BoardOrder {
     id: o.id,
     number: o.number,
     customerName: o.customer_name,
+    customerPhone: o.customer_phone || null,
     status: o.status as OrderStatus,
     paymentMethod: o.payment_method as 'counter' | 'online',
     paymentStatus: o.payment_status,
@@ -119,6 +123,7 @@ export async function loadBoardState(tenant: {
   await expireStaleOrders(tenant.id, tenant.counter_expiry_minutes);
 
   const select = '*, order_items(*)';
+  const since = new Date(Date.now() - 12 * 3600_000).toISOString();
   const [active, recent] = await Promise.all([
     admin
       .from('orders')
@@ -131,7 +136,8 @@ export async function loadBoardState(tenant: {
       .select(select)
       .eq('tenant_id', tenant.id)
       .in('status', ['completed', 'cancelled', 'expired'])
-      .gte('created_at', new Date(Date.now() - 12 * 3600_000).toISOString())
+      // passées récemment, ou passées à l’avance pour un retrait récent
+      .or(`created_at.gte.${since},scheduled_for.gte.${since}`)
       .order('created_at', { ascending: false })
       .limit(15),
   ]);

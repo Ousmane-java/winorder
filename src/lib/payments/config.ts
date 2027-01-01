@@ -14,6 +14,17 @@ export function paymentsMode(): PaymentsMode {
   return 'off';
 }
 
+/**
+ * Ce qu’un snack peut réellement proposer au client, ou `null` : on n’affiche jamais un paiement en ligne qui échouerait.
+ * - `stripe` : clés présentes ET compte Stripe du snack prêt à encaisser ;
+ * - `demo`   : snack de démonstration sans compte Stripe, fausse carte (seulement si PAYMENTS_MODE=demo).
+ */
+export function onlineProvider(isDemo: boolean, stripeReady: boolean): 'stripe' | 'demo' | null {
+  if (paymentsMode() === 'stripe' && stripeReady) return 'stripe';
+  if (isDemo && process.env.PAYMENTS_MODE === 'demo') return 'demo';
+  return null;
+}
+
 export const CURRENCY = 'eur';
 
 /** Une commande payée en ligne mais jamais réglée disparaît au bout de ce délai. */

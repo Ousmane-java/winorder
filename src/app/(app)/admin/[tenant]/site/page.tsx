@@ -9,7 +9,7 @@ import { SiteEditor } from '@/components/admin/site-editor';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Site & apparence' };
+export const metadata: Metadata = { title: 'Apparence et textes' };
 
 export default function SitePage(props: PageProps<'/admin/[tenant]/site'>) {
   return (
@@ -39,8 +39,8 @@ async function Site({ params }: Pick<PageProps<'/admin/[tenant]/site'>, 'params'
   return (
     <>
       <PageHeader
-        title={access.role === 'operator' ? 'Site & apparence' : 'Mon site'}
-        description="Couleurs, polices, logo, images et textes : le site de ton snack est à ton image, et chaque changement est visible tout de suite."
+        title="Apparence et textes"
+        description="Chaque changement est visible tout de suite."
       />
       <SiteEditor slug={slug} name={t.name} status={t.status} theme={t.theme} template={t.template} content={content} isOperator={access.role === 'operator'} />
     </>

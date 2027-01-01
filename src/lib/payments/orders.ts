@@ -1,6 +1,7 @@
 import 'server-only';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import { ONLINE_PAYMENT_WINDOW_MINUTES, paymentsMode } from './config';
+import { ONLINE_PAYMENT_WINDOW_MINUTES, onlineProvider } from './config';
+import { isStripeReady } from '@/lib/data/stripe-ready';
 import { cancelIntent, createIntent, publishableKey, refundIntent, retrieveIntent } from './stripe';
 
 export type PaymentSession =
@@ -18,6 +19,8 @@ type OrderRow = {
   payment_status: string;
   payment_provider: string | null;
   payment_intent_id: string | null;
+  /** passée pendant que le snack était fermé */
+  is_preorder: boolean;
   /** compte Stripe du snack sur lequel le paiement a été créé */
   payment_account: string | null;
   total_cents: number;
@@ -30,7 +33,7 @@ async function loadByToken(token: string): Promise<OrderRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
   const { data } = await admin()
     .from('orders')
-    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, total_cents, created_at')
+    .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, total_cents, created_at, is_preorder')
     .eq('public_token', token)
     .maybeSingle();
   return data;
@@ -55,15 +58,10 @@ export async function preparePayment(token: string): Promise<{ ok: true; session
     return { ok: false, error: 'closed' };
   }
 
-  const mode = paymentsMode();
-  if (mode === 'demo') {
-    if (!(await tenantIsDemo(order.tenant_id))) return { ok: false, error: 'unavailable' };
-    return { ok: true, session: { provider: 'demo', amountCents: order.total_cents } };
-  }
-  if (mode === 'off') return { ok: false, error: 'unavailable' };
-
   const { data: pay } = await admin().from('tenant_payments').select('*').eq('tenant_id', order.tenant_id).maybeSingle();
-  if (!pay?.stripe_account_id || !pay.charges_enabled) return { ok: false, error: 'unavailable' };
+  const provider = onlineProvider(await tenantIsDemo(order.tenant_id), Boolean(pay?.stripe_account_id && pay.charges_enabled));
+  if (provider === 'demo') return { ok: true, session: { provider: 'demo', amountCents: order.total_cents } };
+  if (!provider || !pay?.stripe_account_id) return { ok: false, error: 'unavailable' };
 
   const accountId = order.payment_account ?? pay.stripe_account_id;
   try {
@@ -151,9 +149,9 @@ export async function syncPayment(token: string): Promise<SyncStatus> {
 
 /** Paiement de démonstration : accepté ou refusé selon le numéro de carte de test. Le numéro n'est jamais conservé. */
 export async function payDemo(token: string, cardNumber: string): Promise<'paid' | 'declined' | 'invalid' | 'closed'> {
-  if (paymentsMode() !== 'demo') return 'closed';
   const order = await loadByToken(token);
-  if (order && !(await tenantIsDemo(order.tenant_id))) return 'closed';
+  // la fausse carte n’existe que pour un snack de démonstration sans compte Stripe
+  if (order && onlineProvider(await tenantIsDemo(order.tenant_id), await isStripeReady(order.tenant_id)) !== 'demo') return 'closed';
   if (!order || order.payment_method !== 'online' || order.status !== 'awaiting_payment' || order.payment_status !== 'unpaid') return 'closed';
   if (isStale(order)) {
     await expireOnlineOrder(order);
@@ -201,7 +199,8 @@ export async function refundOnlineOrder(orderId: string): Promise<boolean> {
     .eq('id', orderId)
     .maybeSingle();
   if (!o?.payment_intent_id) return false;
-  if (o.payment_provider === 'demo') return true;
+  // paiement simulé : rien à rendre chez Stripe
+  if (o.payment_provider === 'demo' || o.payment_intent_id.startsWith('demo_')) return true;
   try {
     await refundIntent(o.payment_intent_id, o.payment_account);
     return true;
@@ -215,8 +214,8 @@ export async function refundOnlineOrder(orderId: string): Promise<boolean> {
 export async function switchToCounter(token: string): Promise<'ok' | 'closed' | 'unavailable'> {
   const order = await loadByToken(token);
   if (!order || order.payment_method !== 'online' || order.status !== 'awaiting_payment' || order.payment_status !== 'unpaid') return 'closed';
-  const { data: tenant } = await admin().from('tenants').select('pay_counter_enabled').eq('id', order.tenant_id).maybeSingle();
-  if (!tenant?.pay_counter_enabled) return 'unavailable';
+  const { data: tenant } = await admin().from('tenants').select('pay_counter_enabled, preorder_counter_allowed').eq('id', order.tenant_id).maybeSingle();
+  if (!tenant?.pay_counter_enabled || (order.is_preorder && !tenant.preorder_counter_allowed)) return 'unavailable';
   const { data } = await admin()
     .from('orders')
     .update({ payment_method: 'counter', payment_provider: null })

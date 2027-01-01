@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
  * Composant d'affichage pur (aucun accès base) : il sert dans la console ET dans l'admin du snack.
  * Les liens de correction (`href`) viennent du registre `src/lib/golive`.
  */
-export function GoLivePanel({ results, showPassed = true, className }: { results: GoLiveResult[]; showPassed?: boolean; className?: string }) {
+export function GoLivePanel({ results, showPassed = true, live = false, className }: { results: GoLiveResult[]; showPassed?: boolean; live?: boolean; className?: string }) {
   const blockers = results.filter((r) => r.level === 'blocking' && !r.ok);
   const warnings = results.filter((r) => r.level === 'warning' && !r.ok);
   const passed = results.filter((r) => r.ok);
@@ -27,8 +27,8 @@ export function GoLivePanel({ results, showPassed = true, className }: { results
         {blockers.length === 0
           ? warnings.length === 0
             ? 'Tout est prêt : ce snack peut être mis en ligne.'
-            : `Prêt à être mis en ligne. ${warnings.length} point${warnings.length > 1 ? 's' : ''} à améliorer.`
-          : `${blockers.length} point${blockers.length > 1 ? 's' : ''} bloquant${blockers.length > 1 ? 's' : ''} à régler avant la mise en ligne.`}
+            : `${live ? '' : 'Prêt à être mis en ligne. '}${warnings.length} point${warnings.length > 1 ? 's' : ''} à améliorer.`
+          : `${blockers.length} point${blockers.length > 1 ? 's' : ''} bloquant${blockers.length > 1 ? 's' : ''} à régler${live ? '' : ' avant la mise en ligne'}.`}
       </p>
 
       <Section title="Bloquant" tone="danger" items={blockers} />

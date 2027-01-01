@@ -18,7 +18,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
     if (!orderId || !event.account) return null;
     const { data } = await admin
       .from('orders')
-      .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, total_cents, created_at')
+      .select('id, tenant_id, number, status, payment_method, payment_status, payment_provider, payment_intent_id, payment_account, total_cents, created_at, is_preorder')
       .eq('id', orderId)
       .maybeSingle();
     return data && data.payment_account === event.account && data.payment_intent_id === intent.id ? data : null;

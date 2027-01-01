@@ -4,7 +4,7 @@ import { Faq } from './faq';
 import { Hero } from './hero';
 import { LeadForm } from './lead-form';
 import { Rich } from './rich';
-import { Features, Footer, Growth, Pricing, Problem, Proof, RevealBlock, SectionHead, Steps, Strip } from './sections';
+import { Features, Footer, Growth, Pricing, Problem, Proof, RevealBlock, SectionHead, Steps } from './sections';
 import { StickyCta } from './sticky-cta';
 import { Tour } from './tour';
 
@@ -15,7 +15,6 @@ export function Home({ lang }: { lang: MkLocale }) {
     <>
       <main>
         <Hero t={t.hero} phone={t.phone} demoPath={t.demoPath} />
-        <Strip t={t.strip} />
         <Problem t={t.problem} />
 
         <section id="produit" className="py-24 md:py-32" aria-labelledby="tour-title">

@@ -1,5 +1,5 @@
 import 'server-only';
-import { paymentsMode } from '@/lib/payments/config';
+import { onlineProvider, paymentsMode } from '@/lib/payments/config';
 import { GOLIVE_CHECKS } from './checks';
 import type { Db, GoLiveCheck, GoLiveContext, GoLiveResult, GoLiveSummary } from './types';
 
@@ -44,7 +44,8 @@ export async function loadGoLiveContext(db: Db, tenantId: string): Promise<GoLiv
     activeCategories: categories.count ?? 0,
     managers,
     payments: payments.data ? { stripeAccountId: payments.data.stripe_account_id, chargesEnabled: Boolean(payments.data.charges_enabled) } : null,
-    paymentsMode: paymentsMode(),
+    // un snack de démonstration sans Stripe encaisse « pour de faux » : ce n’est pas un problème à corriger
+    paymentsMode: onlineProvider(Boolean(tenant.data.is_demo), Boolean(payments.data?.stripe_account_id && payments.data.charges_enabled)) === 'demo' ? 'demo' : paymentsMode(),
   };
 }
 

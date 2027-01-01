@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { asLocalized } from '@/lib/data/catalog';
 import { toPublicTenant } from '@/lib/data/tenant';
 import { parseClosures, todayIn } from '@/lib/service';
@@ -26,7 +26,7 @@ export default function AnnouncementsPage(props: PageProps<'/admin/[tenant]/anno
 
 async function Announcements({ params }: Pick<PageProps<'/admin/[tenant]/announcements'>, 'params'>) {
   const { tenant: slug } = await params;
-  const access = await requireOperational(slug, 'manager');
+  const access = await requireAccess(slug, 'manager');
   const t = toPublicTenant(access.tenant);
   const { data: unavailable } = await createSupabaseAdminClient()
     .from('products')
@@ -40,7 +40,7 @@ async function Announcements({ params }: Pick<PageProps<'/admin/[tenant]/announc
   };
   return (
     <>
-      <PageHeader title="Annonces" description="Tout ce qui change souvent et que tes clients doivent savoir : promo du jour, plat épuisé, congés. Visible tout de suite, en français et en anglais." />
+      <PageHeader title="Annonces" description="Messages à tes clients, congés et plats épuisés." />
       <div className="space-y-6">
         <AnnouncementsEditor slug={slug} initial={initial} />
         <ClosuresCard slug={slug} initial={parseClosures(t.closures)} today={todayIn(t.timezone)} />

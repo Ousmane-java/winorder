@@ -3,7 +3,7 @@ import type { Locale, Localized } from '@/i18n/config';
 import { DAY_KEYS, parseClosures, type Closure, type OpeningHours } from '@/lib/service';
 import { parseTheme, type Theme } from '@/lib/theme';
 import { resolveTemplate, type TemplateKey } from '@/lib/design/templates';
-import { paymentsMode } from '@/lib/payments/config';
+import { onlineProvider } from '@/lib/payments/config';
 import { asLocalized } from './catalog';
 import { parseContent, type SiteContent } from './content';
 import { parseDeliveryLinks, type DeliveryLink } from './delivery';
@@ -17,6 +17,10 @@ export type TenantSettings = {
   acceptTakeaway: boolean;
   acceptDineIn: boolean;
   payCounterEnabled: boolean;
+  /** commander quand le snack est fermé, pour son prochain jour d'ouverture */
+  preorderEnabled: boolean;
+  /** ces commandes à l'avance peuvent aussi se payer au comptoir (sinon en ligne seulement) */
+  preorderCounterAllowed: boolean;
   payOnlineEnabled: boolean;
   prepMinutes: number;
   extraMinutesPerOrder: number;
@@ -79,7 +83,7 @@ export function parseHours(raw: unknown): OpeningHours {
   return out;
 }
 
-export function toPublicTenant(row: TenantRow): PublicTenant {
+export function toPublicTenant(row: TenantRow, stripeReady = false): PublicTenant {
   return {
     id: row.id,
     slug: row.slug,
@@ -104,8 +108,8 @@ export function toPublicTenant(row: TenantRow): PublicTenant {
       acceptTakeaway: row.accept_takeaway,
       acceptDineIn: row.accept_dine_in,
       payCounterEnabled: row.pay_counter_enabled,
-      // actif seulement si le snack l'a activé ET que ce serveur sait encaisser (Stripe ou démo)
-      payOnlineEnabled: row.pay_online_enabled && (paymentsMode() === 'stripe' || (paymentsMode() === 'demo' && row.is_demo)),
+      // actif seulement si le snack l'a activé ET que l'argent peut vraiment être encaissé (ou simulé, pour la démo)
+      payOnlineEnabled: row.pay_online_enabled && onlineProvider(row.is_demo, stripeReady) !== null,
       prepMinutes: row.prep_minutes,
       extraMinutesPerOrder: row.extra_minutes_per_order,
       rushExtraMinutes: row.rush_extra_minutes,
@@ -116,6 +120,8 @@ export function toPublicTenant(row: TenantRow): PublicTenant {
       scheduleMinLeadMinutes: row.schedule_min_lead_minutes,
       scheduleCapacity: row.schedule_capacity,
       scheduleReleaseMinutes: row.schedule_release_minutes,
+      preorderEnabled: row.preorder_enabled,
+      preorderCounterAllowed: row.preorder_counter_allowed,
       tableMode: row.table_mode === 'required' || row.table_mode === 'optional' ? row.table_mode : 'off',
       tableCount: row.table_count,
       customerCancelWindowMinutes: row.customer_cancel_window_minutes,

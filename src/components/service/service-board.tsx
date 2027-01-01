@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BellRing, Check, ChefHat, Clock, Flame, History, LayoutDashboard, LifeBuoy, LogOut, PauseCircle, PlayCircle,
-  ShoppingBag, Utensils, Volume2, VolumeX, Wallet, WifiOff, Undo2, X, CalendarClock, Moon, Sun, MonitorOff,
+  ShoppingBag, Utensils, Volume2, VolumeX, Wallet, WifiOff, Undo2, X, CalendarClock, Moon, Sun, MonitorOff, Phone,
 } from 'lucide-react';
 import { signOut } from '@/app/actions/auth';
 import { advanceOrder, cancelOrder, loadBoard, revertOrder, setOrderingPaused, setRushMinutes } from '@/app/actions/service';
@@ -14,7 +14,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { cn, formatPrice } from '@/lib/utils';
 import { PAUSE_REASONS } from '@/lib/pause-reasons';
 import { isUpcoming } from '@/lib/schedule';
-import { formatClock } from '@/lib/service';
+import { formatClock, formatWhen } from '@/lib/service';
 import { Badge } from '@/components/ui/field';
 import { Sheet } from '@/components/ui/sheet';
 
@@ -41,7 +41,11 @@ type Tone = 'normal' | 'orange' | 'red';
  */
 function waitInfo(order: BoardOrder, now: number, orange: number, red: number): { tone: Tone; label: string } {
   const scheduled = order.scheduledFor ? Date.parse(order.scheduledFor) : null;
-  if (scheduled !== null && scheduled > now) return { tone: 'normal', label: `dans ${Math.ceil((scheduled - now) / 60_000)} min` };
+  if (scheduled !== null && scheduled > now) {
+    const left = Math.ceil((scheduled - now) / 60_000);
+    // commande du lendemain : « dans 11 h » se lit mieux que « dans 660 min »
+    return { tone: 'normal', label: left < 120 ? `dans ${left} min` : `dans ${Math.round(left / 60)} h` };
+  }
   const minutes = scheduled !== null ? Math.floor((now - scheduled) / 60_000) : minutesSince(order.createdAt, now);
   const tone: Tone = minutes >= red ? 'red' : minutes >= orange ? 'orange' : 'normal';
   const label = scheduled !== null ? (minutes < 1 ? 'à l’heure' : `${minutes} min de retard`) : minutes < 1 ? 'à l’instant' : `${minutes} min`;
@@ -495,22 +499,24 @@ export function ServiceBoard({
             >
               {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
             </button>
-            <Link
-              href={`/support/${slug}`}
-              aria-label="Aide et support Winorder"
-              className="relative inline-flex h-11 items-center gap-2 rounded-full border border-line bg-bg px-4 text-sm font-bold transition hover:border-ink/30"
-            >
-              <LifeBuoy className="size-4" aria-hidden />
-              <span className="hidden sm:inline">Aide</span>
-              {supportUnread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-extrabold leading-5 text-white">{supportUnread}</span>}
-            </Link>
+            {role !== 'operator' && (
+              <Link
+                href={`/support/${slug}`}
+                aria-label="Aide et support Winorder"
+                className="relative inline-flex h-11 items-center gap-2 rounded-full border border-line bg-bg px-4 text-sm font-bold transition hover:border-ink/30"
+              >
+                <LifeBuoy className="size-4" aria-hidden />
+                <span className="hidden sm:inline">Aide</span>
+                {supportUnread > 0 && <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-extrabold leading-5 text-white">{supportUnread}</span>}
+              </Link>
+            )}
             {role !== 'staff' && (
               <Link
                 href={`/admin/${slug}`}
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-bg px-4 text-sm font-bold transition hover:border-ink/30"
               >
                 <LayoutDashboard className="size-4" aria-hidden />
-                <span className="hidden sm:inline">Tableau de bord</span>
+                <span className="hidden sm:inline">{role === 'operator' ? 'Retour' : 'Tableau de bord'}</span>
               </Link>
             )}
             <form action={signOut}>
@@ -581,7 +587,7 @@ export function ServiceBoard({
                 order={order}
                 now={now}
                 isNew={fresh.has(order.id)}
-                canCancelPaid={role !== 'staff'}
+                canCancelPaid={role === 'manager'}
                 orange={board.ordering.orangeMinutes}
                 red={board.ordering.redMinutes}
                 timezone={board.timezone}
@@ -635,7 +641,7 @@ export function ServiceBoard({
                     order={order}
                     now={now}
                     isNew={fresh.has(order.id)}
-                    canCancelPaid={role !== 'staff'}
+                    canCancelPaid={role === 'manager'}
                     orange={board.ordering.orangeMinutes}
                     red={board.ordering.redMinutes}
                     timezone={board.timezone}
@@ -827,6 +833,12 @@ function OrderCard({
           </span>
         </div>
         <h3 className="mt-1 break-words text-3xl font-extrabold leading-tight tracking-tight">{order.customerName}</h3>
+        {order.customerPhone && (
+          <a href={`tel:${order.customerPhone.replace(/[^\d+]/g, '')}`} className="mt-0.5 inline-flex items-center gap-1.5 text-base font-bold text-accent">
+            <Phone className="size-4" aria-hidden />
+            {order.customerPhone}
+          </a>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-2 empty:hidden">
           {order.status !== 'awaiting_payment' && (
             <Badge tone={order.paymentMethod === 'online' ? 'ok' : order.status === 'ready' ? 'ok' : 'accent'} className="text-sm uppercase tracking-wide">
@@ -842,7 +854,7 @@ function OrderCard({
           {order.scheduledFor && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-0.5 text-lg font-extrabold text-accent-fg">
               <CalendarClock className="size-4" aria-hidden />
-              Pour {formatClock(new Date(order.scheduledFor), timezone, 'fr')}
+              Pour {formatWhen(new Date(order.scheduledFor), timezone, 'fr')}
             </span>
           )}
           {order.discountCents > 0 && (

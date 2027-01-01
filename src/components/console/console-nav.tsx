@@ -13,45 +13,75 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const items = [
-    { href: '/console', label: 'Vue d’ensemble', icon: LayoutDashboard, exact: true, badge: counts.critical > 0 ? { n: counts.critical, tone: 'danger' as const } : counts.alerts > 0 ? { n: counts.alerts, tone: 'warn' as const } : null },
-    { href: '/console/snacks', label: 'Snacks', icon: Store },
-    { href: '/console/payments', label: 'Paiements', icon: Banknote },
+  type Item = { href: string; label: string; icon: typeof Store; exact?: boolean; badge?: { n: number; tone: 'danger' | 'warn' } | null };
+  // Ce qui sert tous les jours est visible ; les réglages techniques sont rangés sous « Avancé ».
+  const sections: { title: string | null; items: Item[] }[] = [
+    {
+      title: null,
+      items: [
+        { href: '/console', label: 'Accueil', icon: LayoutDashboard, exact: true, badge: counts.critical > 0 ? { n: counts.critical, tone: 'danger' } : counts.alerts > 0 ? { n: counts.alerts, tone: 'warn' } : null },
+        { href: '/console/snacks', label: 'Mes snacks', icon: Store },
+      ],
+    },
+    {
+      title: 'Argent',
+      items: [
+        { href: '/console/billing', label: 'Abonnements', icon: Wallet },
+        { href: '/console/payments', label: 'Paiement en ligne', icon: Banknote },
+        { href: '/console/contracts', label: 'Contrats', icon: FileSignature },
+      ],
+    },
+    {
+      title: 'Messages',
+      items: [
+        { href: '/console/demandes', label: 'Demandes de démo', icon: Inbox, badge: counts.leads > 0 ? { n: counts.leads, tone: 'warn' } : null },
+        { href: '/console/support', label: 'Support', icon: LifeBuoy, badge: counts.support > 0 ? { n: counts.support, tone: 'danger' } : null },
+        { href: '/console/announcements', label: 'Annonces aux snacks', icon: Megaphone },
+      ],
+    },
+  ];
+  const advanced: Item[] = [
+    { href: '/console/users', label: 'Comptes', icon: Users },
+    { href: '/console/security', label: 'Sécurité', icon: ShieldCheck },
     { href: '/console/domains', label: 'Domaines', icon: Globe },
-    { href: '/console/contracts', label: 'Contrats', icon: FileSignature },
-    { href: '/console/billing', label: 'Facturation', icon: Wallet },
-    { href: '/console/support', label: 'Support', icon: LifeBuoy, badge: counts.support > 0 ? { n: counts.support, tone: 'danger' as const } : null },
-    { href: '/console/demandes', label: 'Demandes de démo', icon: Inbox, badge: counts.leads > 0 ? { n: counts.leads, tone: 'warn' as const } : null },
-    { href: '/console/announcements', label: 'Annonces', icon: Megaphone },
-    { href: '/console/users', label: 'Utilisateurs', icon: Users },
-    { href: '/console/security', label: 'Sécurité des comptes', icon: ShieldCheck },
-    { href: '/console/journal', label: 'Journal d’activité', icon: ScrollText },
     { href: '/console/emails', label: 'E-mails envoyés', icon: Mail },
+    { href: '/console/journal', label: 'Journal', icon: ScrollText },
     { href: '/console/system', label: 'Système', icon: Settings2 },
   ];
   const active = (i: { href: string; exact?: boolean }) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`));
 
+  const link = (item: Item) => {
+    const on = active(item);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={() => setOpen(false)}
+        aria-current={on ? 'page' : undefined}
+        className={cn('flex items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-semibold transition', on ? 'bg-accent-soft text-accent' : 'text-ink/75 hover:bg-ink/[0.05] hover:text-ink')}
+      >
+        <item.icon className="size-5 shrink-0" aria-hidden />
+        <span className="flex-1">{item.label}</span>
+        {item.badge && (
+          <span className={cn('grid min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-extrabold leading-5 text-white', item.badge.tone === 'danger' ? 'bg-danger' : 'bg-warn')}>{item.badge.n}</span>
+        )}
+      </Link>
+    );
+  };
+
   const body = (
     <>
-      <nav className="flex-1 space-y-1" aria-label="Console">
-        {items.map((item) => {
-          const on = active(item);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              aria-current={on ? 'page' : undefined}
-              className={cn('flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] font-semibold transition', on ? 'bg-accent-soft text-accent' : 'text-ink/75 hover:bg-ink/[0.05] hover:text-ink')}
-            >
-              <item.icon className="size-5 shrink-0" aria-hidden />
-              <span className="flex-1">{item.label}</span>
-              {item.badge && (
-                <span className={cn('grid min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-extrabold leading-5 text-white', item.badge.tone === 'danger' ? 'bg-danger' : 'bg-warn')}>{item.badge.n}</span>
-              )}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-4" aria-label="Console">
+        {sections.map((section) => (
+          <div key={section.title ?? 'accueil'} className="space-y-0.5">
+            {section.title && <p className="px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">{section.title}</p>}
+            {section.items.map(link)}
+          </div>
+        ))}
+        <details key={advanced.some(active) ? 'ouvert' : 'ferme'} open={advanced.some(active)}>
+          <summary className="cursor-pointer select-none px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-muted hover:text-ink">Avancé</summary>
+          <div className="mt-1 space-y-0.5">{advanced.map(link)}</div>
+        </details>
       </nav>
       <div className="mt-6 space-y-1 border-t border-line pt-4">
         <form action={signOut}>
@@ -77,13 +107,13 @@ export function ConsoleNav({ email, counts }: { email: string; counts: NavCounts
         </button>
       </div>
       {open && <div className="anim-fade fixed inset-x-0 bottom-0 top-[57px] z-20 flex flex-col overflow-y-auto bg-surface p-4 lg:hidden">{body}</div>}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface p-4 lg:flex print:hidden">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface p-4 lg:flex print:hidden">
         <div className="mb-6 px-2 pt-1">
           <p className="flex items-center gap-2 text-lg font-extrabold">
             <Bell className="size-5 text-accent" aria-hidden />
             Console Winorder
           </p>
-          <p className="mt-0.5 text-xs font-semibold text-muted">Opérateur · toute la plateforme</p>
+          <p className="mt-0.5 text-xs font-semibold text-muted">Votre espace · tous les snacks</p>
         </div>
         {body}
       </aside>

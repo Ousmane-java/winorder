@@ -55,7 +55,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
 
         {lines.length === 0 ? (
           <div className="grid place-items-center gap-3 py-16 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent">
+            <span className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent-ink">
               <ShoppingBag className="size-7" aria-hidden />
             </span>
             <p className="heading text-xl">{dict.cart.empty}</p>
@@ -118,7 +118,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
                     <button
                       type="button"
                       onClick={() => openProduct(line.product.id, line.id)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent-soft"
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-soft"
                     >
                       <Pencil className="size-3.5" aria-hidden />
                       {dict.cart.edit}
@@ -139,7 +139,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
                 <span className="text-muted">{dict.mode.current} :</span>{' '}
                 <strong className="font-bold">{mode === 'dine_in' ? dict.mode.dineIn : dict.mode.takeaway}</strong>
               </span>
-              <button type="button" onClick={openChooser} className="rounded-full border border-line px-3 py-1 font-bold text-accent transition hover:border-accent">
+              <button type="button" onClick={openChooser} className="rounded-full border border-line px-3 py-1 font-bold text-accent-ink transition hover:border-accent">
                 {dict.mode.change}
               </button>
             </div>

@@ -4,18 +4,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { countUnreadTickets, loadAlerts, loadBilling, loadBillingOverview, loadTenantSummaries } from '@/lib/data/platform';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import { SCREEN_SILENCE_MS } from '@/lib/service';
 import { euro } from '@/components/admin/charts';
 import { PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 import { LiveRefresh } from '@/components/console/live';
 import { SnackTable } from '@/components/console/snack-table';
-import { AlertList, isRecent } from '@/components/console/ui';
+import { AlertList } from '@/components/console/ui';
 import { Badge } from '@/components/ui/field';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Vue d’ensemble' };
+export const metadata: Metadata = { title: 'Accueil' };
 
 export default function ConsoleHome() {
   return (
@@ -37,18 +36,13 @@ async function Overview() {
   ]);
   const critical = alerts.filter((a) => a.severity === 'critical').length;
   const by = (status: string) => tenants.filter((t) => t.status === status).length;
-  const live = tenants.filter((t) => t.status === 'live' && !t.isDemo);
-  const connected = live.filter((t) => isRecent(t.screenSeenAt, SCREEN_SILENCE_MS)).length;
   const commission = tenants.reduce((n, t) => n + t.feeCents, 0);
   const newLeads = leads.count ?? 0;
+  const todo = tickets.operator + newLeads;
 
   return (
     <>
-      <PageHeader
-        title="Tour de contrôle"
-        description="L’état de la plateforme et ce qui demande ton action. Les commandes et les clients restent chez chaque snack."
-        actions={<LiveRefresh seconds={15} />}
-      />
+      <PageHeader title="Accueil" actions={<LiveRefresh seconds={15} />} />
 
       <section aria-label="Problèmes en direct" className="mb-8">
         <h2 className="mb-3 flex items-center gap-2 text-base font-bold">
@@ -60,19 +54,15 @@ async function Overview() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Snacks en ligne" value={String(by('live'))} hint={`${by('pending_review')} à valider · ${by('draft') + by('configuring')} en préparation`} />
-        <Stat label="Écrans de service allumés" value={`${connected} / ${live.length}`} hint="snacks en ligne, hors démo" />
-        <Stat label="Messages à lire" value={String(tickets.operator)} hint="support des snacks" tone={tickets.operator > 0 ? 'down' : 'neutral'} />
-        <Stat label="Demandes de démo" value={String(newLeads)} hint={newLeads > 0 ? 'réponse promise sous 24 h' : 'tout est traité'} tone={newLeads > 0 ? 'down' : 'neutral'} />
-        <Stat label="Abonnements par mois" value={euro(money.mrrCents)} hint="ce que les snacks te paient" />
-        <Stat label="Encaissé ce mois" value={euro(money.collectedMonthCents)} hint="abonnements et mises en place reçus" />
-        <Stat label="Échéances en retard" value={euro(money.overdueCents)} hint={money.overdueCents > 0 ? 'à relancer' : 'aucun retard'} tone={money.overdueCents > 0 ? 'down' : 'neutral'} />
-        <Stat label="Commission en ligne" value={euro(commission)} hint="30 derniers jours" />
+        <Stat label="Snacks en ligne" value={String(by('live'))} hint={`${by('draft') + by('configuring') + by('pending_review')} en préparation`} />
+        <Stat label="À traiter" value={String(todo)} hint={todo > 0 ? `${tickets.operator} message(s) · ${newLeads} demande(s) de démo` : 'tout est à jour'} tone={todo > 0 ? 'down' : 'neutral'} />
+        <Stat label="Mes revenus" value={euro(money.mrrCents)} hint={`abonnements par mois · + ${euro(commission)} de commission (30 j)`} />
+        <Stat label="En retard" value={euro(money.overdueCents)} hint={money.overdueCents > 0 ? 'à relancer' : 'aucun retard'} tone={money.overdueCents > 0 ? 'down' : 'neutral'} />
       </div>
 
       <div className="mt-8">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Tes snacks</h2>
+          <h2 className="text-base font-bold">Mes snacks</h2>
           <Link href="/console/snacks/new" className="text-sm font-bold text-accent hover:underline">+ Nouveau snack</Link>
         </div>
         <SnackTable rows={tenants.filter((t) => t.status !== 'archived')} billing={billing} />

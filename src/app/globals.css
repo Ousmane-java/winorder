@@ -305,12 +305,9 @@ select {
 /* entrée du héros : CSS pur, ne dépend d'aucun script */
 @keyframes mz-in { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 @keyframes mz-zoom { from { transform: scale(1.08); } to { transform: scale(1); } }
-@keyframes mz-marquee { to { transform: translateX(-50%); } }
 @keyframes mz-line { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 .mz-in { animation: mz-in 1s var(--ease-out) both; animation-delay: var(--d, 0ms); }
 .mz-zoom { animation: mz-zoom 2.4s var(--ease-out) both; }
-.mz-marquee { animation: mz-marquee 46s linear infinite; }
-.mz-marquee-wrap:hover .mz-marquee { animation-play-state: paused; }
 .mz-line { animation: mz-line 2.2s ease-in-out infinite; }
 
 /* barre de défilement des carrousels : masquée, le défilement reste au doigt et aux flèches */
@@ -325,7 +322,7 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mz-in, .mz-zoom, .mz-marquee, .mz-line { animation: none !important; }
+  .mz-in, .mz-zoom, .mz-line { animation: none !important; }
   .mz-rv { transition: none; }
 }
 

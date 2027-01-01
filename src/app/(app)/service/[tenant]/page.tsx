@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
+import { auditAccess } from '@/lib/audit';
 import { loadBoardState } from '@/lib/data/board';
 import { activeAnnouncementsFor, countTenantUnread } from '@/lib/data/platform';
 import { AnnouncementBanner } from '@/components/announcement-banner';
@@ -21,7 +22,9 @@ export default function ServicePage(props: PageProps<'/service/[tenant]'>) {
 
 async function Service({ params }: Pick<PageProps<'/service/[tenant]'>, 'params'>) {
   const { tenant: slug } = await params;
-  const access = await requireOperational(slug, 'staff');
+  const access = await requireAccess(slug, 'staff');
+  // Winorder peut lancer l’écran d’un snack : chaque ouverture est inscrite au journal
+  if (access.role === 'operator') await auditAccess(access, 'service.opened');
   const [initial, announcements, supportUnread] = await Promise.all([loadBoardState(access.tenant), activeAnnouncementsFor(access.tenant.id), countTenantUnread(access.tenant.id)]);
   return (
     <>

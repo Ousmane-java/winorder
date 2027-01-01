@@ -8,6 +8,8 @@
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // application
   'admin', 'service', 'console', 'account', 'support', 'login', 'logout', 'auth', 'api', 'new', 'modele-carte', 'import', 'demo-template',
+  // noms des espaces de connexion (voir src/lib/supabase/space.ts)
+  'compte', 'reinit', 'auto',
   // langues et pages du site de la plateforme
   'fr', 'en', 'mentions-legales', 'confidentialite', 'cgv', 'cgu', 'tarifs', 'contact', 'robots', 'sitemap', 'favicon', 'icon',
   // sous-domaines techniques et de confiance

@@ -33,7 +33,7 @@ async function Legal({ params }: Pick<PageProps<'/admin/[tenant]/legal'>, 'param
     <>
       <PageHeader
         title="Infos légales"
-        description="Ton identité de commerçant, ton médiateur et tes conditions de vente. Elles alimentent les pages « Mentions légales », « CGV », « Confidentialité » et « Allergènes » de ton site."
+        description="Utilisées dans les pages légales de ton site."
       />
       <LegalEditor slug={slug} legal={legal} checks={checks.map(({ id, label, level, ok, hint, href }) => ({ id, label, level, ok, hint, href }))} retentionDays={retentionDays()} undeclared={undeclared ?? 0} />
     </>

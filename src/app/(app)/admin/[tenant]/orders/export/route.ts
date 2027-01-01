@@ -15,7 +15,7 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
   await connection();
   const { tenant: slug } = await ctx.params;
   const access = await getAccess(slug);
-  // les chiffres et commandes d'un snack ne sortent jamais vers l'opérateur depuis son espace
+  // le fichier des commandes (prénoms et téléphones des clients) ne se télécharge pas depuis le compte Winorder
   if (access?.role === 'operator') return new Response('Non autorisé', { status: 403 });
   if (!access || !atLeast(access.role, 'manager')) return new Response('Forbidden', { status: 403 });
 
@@ -25,7 +25,7 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
   if (truncated) return new Response('Trop de commandes pour un seul export : réduis la période.', { status: 413 });
   const tz = access.tenant.timezone;
 
-  const header = ['Numéro', 'Date', 'Heure', 'Prénom', 'Mode', 'Paiement', 'Statut paiement', 'Statut', 'Articles', 'Code promo', 'Remise (€)', 'Total (€)', 'Encaissé (€)'];
+  const header = ['Numéro', 'Date', 'Heure', 'Prénom', 'Téléphone', 'Mode', 'Paiement', 'Statut paiement', 'Statut', 'Articles', 'Code promo', 'Remise (€)', 'Total (€)', 'Encaissé (€)'];
   let collectedCents = 0;
   let discountCents = 0;
   let totalCents = 0;
@@ -39,6 +39,7 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
       o.businessDate,
       formatClock(new Date(o.createdAt), tz, 'fr'),
       o.customerName,
+      o.customerPhone ?? '',
       o.diningMode === 'dine_in' ? 'Sur place' : 'À emporter',
       o.paymentMethod === 'online' ? 'En ligne' : 'Comptoir',
       o.paymentStatus,
@@ -52,6 +53,6 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/o
       .map(csvCell)
       .join(';');
   });
-  const totalLine = ['Total', '', '', '', '', '', '', '', rows.length + ' commande' + (rows.length > 1 ? 's' : ''), '', csvEuros(discountCents), csvEuros(totalCents), csvEuros(collectedCents)].map(csvCell).join(';');
+  const totalLine = ['Total', '', '', '', '', '', '', '', '', rows.length + ' commande' + (rows.length > 1 ? 's' : ''), '', csvEuros(discountCents), csvEuros(totalCents), csvEuros(collectedCents)].map(csvCell).join(';');
   return csvResponse([header.map(csvCell).join(';'), ...lines, totalLine].join('\r\n'), 'commandes-' + slug + '.csv');
 }

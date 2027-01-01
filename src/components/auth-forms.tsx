@@ -72,7 +72,7 @@ export function ResetForm() {
   );
 }
 
-export function AccountForm({ forced }: { forced: boolean }) {
+export function AccountForm({ forced, home }: { forced: boolean; home: string }) {
   const [state, action, pending] = useActionState(changePassword, initial);
   return (
     <form action={action} className="space-y-4 rounded-card border border-line bg-surface p-6 shadow-sm">
@@ -89,7 +89,7 @@ export function AccountForm({ forced }: { forced: boolean }) {
         <p role="status" className="flex items-center gap-2 rounded-[10px] bg-ok-soft px-3 py-2.5 text-sm font-semibold text-ok">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden />
           Mot de passe changé.{' '}
-          <Link href="/admin" className="underline underline-offset-4">Continuer</Link>
+          <Link href={home} className="underline underline-offset-4">Continuer</Link>
         </p>
       )}
       <Button type="submit" full size="lg" loading={pending}>Changer mon mot de passe</Button>

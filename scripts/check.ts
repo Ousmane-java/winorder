@@ -2,6 +2,7 @@
  * Vérifications automatiques (base LOCALE) : règles de prix et isolation entre snacks.
  * Lancer : npm run check
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';

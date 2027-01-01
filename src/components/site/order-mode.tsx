@@ -7,7 +7,7 @@ import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import { platformName } from '@/lib/data/delivery';
 import type { ServiceInfo } from '@/lib/data/service-info';
-import { formatTimeString, formatYmd } from '@/lib/service';
+import { formatTimeString, formatWhen, formatYmd } from '@/lib/service';
 import { haptic } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { buttonClasses } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import { useSite, type OrderMode } from './site-context';
 /** Le texte qui explique pourquoi on ne peut pas commander (raison écrite par le snack, ou texte par défaut). */
 function useBlockedText() {
   const { dict, locale, service } = useSite();
-  if (!service || service.state === 'open') return null;
+  if (!service || service.state === 'open' || service.preorder) return null;
   const paused = service.state === 'paused';
   const title = paused ? dict.blocked.pausedTitle : dict.blocked.closedTitle;
   let detail: string;
@@ -41,12 +41,22 @@ function nextOpening(service: ServiceInfo, dict: ReturnType<typeof useSite>['dic
 export function OrderingNotice() {
   const blocked = useBlockedText();
   const pathname = usePathname();
+  const { dict, locale, service, tenant } = useSite();
   // sur le suivi d'une commande déjà passée, ce bandeau n'a pas lieu d'être
-  if (!blocked || pathname.includes('/order/')) return null;
+  if (pathname.includes('/order/')) return null;
+  if (service?.preorder) {
+    return (
+      <div role="status" className="border-b border-accent/30 bg-accent-soft px-4 py-2.5 text-center text-sm font-semibold text-accent-ink">
+        <span className="block font-extrabold sm:inline">{dict.blocked.closedTitle}</span>
+        <span className="block font-medium sm:ml-2 sm:inline">{fmt(dict.blocked.preorder, { when: formatWhen(new Date(service.preorder.firstSlot), tenant.timezone, locale) })}</span>
+      </div>
+    );
+  }
+  if (!blocked) return null;
   return (
     <div role="status" className={cn('border-b px-4 py-2.5 text-center text-sm font-semibold', blocked.paused ? 'border-warn/30 bg-warn-soft text-warn' : 'border-line bg-ink/[0.06] text-ink')}>
-      <span className="font-extrabold">{blocked.title}</span>
-      <span className="ml-2 font-medium">{blocked.detail}</span>
+      <span className="block font-extrabold sm:inline">{blocked.title}</span>
+      <span className="block font-medium sm:ml-2 sm:inline">{blocked.detail}</span>
     </div>
   );
 }
@@ -129,14 +139,14 @@ function Chooser() {
                   selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-accent',
                 )}
               >
-                <span className={cn('grid size-14 shrink-0 place-items-center rounded-full transition', selected ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent group-hover:bg-accent group-hover:text-accent-fg')}>
+                <span className={cn('grid size-14 shrink-0 place-items-center rounded-full transition', selected ? 'bg-accent text-accent-fg' : 'bg-accent-soft text-accent-ink group-hover:bg-accent group-hover:text-accent-fg')}>
                   <Icon className="size-6" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[18px] font-bold leading-tight">{title}</span>
                   <span className="mt-0.5 block text-sm leading-snug text-muted">{hint}</span>
                 </span>
-                <ArrowRight className="size-5 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden />
+                <ArrowRight className="size-5 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent-ink" aria-hidden />
               </button>
             </li>
           );
@@ -169,12 +179,12 @@ export function DeliveryPlatforms({ onBack, embedded = false }: { onBack?: () =>
               className="group flex items-center justify-between gap-4 rounded-card border-2 border-line bg-surface p-4 transition hover:border-accent active:scale-[0.99]"
             >
               <span className="flex items-center gap-3.5">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
                   <Bike className="size-5" aria-hidden />
                 </span>
                 <span className="text-[17px] font-bold">{platformName(link)}</span>
               </span>
-              <ArrowUpRight className="size-5 text-muted transition group-hover:text-accent" aria-hidden />
+              <ArrowUpRight className="size-5 text-muted transition group-hover:text-accent-ink" aria-hidden />
             </a>
           </li>
         ))}

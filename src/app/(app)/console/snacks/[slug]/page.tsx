@@ -3,7 +3,7 @@ import { connection } from 'next/server';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Check, Download, ExternalLink, FileSignature, FileUp, Palette, Settings, UtensilsCrossed, Users, Wallet } from 'lucide-react';
+import { BarChart3, Check, Download, ExternalLink, FileSignature, FileUp, MonitorSmartphone, Palette, Plug, Rocket, Scale, Settings, UtensilsCrossed, Users } from 'lucide-react';
 import { loadAlerts, loadAudit, loadTenantDetail, loadTenantSummaries, loadTickets } from '@/lib/data/platform';
 import { parseDeliveryLinks, platformName } from '@/lib/data/delivery';
 import { parseHours } from '@/lib/data/tenant';
@@ -25,6 +25,7 @@ import { SnackControls } from '@/components/console/snack-controls';
 import { ResendInvite } from '@/components/console/invite-box';
 import { AlertList, TenantStatus, ago, isRecent } from '@/components/console/ui';
 import { BILLING_STATUS } from '@/components/console/snack-table';
+import { auditLabel } from '@/lib/audit-labels';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
@@ -57,13 +58,15 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
     loadStatusHistory(admin, row.id, 15),
   ]);
   const s = summaries.find((t) => t.id === row.id)!;
-  const mine = alerts.filter((a) => a.tenantSlug === slug);
   const hours = parseHours(row.opening_hours);
   const links = parseDeliveryLinks(row.delivery_links);
   const theme = parseTheme(row.theme);
   const pauseText = row.pause_message && typeof row.pause_message === 'object' ? ((row.pause_message as { fr?: string }).fr ?? null) : null;
   const screenOk = isRecent(row.service_last_seen_at, SCREEN_SILENCE_MS);
   const goLiveSummary = summarizeGoLive(goLive);
+  const live = row.status === 'live';
+  // un snack en ligne avec des points bloquants les voit dans « À corriger » : on ne répète pas l’alerte Stripe
+  const mine = alerts.filter((a) => a.tenantSlug === slug && !(live && !goLiveSummary.ready && a.id.startsWith('stripe-')));
   const resumable = (row.status === 'draft' || row.status === 'configuring') && onboarding && onboarding.currentStep !== 'done';
   return (
     <>
@@ -73,6 +76,8 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         actions={
           <>
             <LiveRefresh seconds={20} />
+            <Link href={`/admin/${slug}/service-report`} className={buttonClasses('secondary', 'sm')}><BarChart3 className="size-4" aria-hidden />Chiffres</Link>
+            <Link href={`/service/${slug}`} className={buttonClasses('primary', 'sm')}><MonitorSmartphone className="size-4" aria-hidden />Lancer le service</Link>
             {resumable && <Link href={`/console/snacks/new?slug=${slug}`} className={buttonClasses('primary', 'sm')}>Continuer la création</Link>}
             <a href={`/fr/${slug}`} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'sm')}><ExternalLink className="size-4" aria-hidden />Site</a>
             {!row.is_demo && <Link href={`/console/contracts/new?snack=${slug}`} className={buttonClasses('secondary', 'sm')}><FileSignature className="size-4" aria-hidden />Contrat</Link>}
@@ -84,9 +89,35 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         <TenantStatus status={row.status} />
         {row.status === 'live' && !row.ordering_enabled && <Badge tone="warn">Commandes en pause</Badge>}
         {row.status === 'live' && (screenOk ? <Badge tone="ok">Écran de service connecté</Badge> : <Badge tone="danger">Écran déconnecté · {row.service_last_seen_at ? ago(row.service_last_seen_at) : 'jamais ouvert'}</Badge>)}
-        <Badge tone={row.pay_online_enabled ? (s.chargesEnabled ? 'ok' : 'warn') : 'neutral'}>{row.pay_online_enabled ? (s.chargesEnabled ? 'Paiement en ligne prêt' : 'Paiement en ligne à configurer') : 'Paiement au comptoir seulement'}</Badge>
+        <Badge tone={!row.pay_online_enabled || s.simulatedPayment ? 'neutral' : s.chargesEnabled ? 'ok' : 'warn'}>{!row.pay_online_enabled ? 'Paiement au comptoir seulement' : s.simulatedPayment ? 'Paiement simulé (démo)' : s.chargesEnabled ? 'Paiement en ligne prêt' : 'Paiement en ligne à configurer'}</Badge>
         <Badge tone="neutral">{detail.members.length} compte(s) rattaché(s)</Badge>
       </div>
+
+      <Card
+        title="Configurer ce snack"
+                className="mb-6"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            [`/admin/${slug}/catalog`, 'Carte et prix', UtensilsCrossed],
+            [`/admin/${slug}/site`, 'Apparence et textes', Palette],
+            [`/admin/${slug}/settings`, 'Horaires et paiement', Settings],
+            [`/admin/${slug}/team`, 'Comptes (gérant, équipe)', Users],
+            [`/admin/${slug}/legal`, 'Infos légales', Scale],
+            [`/admin/${slug}/connections`, 'Stripe et domaine', Plug],
+            [`/admin/${slug}/mise-en-ligne`, 'Mise en ligne', Rocket],
+            [`/console/snacks/${slug}/import`, 'Importer la carte (CSV)', FileUp],
+          ].map(([href, label, Icon]) => {
+            const I = Icon as typeof Settings;
+            return (
+              <Link key={href as string} href={href as string} className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3.5 text-[15px] font-bold transition hover:border-accent hover:text-accent">
+                <I className="size-5 shrink-0" aria-hidden />
+                {label as string}
+              </Link>
+            );
+          })}
+        </div>
+      </Card>
 
       {!row.ordering_enabled && (
         <p className="mb-6 rounded-card border border-warn/40 bg-warn-soft px-4 py-3.5 text-[15px] text-warn">
@@ -101,20 +132,38 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {(!live || !goLiveSummary.ready) && (
+        <div className="mb-6">
+          <Card title={live ? 'À corriger' : 'Prêt à publier ?'}>
+            <GoLivePanel results={goLive} live={live} />
+          </Card>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Stat label="Abonnement" value={detail.billing && detail.billing.status !== 'none' ? euro(detail.billing.monthlyCents + detail.billing.marketingCents) : '—'} hint={detail.billing && detail.billing.status !== 'none' ? `par mois · ${BILLING_STATUS[detail.billing.status]}` : 'non renseigné'} />
         <Stat label="Prochaine échéance" value={detail.billing?.nextBillingAt ? new Date(detail.billing.nextBillingAt).toLocaleDateString('fr-FR') : '—'} />
         <Stat label="Ma commission (30 j)" value={euro(s.feeCents)} hint={`tarif : ${feeLabel(s.feeBps, s.feeFixedCents)}`} />
-        <Stat label="Dernière activité" value={ago(s.lastOrderAt)} hint="dernière commande reçue, sans détail" />
       </div>
 
-      <div className="mt-6">
-        <Card title="Prêt à publier ?" description={goLiveSummary.ready ? 'Aucun point bloquant.' : `${goLiveSummary.blockers.length} point(s) bloquant(s) à régler.`}>
-          <GoLivePanel results={goLive} />
-        </Card>
-      </div>
+      <Card title="Contrôles" className="mt-6">
+        <SnackControls slug={slug} status={row.status} orderingEnabled={row.ordering_enabled} isDemo={row.is_demo} />
+      </Card>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      {tickets.length > 0 && (
+      <Card title="Messages de ce snack" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} className="mt-6" padded={false}>
+        <ul className="divide-y divide-line">
+          {tickets.map((k) => (
+            <li key={k.id}><Link href={`/console/support/${k.id}`} className="flex items-center gap-3 px-5 py-3 text-[14.5px] hover:bg-bg/60"><span className="min-w-0 flex-1 truncate font-semibold">{k.subject}</span>{k.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}<span className="text-xs text-muted">{ago(k.updatedAt)}</span></Link></li>
+          ))}
+        </ul>
+      </Card>
+      )}
+
+      <details className="mt-6 rounded-card border border-line bg-surface">
+        <summary className="cursor-pointer select-none px-5 py-4 text-base font-bold">Tous les détails de ce snack</summary>
+        <div className="border-t border-line bg-bg/40 p-4">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Mise en place" description={onboarding ? 'Avancement de l’assistant de création.' : 'Créé avant l’assistant : voir les points de contrôle.'}>
           {onboarding ? (
             <ol className="space-y-2.5">
@@ -236,55 +285,20 @@ async function Snack({ params }: Pick<PageProps<'/console/snacks/[slug]'>, 'para
         </Card>
       </div>
 
-      <Card
-        title="Configuration du snack"
-        description="La mise en place que tu fais pour lui. Son écran de service, ses commandes, ses clients et ses chiffres restent réservés à son équipe."
-        className="mt-6"
-      >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {[
-            [`/admin/${slug}/catalog`, 'Carte et règles', UtensilsCrossed],
-            [`/admin/${slug}/site`, 'Site et apparence', Palette],
-            [`/admin/${slug}/settings`, 'Réglages et paiements', Wallet],
-            [`/admin/${slug}/team`, 'Équipe et comptes', Users],
-            [`/console/snacks/${slug}/import`, 'Importer la carte (CSV)', FileUp],
-          ].map(([href, label, Icon]) => {
-            const I = Icon as typeof Settings;
-            return (
-              <Link key={href as string} href={href as string} className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3.5 text-[15px] font-bold transition hover:border-accent hover:text-accent">
-                <I className="size-5 shrink-0" aria-hidden />
-                {label as string}
-              </Link>
-            );
-          })}
-        </div>
-      </Card>
-
-      <Card title="Contrôles" description="Ce que tu peux faire sur ce snack, tout est journalisé." className="mt-6">
-        <SnackControls slug={slug} status={row.status} orderingEnabled={row.ordering_enabled} isDemo={row.is_demo} />
-      </Card>
-
-      <Card title="Conversations support ouvertes" actions={<Link href="/console/support" className="text-sm font-bold text-accent hover:underline">Support</Link>} className="mt-6" padded={false}>
-        <ul className="divide-y divide-line">
-          {tickets.length === 0 && <li className="p-5 text-sm text-muted">Aucune conversation ouverte.</li>}
-          {tickets.map((k) => (
-            <li key={k.id}><Link href={`/console/support/${k.id}`} className="flex items-center gap-3 px-5 py-3 text-[14.5px] hover:bg-bg/60"><span className="min-w-0 flex-1 truncate font-semibold">{k.subject}</span>{k.priority === 'urgent' && <Badge tone="danger">Urgent</Badge>}<span className="text-xs text-muted">{ago(k.updatedAt)}</span></Link></li>
-          ))}
-        </ul>
-      </Card>
-
       <Card title="Activité récente de ce snack" actions={<Link href={`/console/journal?tenant=${slug}`} className="text-sm font-bold text-accent hover:underline">Journal complet</Link>} className="mt-6" padded={false}>
         <ul className="divide-y divide-line">
           {audit.length === 0 && <li className="p-5 text-sm text-muted">Aucune activité enregistrée.</li>}
           {audit.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 px-5 py-2.5 text-sm">
-              <code className="rounded bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold">{a.action}</code>
+              <span className="font-semibold">{auditLabel(a.action)}</span>
               <span className="min-w-0 flex-1 truncate text-muted">{a.actor ?? 'système'}</span>
               <span className="text-xs text-muted">{ago(a.at)}</span>
             </li>
           ))}
         </ul>
       </Card>
+        </div>
+      </details>
     </>
   );
 }

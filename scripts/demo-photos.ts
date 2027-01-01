@@ -3,6 +3,7 @@
  * et les rattache aux produits, aux choix de menu et à la couverture. Sources et licences : demo-photos/CREDITS.md.
  * Appelé à la fin de `npm run seed` ; seul : npx tsx --env-file=.env.local scripts/demo-photos.ts
  */
+import './local-only';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';

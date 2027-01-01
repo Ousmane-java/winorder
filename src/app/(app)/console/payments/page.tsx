@@ -34,7 +34,7 @@ async function Payments() {
   const offered = rows.filter((t) => t.payOnlineEnabled);
   return (
     <>
-      <PageHeader title="Paiements" description="Qui peut être payé en ligne, et ta commission. L’argent des ventes va directement sur le compte Stripe de chaque snack." />
+      <PageHeader title="Paiement en ligne" description="L’argent des ventes va directement à chaque snack." />
       {mode !== 'stripe' && (
         <p className="mb-6 flex items-start gap-3 rounded-card border border-warn/40 bg-warn-soft px-4 py-3.5 text-[15px] font-semibold text-warn">
           {mode === 'demo' ? <TestTube2 className="mt-0.5 size-5 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />}

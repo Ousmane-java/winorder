@@ -25,7 +25,7 @@ async function Users() {
   const [me, users] = await Promise.all([requireOperator(), loadUsers()]);
   return (
     <>
-      <PageHeader title="Utilisateurs" description="Tous les comptes de la plateforme : qui a accès à quoi, dernière connexion, et ce que tu peux faire." />
+      <PageHeader title="Comptes" />
       <Card padded={false}>
         <ul className="divide-y divide-line">
           {users.map((u) => (

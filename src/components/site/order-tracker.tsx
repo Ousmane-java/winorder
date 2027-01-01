@@ -6,7 +6,7 @@ import { Bell, CalendarClock, ChefHat, Clock, Hourglass, Phone, RotateCcw, Shopp
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import type { PublicOrder } from '@/lib/data/orders';
-import { formatClock } from '@/lib/service';
+import { formatClock, formatWhen } from '@/lib/service';
 import { cn, formatPrice } from '@/lib/utils';
 import { checkPayment } from '@/app/actions/payments';
 import { cancelMyOrder } from '@/app/actions/orders';
@@ -61,7 +61,8 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
 
   const s = order.status;
   const needsPay = order.paymentMethod === 'online' && s === 'awaiting_payment' && order.paymentStatus === 'unpaid';
-  const info = {
+  // programmée pour plus tard : on ne dit pas « en préparation » des heures à l'avance
+  const statusInfo = {
     awaiting_payment: { icon: Hourglass, title: dict.order.statusAwaiting, hint: dict.order.statusAwaitingHint, tone: 'warn' },
     preparing: { icon: ChefHat, title: dict.order.statusPreparing, hint: dict.order.statusPreparingHint, tone: 'accent' },
     ready: { icon: BellRing, title: dict.order.statusReady, hint: dict.order.statusReadyHint, tone: 'ok' },
@@ -69,16 +70,17 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
     cancelled: { icon: XCircle, title: dict.order.statusCancelled, hint: dict.order.statusCancelledHint, tone: 'danger' },
     expired: { icon: XCircle, title: dict.order.statusExpired, hint: dict.order.statusExpiredHint, tone: 'danger' },
   }[s] ?? { icon: Hourglass, title: s, hint: '', tone: 'accent' };
+  const info = order.upcoming ? { icon: CalendarClock, title: dict.order.statusScheduled, hint: dict.order.scheduledHint, tone: 'accent' } : statusInfo;
   const Icon = info.icon;
 
-  const stepIndex = s === 'awaiting_payment' ? 0 : s === 'preparing' ? 1 : s === 'ready' || s === 'completed' ? 2 : -1;
+  const stepIndex = s === 'awaiting_payment' || order.upcoming ? 0 : s === 'preparing' ? 1 : s === 'ready' || s === 'completed' ? 2 : -1;
   // une commande pour plus tard affiche son heure demandée, pas un compte à rebours
   const showEta = s === 'preparing' && order.estimatedReadyAt && !order.scheduledFor;
   const hint = s === 'cancelled' && order.cancelledBy === 'customer' ? dict.order.cancelledByYou : info.hint;
 
   const toneClasses = {
     warn: 'bg-warn-soft text-warn',
-    accent: 'bg-accent-soft text-accent',
+    accent: 'bg-accent-soft text-accent-ink',
     ok: 'bg-ok-soft text-ok',
     danger: 'bg-danger-soft text-danger',
   } as const;
@@ -88,6 +90,12 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
       <div className="mx-auto max-w-xl px-4 pb-12 pt-8 md:pt-12">
         <h1 className="heading mb-1 text-3xl">{dict.pay.waitingTitle}</h1>
         <p className="mb-5 text-[15px] text-muted">{dict.pay.waitingHint}</p>
+        {order.scheduledFor && (
+          <p className="mb-4 flex items-center gap-2 rounded-[10px] bg-accent-soft px-3.5 py-2.5 text-sm font-bold text-accent-ink">
+            <CalendarClock className="size-4 shrink-0" aria-hidden />
+            {fmt(order.diningMode === 'dine_in' ? dict.order.scheduledAtDineIn : dict.order.scheduledAt, { time: formatWhen(new Date(order.scheduledFor), order.tenant.timezone, locale) })}
+          </p>
+        )}
         <PayPanel token={token} amountCents={order.totalCents} payBy={order.payBy} canSwitchToCounter={order.canPayAtCounter} onSettled={refetch} />
         <OrderLines order={order} />
         <CancelBox order={order} token={token} onDone={refetch} />
@@ -121,9 +129,9 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
               </span>
             )}
             {order.scheduledFor && (s === 'preparing' || s === 'awaiting_payment') && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-bold text-accent">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3.5 py-1.5 text-sm font-bold text-accent-ink">
                 <CalendarClock className="size-4" aria-hidden />
-                {fmt(dict.order.scheduledAt, { time: formatClock(new Date(order.scheduledFor), order.tenant.timezone, locale) })}
+                {fmt(order.diningMode === 'dine_in' ? dict.order.scheduledAtDineIn : dict.order.scheduledAt, { time: formatWhen(new Date(order.scheduledFor), order.tenant.timezone, locale) })}
               </span>
             )}
           </div>
@@ -137,7 +145,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
         </div>
         <p className="mx-auto mt-3 max-w-sm text-[15px] leading-snug text-muted">{order.scheduledFor && s === 'preparing' ? dict.order.scheduledHint : hint}</p>
 
-        {showEta && <EtaRing from={order.paidAt ?? order.createdAt} to={order.estimatedReadyAt!} timezone={order.tenant.timezone} />}
+        {showEta && <EtaRing from={order.paidAt ?? order.createdAt} to={order.estimatedReadyAt!} timezone={order.tenant.timezone} dineIn={order.diningMode === 'dine_in'} />}
       </div>
 
       <OrderLines order={order} />
@@ -149,7 +157,7 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
             <button
               type="button"
               onClick={() => void ready.requestPermission()}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-bold transition hover:border-accent hover:text-accent"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-5 text-sm font-bold transition hover:border-accent hover:text-accent-ink"
             >
               <Bell className="size-4" aria-hidden />
               {dict.order.alertEnable}
@@ -184,13 +192,16 @@ export function OrderTracker({ initial, token }: { initial: PublicOrder; token: 
   );
 }
 
+// toujours le même tableau vide : React exige un résultat stable côté serveur
+const NO_HISTORY: HistoryEntry[] = [];
+
 /** « Recommander » : remet les choix de CETTE commande dans le panier (si elle a été passée depuis cet appareil). */
 function ReorderButton({ token, slug }: { token: string; slug: string }) {
   const { dict } = useSite();
   const history = useSyncExternalStore(
     historyStore.subscribe,
     () => historyStore.get(slug),
-    () => [] as HistoryEntry[],
+    () => NO_HISTORY,
   );
   const { run, message, disabled } = useReorder();
   const entry = history.find((e) => e.token === token);
@@ -284,7 +295,7 @@ function OrderLines({ order }: { order: PublicOrder }) {
               <div className="min-w-0">
                 <p className="font-bold">
                   {item.quantity}× {loc(item.name, locale)}
-                  {item.isMenu && <span className="ml-1.5 text-xs font-bold uppercase text-accent">{dict.cart.menu}</span>}
+                  {item.isMenu && <span className="ml-1.5 text-xs font-bold uppercase text-accent-ink">{dict.cart.menu}</span>}
                 </p>
                 {item.selections.length > 0 && (
                   <p className="mt-0.5 text-sm text-muted">
@@ -380,7 +391,7 @@ function Sparkle({ className, delay }: { className: string; delay: number }) {
 }
 
 /** Anneau de compte à rebours : le temps restant avant le retrait. */
-function EtaRing({ from, to, timezone }: { from: string; to: string; timezone: string }) {
+function EtaRing({ from, to, timezone, dineIn }: { from: string; to: string; timezone: string; dineIn: boolean }) {
   const { dict, locale } = useSite();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -409,8 +420,8 @@ function EtaRing({ from, to, timezone }: { from: string; to: string; timezone: s
         </span>
       </div>
       <p className="flex items-center gap-2 text-left text-[15px] font-bold">
-        <Clock className="size-4 text-accent" aria-hidden />
-        {fmt(dict.order.pickup, { time: formatClock(new Date(to), timezone, locale) })}
+        <Clock className="size-4 text-accent-ink" aria-hidden />
+        {fmt(dineIn ? dict.order.pickupDineIn : dict.order.pickup, { time: formatClock(new Date(to), timezone, locale) })}
       </p>
     </div>
   );

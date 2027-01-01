@@ -9,7 +9,7 @@ import { PhotoProgress } from '@/components/admin/photo-progress';
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Catalogue' };
+export const metadata: Metadata = { title: 'Produits et choix' };
 
 export default function CatalogPage(props: PageProps<'/admin/[tenant]/catalog'>) {
   return (

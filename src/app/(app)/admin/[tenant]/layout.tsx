@@ -3,7 +3,6 @@ import { listMySnacks, requireAccess } from '@/lib/auth';
 import { activeAnnouncementsFor, countTenantUnread } from '@/lib/data/platform';
 import { AdminNav } from '@/components/admin/admin-nav';
 import { AnnouncementBanner } from '@/components/announcement-banner';
-import { MfaBanner } from '@/components/security/mfa-banner';
 import { ToastProvider } from '@/components/admin/toast';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
@@ -35,7 +34,6 @@ async function Shell({ params, children }: { params: LayoutProps<'/admin/[tenant
         />
         <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-9">
           <div className="mx-auto max-w-6xl">
-            <MfaBanner role={access.role} />
             {announcements.length > 0 && (
               <div className="mb-6">
                 <AnnouncementBanner items={announcements} />

@@ -1,5 +1,5 @@
 import 'server-only';
-import { paymentsMode } from '@/lib/payments/config';
+import { paymentsMode, onlineProvider } from '@/lib/payments/config';
 import { runGoLiveChecks } from '@/lib/golive';
 import { businessDate } from '@/lib/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
@@ -28,6 +28,8 @@ export type TenantSummary = {
   members: number;
   stripeAccount: string | null;
   chargesEnabled: boolean;
+  /** Snack de démonstration : le paiement en ligne est simulé. */
+  simulatedPayment: boolean;
   feeBps: number;
   feeFixedCents: number;
   screenSeenAt: string | null;
@@ -70,6 +72,7 @@ export async function loadTenantSummaries(win: Window = windowDays(30)): Promise
       members: memberCount.get(t.id) ?? 0,
       stripeAccount: p?.stripe_account_id ?? null,
       chargesEnabled: p?.charges_enabled ?? false,
+      simulatedPayment: onlineProvider(t.is_demo, Boolean(p?.charges_enabled)) === 'demo',
       feeBps: p?.platform_fee_bps ?? 0,
       feeFixedCents: p?.platform_fee_fixed_cents ?? 0,
       screenSeenAt: t.service_last_seen_at,
@@ -197,7 +200,9 @@ export async function runHealthChecks(): Promise<Check[]> {
     .from('orders')
     .select('id', { count: 'exact', head: true })
     .eq('status', 'awaiting_payment')
-    .lt('created_at', new Date(Date.now() - 36 * 3600_000).toISOString());
+    .lt('created_at', new Date(Date.now() - 36 * 3600_000).toISOString())
+    // une commande à l’avance attend normalement son heure
+    .or(`scheduled_for.is.null,scheduled_for.lt.${new Date().toISOString()}`);
   checks.push(
     (stale.count ?? 0) > 0
       ? { label: 'Maintenance quotidienne', state: 'warn', detail: 'Elle semble ne pas tourner : lance-la ci-dessous et vérifie le planificateur.' }
@@ -303,7 +308,7 @@ export async function loadAlerts(): Promise<Alert[]> {
     const { data: pays } = await admin().from('tenant_payments').select('tenant_id, charges_enabled');
     const ready = new Map((pays ?? []).map((p) => [p.tenant_id, p.charges_enabled]));
     for (const t of tenants) {
-      if (t.status === 'live' && t.pay_online_enabled && !ready.get(t.id)) {
+      if (t.status === 'live' && t.pay_online_enabled && !ready.get(t.id) && onlineProvider(t.is_demo, false) !== 'demo') {
         add({ id: `stripe-${t.id}`, severity: 'critical', ...who(t.id), title: 'Paiement en ligne activé mais compte Stripe non prêt', detail: 'Les clients qui choisissent « payer en ligne » seront bloqués.', href: '/console/payments' });
       }
     }

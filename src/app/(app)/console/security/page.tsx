@@ -27,7 +27,7 @@ async function Security() {
     <>
       <PageHeader
         title="Sécurité des comptes"
-        description="Double authentification (code d’une application sur le téléphone) : obligatoire pour les opérateurs, au choix pour chaque snack. Les comptes qui l’ont activée doivent toujours la valider pour entrer."
+        description="Le code de sécurité sur téléphone."
       />
       {o.mode === 'off' && (
         <p role="note" className="mb-4 rounded-card border border-warn/30 bg-warn-soft px-4 py-3 text-sm font-semibold text-warn">

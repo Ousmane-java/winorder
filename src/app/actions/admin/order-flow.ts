@@ -8,6 +8,8 @@ import { fail, guard, invalidateSite, type ActionResult } from './shared';
 const schema = z
   .object({
     scheduleEnabled: z.boolean(),
+    preorderEnabled: z.boolean(),
+    preorderCounterAllowed: z.boolean(),
     scheduleSlotMinutes: z.number().int().refine((n) => [5, 10, 15, 20, 30, 60].includes(n), 'Durée de créneau invalide.'),
     scheduleMinLeadMinutes: z.number().int().min(0).max(240),
     scheduleCapacity: z.number().int().min(0).max(200),
@@ -33,6 +35,8 @@ export async function saveOrderFlow(slug: string, input: OrderFlowInput): Promis
     .from('tenants')
     .update({
       schedule_enabled: v.scheduleEnabled,
+      preorder_enabled: v.preorderEnabled,
+      preorder_counter_allowed: v.preorderCounterAllowed,
       schedule_slot_minutes: v.scheduleSlotMinutes,
       schedule_min_lead_minutes: v.scheduleMinLeadMinutes,
       schedule_capacity: v.scheduleCapacity,

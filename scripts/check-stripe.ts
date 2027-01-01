@@ -3,6 +3,7 @@
  * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-stripe.ts
  * Crée un snack de test (check-stripe), s'en sert, puis le supprime.
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';

@@ -96,7 +96,6 @@ export function Tour({ t, lang }: { t: Mk['tour']; lang: MkLocale }) {
             {active === 2 && <MockAdmin t={t.mock} lang={lang} />}
           </div>
         </div>
-        <p className="mt-3 text-center text-xs text-mk-muted">{t.note}</p>
       </div>
     </div>
   );

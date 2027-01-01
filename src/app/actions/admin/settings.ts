@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { DAY_KEYS } from '@/lib/service';
 import { PLATFORMS, isSafeHttpsUrl } from '@/lib/data/delivery';
 import { auditAccess } from '@/lib/audit';
-import { paymentsMode } from '@/lib/payments/config';
+import { onlineProvider, paymentsMode } from '@/lib/payments/config';
+import { isStripeReady } from '@/lib/data/stripe-ready';
 import { transitionTenant } from '@/lib/onboarding/service';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { Json } from '@/lib/supabase/database.types';
@@ -55,13 +56,9 @@ export async function saveSettings(slug: string, input: SettingsInput): Promise<
   if (!v.payCounterEnabled && !v.payOnlineEnabled) return fail('Active au moins un moyen de paiement : au comptoir ou en ligne.');
 
   const admin = createSupabaseAdminClient();
-  if (v.payOnlineEnabled) {
-    const mode = paymentsMode();
-    if (mode === 'off') return fail('Le paiement en ligne n’est pas configuré sur ce serveur.');
-    if (mode === 'stripe') {
-      const { data: pay } = await admin.from('tenant_payments').select('charges_enabled').eq('tenant_id', g.access.tenant.id).maybeSingle();
-      if (!pay?.charges_enabled) return fail('Le compte Stripe de ce snack n’est pas encore prêt à encaisser. Termine d’abord sa configuration.');
-    }
+  if (v.payOnlineEnabled && !onlineProvider(g.access.tenant.is_demo, await isStripeReady(g.access.tenant.id))) {
+    if (paymentsMode() === 'off') return fail('Le paiement en ligne n’est pas configuré sur ce serveur.');
+    return fail('Le compte Stripe de ce snack n’est pas encore prêt à encaisser. Termine d’abord sa configuration.');
   }
 
   const { error } = await admin

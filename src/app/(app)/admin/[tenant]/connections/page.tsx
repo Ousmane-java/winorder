@@ -46,7 +46,7 @@ async function Connections({ params }: Pick<PageProps<'/admin/[tenant]/connectio
 
   return (
     <>
-      <PageHeader title="Connexions" description="Paiement, nom de domaine, e-mails et mise en ligne : tout ce qui relie ton snack au reste du monde, vérifié automatiquement." />
+      <PageHeader title="Paiement et domaine" />
       <ConnectionsBoard slug={slug} rows={data.rows} domains={domains} publicUrl={data.publicUrl} rootConfigured={Boolean(cfg.rootDomain)} />
     </>
   );

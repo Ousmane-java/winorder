@@ -40,6 +40,7 @@ export type ClientTenant = {
   acceptDineIn: boolean;
   payCounterEnabled: boolean;
   payOnlineEnabled: boolean;
+  preorderCounterAllowed: boolean;
   isDemo: boolean;
   deliveryLinks: DeliveryLink[];
   cartMessage: Localized | null;
@@ -159,7 +160,8 @@ export function SiteProvider({
   const [blockedOpen, setBlockedOpen] = useState(false);
   const pendingRef = useRef<(() => void) | null>(null);
   const service = useServiceInfo(tenant.slug);
-  const orderingBlocked = service !== null && service.state !== 'open';
+  // fermé mais commande à l'avance possible : on laisse commander
+  const orderingBlocked = service !== null && service.state !== 'open' && !service.preorder;
   const router = useRouter();
   // Sur le domaine du snack, l'adresse visible est /fr/checkout (sans le nom interne du snack) : les liens gardent cette forme courte.
   const visiblePath = useSyncExternalStore(subscribeNothing, () => window.location.pathname, () => '');

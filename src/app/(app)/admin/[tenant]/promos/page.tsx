@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { todayIn } from '@/lib/service';
 import { PageHeader, PageSkeleton } from '@/components/admin/ui';
@@ -21,7 +21,7 @@ export default function PromosPage(props: PageProps<'/admin/[tenant]/promos'>) {
 
 async function Promos({ params }: Pick<PageProps<'/admin/[tenant]/promos'>, 'params'>) {
   const { tenant: slug } = await params;
-  const access = await requireOperational(slug, 'manager');
+  const access = await requireAccess(slug, 'manager');
   const { data } = await createSupabaseAdminClient().from('promo_codes').select('*').eq('tenant_id', access.tenant.id).order('created_at', { ascending: false });
   const items: PromoItem[] = (data ?? []).map((p) => ({
     id: p.id,
@@ -37,7 +37,7 @@ async function Promos({ params }: Pick<PageProps<'/admin/[tenant]/promos'>, 'par
   }));
   return (
     <>
-      <PageHeader title="Codes promo" description="Offre une réduction à tes clients : un pourcentage ou un montant, avec un minimum de commande, des dates et un nombre d’utilisations. Le client saisit son code au moment de commander." />
+      <PageHeader title="Codes promo" />
       <PromosEditor slug={slug} items={items} today={todayIn(access.tenant.timezone)} />
     </>
   );

@@ -31,7 +31,7 @@ export function HoursList({
         return (
           <li
             key={day}
-            className={cn('flex items-center justify-between gap-4 py-2.5 text-[15px]', today === day && 'font-bold text-accent')}
+            className={cn('flex items-center justify-between gap-4 py-2.5 text-[15px]', today === day && 'font-bold text-accent-ink')}
           >
             <span>{dict.daysCap[day]}</span>
             <span className={cn('tabular-nums', ranges.length === 0 && 'text-muted')}>

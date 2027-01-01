@@ -63,6 +63,51 @@ export function computeSlots(input: SlotInput): Slot[] {
   return slots;
 }
 
+/** Jusqu'où chercher le prochain jour d'ouverture pour une commande à l'avance. */
+export const PREORDER_HORIZON_DAYS = 7;
+
+/**
+ * Snack FERMÉ : les créneaux de son prochain jour d'ouverture (aujourd'hui plus tard, demain, ou après une fermeture).
+ * Le premier créneau laisse au snack le temps de préparer après avoir ouvert (délai minimum).
+ */
+export function computePreorderSlots(input: SlotInput): Slot[] {
+  const { now, timeZone, slotMinutes, minLeadMinutes, capacity } = input;
+  // sans horaires renseignés, aucune heure à proposer
+  if (slotMinutes < 5 || !openStatus(input.hours, timeZone, now).hasHours) return [];
+  const isOpenAt = (at: Date) => !activeClosure(input.closures, timeZone, at) && openStatus(input.hours, timeZone, at).isOpen;
+
+  const earliest = new Date(Math.ceil((now.getTime() + minLeadMinutes * MINUTE) / MINUTE) * MINUTE);
+  const wait = (slotMinutes - (localParts(earliest, timeZone).minutes % slotMinutes)) % slotMinutes;
+  const limit = now.getTime() + PREORDER_HORIZON_DAYS * 24 * 60 * MINUTE;
+  const slots: Slot[] = [];
+  let serviceDay: string | null = null;
+
+  for (let t = earliest.getTime() + wait * MINUTE; t <= limit && slots.length < 288; t += slotMinutes * MINUTE) {
+    const at = new Date(t);
+    const local = localParts(at, timeZone);
+    // un seul jour d'ouverture proposé (avec la suite d'un service qui passe minuit, avant 6 h)
+    if (serviceDay && local.ymd !== serviceDay && local.minutes >= 6 * 60) break;
+    if (!isOpenAt(at) || !isOpenAt(new Date(t - minLeadMinutes * MINUTE))) continue;
+    serviceDay ??= local.ymd;
+    const iso = at.toISOString();
+    const used = input.usage[iso] ?? 0;
+    slots.push({ start: iso, used, full: capacity > 0 && used >= capacity });
+  }
+  return slots;
+}
+
+/** Moyens de paiement d'une commande passée quand le snack est fermé ; `null` = pas de commande à l'avance. */
+export function preorderPayments(s: {
+  preorderEnabled: boolean;
+  preorderCounterAllowed: boolean;
+  payOnlineEnabled: boolean;
+  payCounterEnabled: boolean;
+}): { online: boolean; counter: boolean } | null {
+  const online = s.payOnlineEnabled;
+  const counter = s.preorderCounterAllowed && s.payCounterEnabled;
+  return s.preorderEnabled && (online || counter) ? { online, counter } : null;
+}
+
 /** Ce créneau fait-il partie de ceux que le serveur propose en ce moment (donc dans les horaires, pas dans le passé) ? */
 export function findSlot(slots: Slot[], startIso: string): Slot | undefined {
   const ms = Date.parse(startIso);

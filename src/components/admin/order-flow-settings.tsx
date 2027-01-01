@@ -50,7 +50,23 @@ export function OrderFlowSettings({ slug, initial }: { slug: string; initial: Or
             </div>
             <Switch label="Commander pour plus tard" checked={v.scheduleEnabled} onChange={(c) => set('scheduleEnabled', c)} />
           </div>
-          {v.scheduleEnabled && (
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h4 className="font-bold">Commander quand c’est fermé</h4>
+              <p className="text-sm text-muted">Le client choisit une heure de ton prochain jour d’ouverture. Paiement en ligne obligatoire : sans paiement en ligne activé, cette option reste sans effet (sauf si tu autorises le comptoir).</p>
+            </div>
+            <Switch label="Commander quand c’est fermé" checked={v.preorderEnabled} onChange={(c) => set('preorderEnabled', c)} />
+          </div>
+          {v.preorderEnabled && (
+            <div className="flex items-start justify-between gap-4 rounded-[10px] bg-bg px-3.5 py-3">
+              <p className="text-sm">
+                <span className="font-bold">Accepter aussi le paiement au comptoir</span>
+                <span className="block text-muted">Attention : un client qui ne vient pas n’aura rien payé.</span>
+              </p>
+              <Switch label="Comptoir pour les commandes à l’avance" checked={v.preorderCounterAllowed} onChange={(c) => set('preorderCounterAllowed', c)} />
+            </div>
+          )}
+          {(v.scheduleEnabled || v.preorderEnabled) && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Durée d’un créneau" htmlFor="of-slot">
                 <Select id="of-slot" value={v.scheduleSlotMinutes} onChange={(e) => set('scheduleSlotMinutes', Number(e.target.value))}>

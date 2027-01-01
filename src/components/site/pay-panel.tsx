@@ -76,7 +76,7 @@ export function PayPanel({ token, amountCents, payBy, canSwitchToCounter, onSett
     <div ref={root} className="rounded-card border border-line bg-surface p-5 text-left md:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="heading flex items-center gap-2 text-xl">
-          <Lock className="size-4 text-accent" aria-hidden />
+          <Lock className="size-4 text-accent-ink" aria-hidden />
           {dict.pay.title}
         </h2>
         <span className="heading text-2xl tabular-nums">{formatPrice(amountCents, locale)}</span>
@@ -276,7 +276,7 @@ function DemoForm({ token, amountCents, onSettled }: { token: string; amountCent
           <Input inputMode="numeric" placeholder="123" defaultValue="123" className="h-12 text-base" tabIndex={-1} />
         </label>
       </div>
-      <button type="button" onClick={() => setNumber('4242 4242 4242 4242')} className="text-sm font-bold text-accent underline-offset-4 hover:underline">
+      <button type="button" onClick={() => setNumber('4242 4242 4242 4242')} className="text-sm font-bold text-accent-ink underline-offset-4 hover:underline">
         {dict.pay.fillTest}
       </button>
       <p className="text-xs text-muted">{dict.pay.demoHint}</p>

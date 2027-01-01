@@ -30,7 +30,7 @@ async function System() {
   const worst = checks.some((c) => c.state === 'bad') ? 'bad' : checks.some((c) => c.state === 'warn') ? 'warn' : 'ok';
   return (
     <>
-      <PageHeader title="Système" description="Santé de la plateforme, interrupteur général, sécurité et maintenance." actions={<LiveRefresh seconds={30} />} />
+      <PageHeader title="Système" actions={<LiveRefresh seconds={30} />} />
 
       <Card title="Santé" description={worst === 'ok' ? 'Tout est en ordre.' : worst === 'warn' ? 'Quelques points à surveiller.' : 'Au moins un point demande une action.'}>
         <ul className="space-y-3">

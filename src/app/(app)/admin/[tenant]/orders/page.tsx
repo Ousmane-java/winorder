@@ -2,10 +2,11 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { atLeast, requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
+import { auditAccess } from '@/lib/audit';
 import { loc } from '@/i18n/config';
 import { PAGE_SIZE, parseFilters, searchOrders, summarizeFilteredOrders, type OrderFilters } from '@/lib/data/orders-admin';
-import { formatClock } from '@/lib/service';
+import { formatClock, formatWhen } from '@/lib/service';
 import { deviceStates } from '@/lib/orders/block';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { cn, formatPrice } from '@/lib/utils';
@@ -29,6 +30,17 @@ const STATUS: Record<string, { label: string; tone: 'neutral' | 'ok' | 'warn' | 
   cancelled: { label: 'Annulée', tone: 'danger' },
   expired: { label: 'Expirée', tone: 'neutral' },
 };
+
+const PAYMENT: Record<string, string> = { unpaid: 'pas encore payée', paid: 'payée', refunded: 'remboursée' };
+
+function Info({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-32 shrink-0 font-semibold text-muted">{label}</dt>
+      <dd className="min-w-0 flex-1 font-semibold">{children}</dd>
+    </div>
+  );
+}
 
 const fmtDay = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -60,25 +72,30 @@ function qs(f: OrderFilters, patch: Partial<OrderFilters>) {
 
 async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/orders'>, 'params' | 'searchParams'>) {
   const { tenant: slug } = await params;
-  const access = await requireOperational(slug, 'manager');
+  const access = await requireAccess(slug, 'manager');
+  // Winorder consulte la liste (c'est noté au journal) ; annuler, rembourser, bloquer et exporter restent au gérant
+  const operator = access.role === 'operator';
+  if (operator) await auditAccess(access, 'orders.viewed');
   const f = parseFilters(await searchParams);
   const [{ rows, total }, summary] = await Promise.all([searchOrders(access.tenant, f), summarizeFilteredOrders(access.tenant, f)]);
   const devices = await deviceStates(createSupabaseAdminClient(), access.tenant.id, rows.map((o) => o.id));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const base = '/admin/' + slug + '/orders';
   const tz = access.tenant.timezone;
-  const canRefund = atLeast(access.role, 'manager');
+  const canRefund = !operator;
 
   return (
     <>
       <PageHeader
         title="Commandes"
-        description="L’historique de toutes les commandes, avec leur détail."
+       
         actions={
-          <a href={base + '/export' + qs(f, { page: 1 })} className={buttonClasses('secondary', 'md')}>
-            <Download className="size-4" aria-hidden />
-            Exporter en CSV
-          </a>
+          operator ? undefined : (
+            <a href={base + '/export' + qs(f, { page: 1 })} className={buttonClasses('secondary', 'md')}>
+              <Download className="size-4" aria-hidden />
+              Exporter en CSV
+            </a>
+          )
         }
       />
 
@@ -86,7 +103,7 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
         <input
           name="q"
           defaultValue={f.q}
-          placeholder="Prénom ou n° de commande"
+          placeholder="Prénom, téléphone ou n° de commande"
           aria-label="Rechercher"
           className="col-span-2 h-11 min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-surface px-3.5 text-[15px] focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15"
         />
@@ -162,7 +179,10 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                       </span>
                       <span className="col-span-2 min-w-0 truncate font-semibold md:col-span-1">
                         {o.customerName}
-                        <span className="block truncate text-sm font-normal text-muted">{o.diningMode === 'dine_in' ? 'sur place' : 'à emporter'}</span>
+                        <span className="block truncate text-sm font-normal text-muted">
+                          {o.diningMode === 'dine_in' ? 'sur place' : 'à emporter'}
+                          {o.customerPhone ? ` · ${o.customerPhone}` : ''}
+                        </span>
                       </span>
                       <span className="text-sm">{o.paymentMethod === 'online' ? 'En ligne' : 'Comptoir'}</span>
                       <span>
@@ -173,6 +193,23 @@ async function Orders({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/
                       </span>
                     </summary>
                     <div className="space-y-4 border-t border-line bg-bg px-5 py-4">
+                      <dl className="grid gap-x-6 gap-y-2 rounded-[10px] border border-line bg-surface px-4 py-3 text-[15px] sm:grid-cols-2">
+                        <Info label="Client">{o.customerName}</Info>
+                        <Info label="Téléphone">
+                          {o.customerPhone ? (
+                            <a href={`tel:${o.customerPhone.replace(/[^\d+]/g, '')}`} className="font-bold text-accent underline underline-offset-4">{o.customerPhone}</a>
+                          ) : (
+                            <span className="text-muted">non donné</span>
+                          )}
+                        </Info>
+                        <Info label="Commandée le">
+                          {new Date(o.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: tz })} à {formatClock(new Date(o.createdAt), tz, 'fr')}
+                        </Info>
+                        {o.scheduledFor && <Info label="Voulue pour">{formatWhen(new Date(o.scheduledFor), tz, 'fr')}</Info>}
+                        <Info label="Retrait">{o.diningMode === 'dine_in' ? 'Sur place' : 'À emporter'}{o.tableLabel ? ` · table ${o.tableLabel}` : ''}</Info>
+                        <Info label="Paiement">{o.paymentMethod === 'online' ? 'En ligne' : 'Au comptoir'} · {PAYMENT[o.paymentStatus] ?? o.paymentStatus}</Info>
+                        {o.discountCents > 0 && <Info label="Code promo">{o.promoCode} · −{formatPrice(o.discountCents)}</Info>}
+                      </dl>
                       <ul className="space-y-2">
                         {o.items.map((item, i) => (
                           <li key={i} className="flex justify-between gap-4 text-[15px]">

@@ -2,7 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { createSupabaseAdminClient, createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient, createSupabaseServerClient, currentSpace } from '@/lib/supabase/server';
+import { homeOf, withSpace } from '@/lib/supabase/space';
 import type { TenantRow } from '@/lib/data/tenant';
 import { isMfaRequired, mfaGate, mfaMode, parseTenantPolicy, type MfaGate } from '@/lib/security/mfa-policy';
 
@@ -58,9 +59,16 @@ export async function mfaGateFor(role: Role, tenantPolicy?: string | null): Prom
   return mfaGate({ required: isMfaRequired(role, parseTenantPolicy(tenantPolicy), mfaMode()), hasVerifiedFactor: a.hasVerifiedFactor, level: a.level });
 }
 
-function redirectForGate(gate: MfaGate): never | void {
-  if (gate === 'verify') redirect('/auth/mfa');
-  if (gate === 'enroll') redirect('/account?mfa=required');
+/** Redirige vers une page du compte sans changer de connexion, avec retour à l’accueil de l’espace. */
+async function redirectInSpace(path: '/auth/mfa' | '/account?mfa=required' | '/account?force=1'): Promise<never> {
+  const space = await currentSpace();
+  const url = space === 'auto' ? path : `${path}${path.includes('?') ? '&' : '?'}next=${encodeURIComponent(homeOf(space))}`;
+  redirect(withSpace(url, space));
+}
+
+async function redirectForGate(gate: MfaGate): Promise<void> {
+  if (gate === 'verify') await redirectInSpace('/auth/mfa');
+  if (gate === 'enroll') await redirectInSpace('/account?mfa=required');
 }
 
 /** La double authentification est-elle obligatoire pour ce compte, quelque part (opérateur, ou snack qui l'exige) ? */
@@ -76,12 +84,15 @@ export async function requireUser() {
   // Toute page privée est calculée à chaque requête (heure, session) : on le déclare avant de lire quoi que ce soit.
   await connection();
   const user = await getCurrentUser();
-  if (!user) redirect('/login');
+  if (!user) {
+    const space = await currentSpace();
+    redirect(space === 'auto' ? '/login' : `/login?next=${encodeURIComponent(homeOf(space))}`);
+  }
   // mot de passe temporaire donné par l'opérateur : on doit le remplacer avant de continuer
-  if (user.user_metadata?.must_change_password === true) redirect('/account?force=1');
+  if (user.user_metadata?.must_change_password === true) await redirectInSpace('/account?force=1');
   // quiconque a activé la double authentification doit la valider pour entrer, quelle que soit la politique
   const assurance = await getAssurance();
-  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') redirect('/auth/mfa');
+  if (assurance.hasVerifiedFactor && assurance.level !== 'aal2') await redirectInSpace('/auth/mfa');
   return user;
 }
 
@@ -124,7 +135,7 @@ export async function requireAccess(slug: string, min: Role = 'staff'): Promise<
   const user = await requireUser();
   const access = await loadAccess(slug);
   if (!access) notFound();
-  redirectForGate(await mfaGateFor(access.role, access.tenant.mfa_policy));
+  await redirectForGate(await mfaGateFor(access.role, access.tenant.mfa_policy));
   if (RANK[access.role] < RANK[min]) {
     redirect(access.role === 'staff' ? `/service/${slug}` : `/admin/${slug}`);
   }
@@ -192,7 +203,7 @@ async function isPlatformAdmin(userId: string): Promise<boolean> {
 export async function requireOperator() {
   const user = await requireUser();
   if (!(await isPlatformAdmin(user.id))) notFound();
-  redirectForGate(await mfaGateFor('operator'));
+  await redirectForGate(await mfaGateFor('operator'));
   return user;
 }
 

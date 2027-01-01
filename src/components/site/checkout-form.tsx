@@ -12,7 +12,7 @@ import { computeDiscount, type PromoRule } from '@/lib/promo';
 import { fmt } from '@/i18n/dictionaries';
 import { loc } from '@/i18n/config';
 import { summarizeLine } from '@/lib/catalog/summary';
-import { formatClock } from '@/lib/service';
+import { formatClock, formatWhen } from '@/lib/service';
 import { cn, formatPrice } from '@/lib/utils';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
@@ -33,6 +33,8 @@ export function CheckoutForm() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  // un seul champ à remplir (le prénom) ; le numéro ne s’ouvre que si le client le demande
+  const [askPhone, setAskPhone] = useState(false);
   const [mode, setMode] = useState<Mode>(chosenMode ?? (tenant.acceptTakeaway ? 'takeaway' : 'dine_in'));
   // « Livraison » : la commande se termine chez la plateforme du snack, pas ici
   const [wantsDelivery, setWantsDelivery] = useState(false);
@@ -113,7 +115,7 @@ export function CheckoutForm() {
   if (lines.length === 0) {
     return (
       <div className="mx-auto grid max-w-md place-items-center gap-4 px-4 py-24 text-center">
-        <span className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent">
+        <span className="grid size-16 place-items-center rounded-full bg-accent-soft text-accent-ink">
           <ShoppingBag className="size-7" aria-hidden />
         </span>
         <h1 className="heading text-3xl">{dict.cart.empty}</h1>
@@ -151,8 +153,13 @@ export function CheckoutForm() {
     setPromoBusy(false);
   };
   const state = service?.state;
+  // snack fermé mais commande à l'avance possible : un créneau obligatoire, et en ligne seulement sauf autorisation du snack
+  const preorder = state === 'closed' && Boolean(service?.preorder);
+  const counterOk = tenant.payCounterEnabled && (!preorder || tenant.preorderCounterAllowed);
+  const method: Pay = pay === 'counter' && !counterOk ? 'online' : pay === 'online' && !tenant.payOnlineEnabled ? 'counter' : pay;
+  const picksSlot = preorder || (tenant.scheduleEnabled && when === 'later');
   const blockedMessage =
-    state === 'closed'
+    state === 'closed' && !preorder
       ? dict.checkout.closed
       : state === 'paused'
         ? service?.reason === 'platform'
@@ -179,7 +186,7 @@ export function CheckoutForm() {
 
   const askTable = mode === 'dine_in' && tenant.tableMode !== 'off';
   const tableMissing = askTable && tenant.tableMode === 'required' && table.trim().length === 0;
-  const slotMissing = tenant.scheduleEnabled && when === 'later' && !slot;
+  const slotMissing = picksSlot && !slot;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,10 +206,10 @@ export function CheckoutForm() {
         customerName: name.trim(),
         customerPhone: phone.trim(),
         diningMode: mode,
-        paymentMethod: pay,
+        paymentMethod: method,
         note: note.trim(),
         promoCode: activePromo?.code,
-        scheduledFor: tenant.scheduleEnabled && when === 'later' && slot ? slot : undefined,
+        scheduledFor: picksSlot && slot ? slot : undefined,
         tableLabel: askTable && table.trim() ? table.trim() : undefined,
         lines: lines.map((l) => l.config),
       });
@@ -243,20 +250,21 @@ export function CheckoutForm() {
   };
 
   const clock = (iso: string) => formatClock(new Date(iso), tenant.timezone, locale);
+  const dineIn = mode === 'dine_in';
   const asapEstimate =
     service && state === 'open'
       ? service.showRange
-        ? fmt(dict.checkout.pickupRange, { from: clock(service.readyFrom), to: clock(service.readyTo) })
-        : fmt(dict.checkout.pickupEstimate, { time: clock(service.readyAt) })
+        ? fmt(dineIn ? dict.checkout.pickupRangeDineIn : dict.checkout.pickupRange, { from: clock(service.readyFrom), to: clock(service.readyTo) })
+        : fmt(dineIn ? dict.checkout.pickupEstimateDineIn : dict.checkout.pickupEstimate, { time: clock(service.readyAt) })
       : null;
   const estimate =
-    service && state === 'open'
-      ? tenant.scheduleEnabled && when === 'later' && slot
-        ? fmt(dict.checkout.scheduledEstimate, { time: clock(slot) })
-        : pay === 'counter'
+    picksSlot && slot
+      ? fmt(dineIn ? dict.checkout.scheduledEstimateDineIn : dict.checkout.scheduledEstimate, { time: formatWhen(new Date(slot), tenant.timezone, locale) })
+      : service && state === 'open'
+        ? method === 'counter'
           ? fmt(dict.checkout.afterPayment, { min: service.minutes })
           : asapEstimate
-      : null;
+        : null;
 
   return (
     <form onSubmit={submit} noValidate className="mx-auto max-w-5xl px-4 pb-10 pt-6 md:px-6 md:pt-10">
@@ -281,18 +289,25 @@ export function CheckoutForm() {
                 className={cn('h-12 text-base', nameInvalid && 'border-danger')}
               />
             </Field>
-            <Field label={dict.checkout.phone} hint={dict.checkout.phoneHint} htmlFor="c-phone">
-              <Input
-                id="c-phone"
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoComplete="tel"
-                maxLength={30}
-                className="h-12 text-base"
-              />
-            </Field>
+            {askPhone ? (
+              <Field label={dict.checkout.phone} hint={dict.checkout.phoneHint} htmlFor="c-phone">
+                <Input
+                  id="c-phone"
+                  type="tel"
+                  autoFocus
+                  inputMode="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  autoComplete="tel"
+                  maxLength={30}
+                  className="h-12 text-base"
+                />
+              </Field>
+            ) : (
+              <button type="button" onClick={() => setAskPhone(true)} className="text-sm font-bold text-accent underline-offset-4 hover:underline">
+                + {dict.checkout.addPhone}
+              </button>
+            )}
           </section>
 
           <section className="rounded-card border border-line bg-surface p-5 md:p-6" aria-labelledby="c-mode">
@@ -339,8 +354,8 @@ export function CheckoutForm() {
             </section>
           )}
 
-          {!wantsDelivery && tenant.scheduleEnabled && (
-            <SchedulePicker when={when} onWhen={setWhen} slot={slot} onSlot={setSlot} asapHint={asapEstimate} reloadKey={slotKey} invalid={touched && slotMissing} />
+          {!wantsDelivery && (preorder || tenant.scheduleEnabled) && (
+            <SchedulePicker when={when} onWhen={setWhen} slot={slot} onSlot={setSlot} asapHint={asapEstimate} reloadKey={slotKey} invalid={touched && slotMissing} preorder={preorder} dineIn={dineIn} />
           )}
 
           {!wantsDelivery && (
@@ -350,16 +365,16 @@ export function CheckoutForm() {
             <div className="mt-3 grid gap-3" role="radiogroup" aria-labelledby="c-pay">
               {tenant.payOnlineEnabled && (
                 <ChoiceCard
-                  active={pay === 'online'}
+                  active={method === 'online'}
                   onClick={() => setPay('online')}
                   icon={<CreditCard className="size-5" />}
                   title={dict.checkout.payOnline}
                   hint={dict.checkout.payOnlineHint}
                 />
               )}
-              {tenant.payCounterEnabled && (
+              {counterOk && (
                 <ChoiceCard
-                  active={pay === 'counter'}
+                  active={method === 'counter'}
                   onClick={() => setPay('counter')}
                   icon={<Banknote className="size-5" />}
                   title={dict.checkout.payCounter}
@@ -367,6 +382,7 @@ export function CheckoutForm() {
                 />
               )}
             </div>
+            {preorder && !counterOk && <p className="mt-3 text-sm text-muted">{dict.checkout.preorderPay}</p>}
           </section>
 
           <section className="rounded-card border border-line bg-surface p-5 md:p-6">
@@ -391,7 +407,7 @@ export function CheckoutForm() {
                     <div className="min-w-0 flex-1">
                       <p className="font-bold leading-snug">
                         {line.config.quantity}× {loc(line.product.name, locale)}
-                        {line.config.isMenu && <span className="ml-1.5 text-xs font-bold uppercase text-accent">{dict.cart.menu}</span>}
+                        {line.config.isMenu && <span className="ml-1.5 text-xs font-bold uppercase text-accent-ink">{dict.cart.menu}</span>}
                       </p>
                       {summary.groups.length > 0 && (
                         <p className="mt-0.5 line-clamp-2 text-sm text-muted">{summary.groups.map((g) => g.value).join(' · ')}</p>
@@ -400,7 +416,7 @@ export function CheckoutForm() {
                       {bad && (
                         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
                           {line.invalid && (
-                            <button type="button" onClick={() => openProduct(line.product.id, line.id)} className="text-sm font-bold text-accent underline underline-offset-4">
+                            <button type="button" onClick={() => openProduct(line.product.id, line.id)} className="text-sm font-bold text-accent-ink underline underline-offset-4">
                               {dict.cart.edit}
                             </button>
                           )}
@@ -469,7 +485,7 @@ export function CheckoutForm() {
               <CartMessage />
             </div>
             {estimate && (
-              <p className="mt-3 flex items-center gap-2 rounded-[10px] bg-accent-soft px-3 py-2.5 text-sm font-semibold text-accent">
+              <p className="mt-3 flex items-center gap-2 rounded-[10px] bg-accent-soft px-3 py-2.5 text-sm font-semibold text-accent-ink">
                 <Clock className="size-4 shrink-0" aria-hidden />
                 {estimate}
               </p>
@@ -489,7 +505,7 @@ export function CheckoutForm() {
             <Button type="submit" size="lg" full loading={submitting} disabled={!!blockedMessage || belowMin || !service || invalidCount > 0}>
               {submitting
                 ? dict.checkout.sending
-                : pay === 'online'
+                : method === 'online'
                   ? fmt(dict.pay.pay, { price: formatPrice(payableCents, locale) })
                   : `${dict.checkout.confirm} · ${formatPrice(payableCents, locale)}`}
             </Button>

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/proxy';
+import { SPACE_HEADER, spaceFor } from '@/lib/supabase/space';
 import { defaultLocale, isLocale, type Locale } from '@/i18n/config';
 import { getDomainConfig } from '@/lib/domains/config';
 import { requestHostname, resolveHost, type HostResolution } from '@/lib/domains/host';
@@ -67,20 +68,26 @@ function tenantProxy(request: NextRequest, resolution: Extract<HostResolution, {
 async function platformProxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const first = pathname.split('/')[1] ?? '';
+  // chaque espace (Winorder, chaque snack) a sa propre connexion ; on écrase toujours ce que le navigateur aurait envoyé
+  const space = spaceFor(pathname, request.nextUrl.searchParams.get('espace'));
+  request.headers.set(SPACE_HEADER, space);
 
   // Espaces privés : il faut une session valide (la vérification des droits fine se fait dans les pages).
   if (first === 'admin' || first === 'service' || first === 'console' || first === 'account' || first === 'support') {
-    const { response, user } = await updateSession(request);
+    const { response, user } = await updateSession(request, space);
     if (!user) {
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.search = `?next=${encodeURIComponent(pathname + search)}`;
-      return NextResponse.redirect(url);
+      const redirection = NextResponse.redirect(url);
+      // une connexion périmée est effacée ici aussi, sinon elle resterait choisie et la page renverrait toujours à la connexion
+      for (const cookie of response.cookies.getAll()) redirection.cookies.set(cookie);
+      return redirection;
     }
     return response;
   }
 
-  if (first === 'login' || first === 'auth') return (await updateSession(request)).response;
+  if (first === 'login' || first === 'auth') return (await updateSession(request, space)).response;
   if (first === 'api') return NextResponse.next();
   if (first === '.well-known') return NextResponse.next();
   if (first === '') {

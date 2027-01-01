@@ -4,6 +4,7 @@
  * planificateur protégé, journal sans secret.
  * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-emails.ts
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';

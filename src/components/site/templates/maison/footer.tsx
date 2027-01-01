@@ -18,7 +18,6 @@ export function MaisonFooter({ tenant, dict, locale }: { tenant: PublicTenant; d
   const nav = [
     [`${base}#menu`, t.nav.menu],
     ...(hasStory ? [[`${base}#histoire`, t.nav.story]] : []),
-    [`${base}#comment`, t.nav.how],
     [`${base}#infos`, t.nav.info],
   ] as const;
   const legal = [

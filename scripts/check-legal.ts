@@ -4,6 +4,7 @@
  * Crée ses propres snacks de test (check-legal-*) et les supprime à la fin ; ne touche pas au snack « demo ».
  * Les tests de pages utilisent le serveur de développement (http://localhost:3210) : s'il est arrêté, ils sont signalés comme IGNORÉS.
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient<Database>(url, serviceKey, opts);
 const anon = createClient<Database>(url, anonKey, opts);
-const SITE = 'http://localhost:3210';
+const SITE = process.env.CHECK_BASE_URL ?? 'http://localhost:3210';
 let passed = 0;
 const ok = (name: string) => {
   console.log(`  ✓ ${name}`);

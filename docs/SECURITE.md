@@ -231,3 +231,11 @@ Objet et durée · nature et finalité du traitement · catégories de données 
 4. Faire relire par un juriste les CGU/CGV, le contrat de sous-traitance et les mentions légales ; désigner un médiateur de la consommation.
 5. Planifier l'appel quotidien de `security_housekeeping()` (ou demander son branchement dans la tâche quotidienne).
 6. Tester une restauration de sauvegarde avant le premier snack.
+
+## Plusieurs comptes dans le même navigateur
+
+- Une connexion par **espace** : `wo-winorder` (console), `wo-snack-<adresse>` (administration, service et aide d'un snack), `wo-compte` (choix du snack), `wo-reinit` (lien « mot de passe oublié » ou d'invitation). Les cookies ne contiennent que les jetons ; 8 connexions au plus.
+- L'adresse de la page désigne le cookie (`src/lib/supabase/space.ts`) ; les droits restent vérifiés côté serveur à chaque requête. Un snack n'utilise jamais la connexion d'un autre snack, la console jamais celle d'un snack.
+- Sur un snack sans connexion propre, la connexion Winorder sert (configuration, dépannage) ; si un gérant de ce snack est connecté dans le navigateur, ses pages s'ouvrent avec son compte.
+- « Se déconnecter » ferme ce compte dans ce navigateur ; les autres comptes restent connectés.
+- Limite : deux comptes différents sur le **même** espace en même temps demandent une fenêtre privée.

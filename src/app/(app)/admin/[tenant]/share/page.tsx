@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import QRCode from 'qrcode';
 import { shareUrl } from '@/lib/domains/public-url';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { Card, PageHeader, PageSkeleton } from '@/components/admin/ui';
 import { ShareActions } from '@/components/admin/share-actions';
 import { TableQr } from '@/components/admin/table-qr';
@@ -26,7 +26,7 @@ async function qr(url: string): Promise<string> {
 
 async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'params'>) {
   const { tenant: slug } = await params;
-  const access = await requireOperational(slug, 'manager');
+  const access = await requireAccess(slug, 'manager');
   // le QR code pointe vers l'adresse propre du snack (son domaine, sinon son adresse automatique) : jamais /fr/<snack> s'il existe mieux
   const links = [
     { lang: 'fr', title: 'Version française', url: await shareUrl(slug, 'fr') },
@@ -40,7 +40,7 @@ async function Share({ params }: Pick<PageProps<'/admin/[tenant]/share'>, 'param
   return (
     <>
       <div className="print:hidden">
-        <PageHeader title="Partager mon site" description="Le lien et le QR code de ta boutique : sur ton comptoir, ta vitrine, tes flyers, ton Instagram. Le client scanne et commande." />
+        <PageHeader title="Partager mon site" description="Le lien et le QR code à afficher : le client scanne et commande." />
         {local && (
           <p className="mb-6 rounded-card border border-warn/30 bg-warn-soft p-4 text-sm font-medium text-warn">
             Ces liens pointent vers ton environnement de test. Avant d’imprimer, vérifie qu’ils portent bien l’adresse définitive du site.

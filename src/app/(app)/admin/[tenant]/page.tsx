@@ -2,18 +2,20 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, PauseCircle } from 'lucide-react';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { loc } from '@/i18n/config';
 import { deltaPercent, loadStats } from '@/lib/data/stats';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { BarChart, euro } from '@/components/admin/charts';
 import { MoneyCards } from '@/components/admin/money-cards';
+import { OperatorOverview } from '@/components/admin/operator-overview';
+import { MfaBanner } from '@/components/security/mfa-banner';
 import { Card, EmptyState, PageHeader, PageSkeleton, Stat } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Vue d’ensemble' };
+export const metadata: Metadata = { title: 'Accueil' };
 
 export default function OverviewPage(props: PageProps<'/admin/[tenant]'>) {
   return (
@@ -27,7 +29,9 @@ const WEEKDAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 
 async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>) {
   const { tenant: slug } = await params;
-  const { tenant } = await requireOperational(slug, 'manager');
+  const { tenant, role } = await requireAccess(slug, 'manager');
+  // Winorder voit l’état et les réglages du snack, jamais ses commandes ni ses ventes
+  if (role === 'operator') return <OperatorOverview tenant={tenant} />;
   const admin = createSupabaseAdminClient();
 
   const [stats, active, unavailable] = await Promise.all([
@@ -49,10 +53,8 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
 
   return (
     <>
-      <PageHeader
-        title="Vue d’ensemble"
-        description="Ton service en ce moment, et les chiffres du jour."
-      />
+      <MfaBanner role={role} slug={slug} />
+      <PageHeader title="Accueil" />
 
       {(tenant.status !== 'live' || !tenant.ordering_enabled || (unavailable.count ?? 0) > 0) && (
         <div className="mb-6 space-y-2">
@@ -86,8 +88,8 @@ async function Overview({ params }: Pick<PageProps<'/admin/[tenant]'>, 'params'>
       <Link href={`/service/${slug}`} className="mb-4 block rounded-card border border-line bg-surface p-4 transition hover:border-ink/30">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-muted">En cours maintenant</p>
-          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-accent">
-            Ouvrir le service
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-extrabold text-accent-fg">
+            Lancer le service
             <ArrowRight className="size-4" aria-hidden />
           </span>
         </div>

@@ -5,11 +5,13 @@ import { priceLine, buildSnapshot } from '@/lib/catalog/pricing';
 import type { LineConfig } from '@/lib/catalog/types';
 import { fetchCatalog } from '@/lib/data/catalog';
 import { toPublicTenant } from '@/lib/data/tenant';
-import { paymentsMode } from '@/lib/payments/config';
-import { activeClosure, businessDate, estimateKitchen, openStatus, todayIn } from '@/lib/service';
+import { isStripeReady } from '@/lib/data/stripe-ready';
+import { onlineProvider } from '@/lib/payments/config';
+import { businessDate, estimateKitchen, todayIn } from '@/lib/service';
 import { cleanTableLabel, findSlot } from '@/lib/schedule';
 import { getKitchenLoad } from '@/lib/data/kitchen-load';
-import { getSlots } from '@/lib/data/schedule';
+import { getPreorderSlots, getSlots, isClosedAt } from '@/lib/data/schedule';
+import { preorderPayments } from '@/lib/schedule';
 import { getPlatformSettings } from '@/lib/data/platform';
 import { findPromo } from '@/lib/data/promo';
 import { computeDiscount, judgePromo } from '@/lib/promo';
@@ -75,7 +77,8 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     const admin = createSupabaseAdminClient();
     const { data: row } = await admin.from('tenants').select('*').eq('slug', order.slug).maybeSingle();
     if (!row || row.status !== 'live') return { ok: false, error: 'not_found' };
-    const tenant = toPublicTenant(row);
+    const stripeReady = await isStripeReady(row.id);
+    const tenant = toPublicTenant(row, stripeReady);
 
     // la même commande renvoyée deux fois : on retrouve celle déjà créée, sans rien refaire
     const { data: existing } = await admin
@@ -90,9 +93,11 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     if ((await getPlatformSettings()).orderingPaused) return { ok: false, error: 'paused' };
     if (!tenant.settings.orderingEnabled) return { ok: false, error: 'paused' };
     const now = new Date();
-    if (activeClosure(tenant.closures, tenant.timezone, now)) return { ok: false, error: 'closed' };
-    const status = openStatus(tenant.openingHours, tenant.timezone, now);
-    if (!status.isOpen) return { ok: false, error: 'closed' };
+    // fermé : seule une commande à l'avance passe, sur un créneau du prochain jour d'ouverture
+    const preorder = isClosedAt(tenant, now);
+    const advance = preorder ? preorderPayments(tenant.settings) : null;
+    if (preorder && (!advance || !order.scheduledFor)) return { ok: false, error: 'closed' };
+    if (advance && !advance[order.paymentMethod]) return { ok: false, error: 'payment' };
 
     if (order.diningMode === 'takeaway' && !tenant.settings.acceptTakeaway) return { ok: false, error: 'mode' };
     if (order.diningMode === 'dine_in' && !tenant.settings.acceptDineIn) return { ok: false, error: 'mode' };
@@ -107,26 +112,20 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     // commande pour plus tard : le créneau doit faire partie de ceux que le serveur propose MAINTENANT (horaires, délai, capacité)
     let scheduledFor: Date | null = null;
     if (order.scheduledFor) {
-      if (!tenant.settings.scheduleEnabled) return { ok: false, error: 'slot' };
-      const slot = findSlot(await getSlots(tenant, now), order.scheduledFor);
+      if (!preorder && !tenant.settings.scheduleEnabled) return { ok: false, error: 'slot' };
+      const slot = findSlot(await (preorder ? getPreorderSlots : getSlots)(tenant, now), order.scheduledFor);
       if (!slot) return { ok: false, error: 'slot' };
       if (slot.full) return { ok: false, error: 'slot_full' };
       scheduledFor = new Date(slot.start);
     }
 
-    const mode = paymentsMode();
     let provider: 'stripe' | 'demo' | null = null;
     if (order.paymentMethod === 'counter') {
       if (!tenant.settings.payCounterEnabled) return { ok: false, error: 'payment' };
     } else {
-      if (!row.pay_online_enabled || mode === 'off') return { ok: false, error: 'payment' };
-      // la fausse carte ne sert qu'aux snacks de démonstration : jamais sur un vrai commerce
-      if (mode === 'demo' && !row.is_demo) return { ok: false, error: 'payment' };
-      if (mode === 'stripe') {
-        const { data: pay } = await admin.from('tenant_payments').select('charges_enabled, stripe_account_id').eq('tenant_id', row.id).maybeSingle();
-        if (!pay?.charges_enabled || !pay.stripe_account_id) return { ok: false, error: 'payment' };
-      }
-      provider = mode;
+      // même règle que ce qu’affiche le site : Stripe prêt, ou fausse carte sur un snack de démonstration seulement
+      provider = row.pay_online_enabled ? onlineProvider(row.is_demo, stripeReady) : null;
+      if (!provider) return { ok: false, error: 'payment' };
     }
 
     // Anti-abus, pensé pour qu'un client qui commande depuis le Wi-Fi du snack ne soit jamais gêné :
@@ -211,7 +210,8 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
     // la fonction réserve le créneau de façon atomique (jamais plus de commandes que la capacité, même simultanées)
     const { data, error } = await admin.rpc('create_order_flow', {
       p_tenant: row.id,
-      p_business_date: businessDate(now, tenant.timezone),
+      // une commande à l'avance compte (numéro, bilan) pour le jour du retrait
+      p_business_date: businessDate(preorder && scheduledFor ? scheduledFor : now, tenant.timezone),
       p_order: {
         customer_name: order.customerName,
         customer_phone: (order.customerPhone ?? '').replace(/[^\d+\s().-]/g, ''),
@@ -229,6 +229,7 @@ export async function createOrder(input: unknown, client: { ip: string; userAgen
         ip_hash: ipHash,
         net_hash: netHash,
         client_ref: order.clientRef,
+        preorder,
       },
       p_scheduled_for: scheduledFor ? scheduledFor.toISOString() : (null as unknown as string),
       p_capacity: tenant.settings.scheduleCapacity,

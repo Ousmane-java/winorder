@@ -6,6 +6,7 @@ import { resolveVisual, type Visual } from '@/lib/visuals';
 import { ONLINE_PAYMENT_WINDOW_MINUTES } from '@/lib/payments/config';
 import { canCustomerCancel } from '@/lib/orders/cancel';
 import { expireOnlineOrder } from '@/lib/payments/orders';
+import { isUpcoming } from '@/lib/schedule';
 import { asLocalized } from './catalog';
 
 export type PublicOrderItem = {
@@ -39,6 +40,8 @@ export type PublicOrder = {
   paidAt: string | null;
   /** commande pour plus tard : l'heure demandée (ISO), sinon null */
   scheduledFor: string | null;
+  /** payée et programmée, mais son heure n'approche pas encore : la cuisine n'a pas commencé */
+  upcoming: boolean;
   /** numéro de table (sur place) */
   tableLabel: string | null;
   /** le client peut encore annuler cette commande (même règle que côté serveur) */
@@ -89,7 +92,7 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
   const admin = createSupabaseAdminClient();
   const { data: order } = await admin
     .from('orders')
-    .select('*, tenants!inner(slug, name, phone, timezone, pay_counter_enabled, customer_cancel_window_minutes, schedule_release_minutes), order_items(*)')
+    .select('*, tenants!inner(slug, name, phone, timezone, pay_counter_enabled, preorder_counter_allowed, customer_cancel_window_minutes, schedule_release_minutes), order_items(*)')
     .eq('public_token', token)
     .maybeSingle();
   if (!order) return null;
@@ -108,6 +111,7 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
       });
     }
   }
+  const counter = order.tenants as unknown as { pay_counter_enabled: boolean; preorder_counter_allowed: boolean };
   const online = order.payment_method === 'online';
   const payBy = new Date(new Date(order.created_at).getTime() + ONLINE_PAYMENT_WINDOW_MINUTES * 60_000);
   let status = order.status;
@@ -123,7 +127,8 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
     diningMode: order.dining_mode as 'takeaway' | 'dine_in',
     paymentMethod: order.payment_method as 'counter' | 'online',
     paymentStatus: order.payment_status as 'unpaid' | 'paid' | 'refunded',
-    canPayAtCounter: Boolean((order.tenants as unknown as { pay_counter_enabled: boolean }).pay_counter_enabled),
+    // une commande à l'avance ne passe au comptoir que si le snack l'autorise
+    canPayAtCounter: counter.pay_counter_enabled && (!order.is_preorder || counter.preorder_counter_allowed),
     payBy: online && status === 'awaiting_payment' && order.payment_status === 'unpaid' ? payBy.toISOString() : null,
     totalCents: order.total_cents,
     promoCode: order.promo_code,
@@ -132,6 +137,7 @@ export async function getOrderByToken(token: string): Promise<PublicOrder | null
     createdAt: order.created_at,
     paidAt: order.paid_at,
     scheduledFor: order.scheduled_for,
+    upcoming: status === 'preparing' && isUpcoming(order.scheduled_for, Date.now(), tenantRow.schedule_release_minutes),
     tableLabel: order.table_label,
     canCancel: canCustomerCancel(
       { status, payment_method: order.payment_method, payment_status: order.payment_status, paid_at: order.paid_at, scheduled_for: order.scheduled_for, windowMinutes: tenantRow.customer_cancel_window_minutes, releaseMinutes: tenantRow.schedule_release_minutes },

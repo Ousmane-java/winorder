@@ -3,6 +3,7 @@
  * Lancer : npx tsx --conditions=react-server --env-file=.env.local scripts/check-creation.ts
  * Les snacks et comptes créés ici sont supprimés à la fin (même en cas d'échec).
  */
+import './local-only';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/lib/supabase/database.types';

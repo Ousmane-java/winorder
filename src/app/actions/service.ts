@@ -2,7 +2,7 @@
 
 import { updateTag } from 'next/cache';
 import { z } from 'zod';
-import { assertOperational, atLeast } from '@/lib/auth';
+import { assertAccess, assertOperational, atLeast } from '@/lib/auth';
 import { loadBoardState, type BoardState, type OrderStatus } from '@/lib/data/board';
 import { auditAccess } from '@/lib/audit';
 import { uncollectCore } from '@/lib/orders/uncollect';
@@ -18,8 +18,9 @@ const idSchema = z.string().uuid();
 /** Rafraîchit l'écran de service : fait expirer les commandes oubliées puis renvoie l'état à jour. */
 export async function loadBoard(slug: string, started = false): Promise<BoardState | null> {
   try {
-    const access = await assertOperational(slugSchema.parse(slug), 'staff');
-    return await loadBoardState(access.tenant, { alive: started === true });
+    const access = await assertAccess(slugSchema.parse(slug), 'staff');
+    // seul l’écran du snack compte comme « connecté » : pas celui ouvert par Winorder
+    return await loadBoardState(access.tenant, { alive: started === true && access.role !== 'operator' });
   } catch {
     return null;
   }
@@ -40,7 +41,7 @@ export async function advanceOrder(slug: string, orderId: string, step: Step): P
   }
   let access;
   try {
-    access = await assertOperational(slug, 'staff');
+    access = await assertAccess(slug, 'staff');
   } catch {
     return { ok: false, error: 'forbidden' };
   }
@@ -76,7 +77,7 @@ export async function revertOrder(slug: string, orderId: string, step: Step): Pr
   }
   let access;
   try {
-    access = await assertOperational(slug, 'staff');
+    access = await assertAccess(slug, 'staff');
   } catch {
     return { ok: false, error: 'forbidden' };
   }
@@ -102,7 +103,7 @@ export async function cancelOrder(slug: string, orderId: string): Promise<Result
   if (!slugSchema.safeParse(slug).success || !idSchema.safeParse(orderId).success) return { ok: false, error: 'invalid' };
   let access;
   try {
-    access = await assertOperational(slug, 'staff');
+    access = await assertAccess(slug, 'staff');
   } catch {
     return { ok: false, error: 'forbidden' };
   }
@@ -115,7 +116,8 @@ export async function cancelOrder(slug: string, orderId: string): Promise<Result
     .maybeSingle();
   if (!order || !['awaiting_payment', 'preparing', 'ready'].includes(order.status)) return { ok: false, error: 'stale' };
   const wasPaid = order.payment_status === 'paid';
-  if (wasPaid && !atLeast(access.role, 'manager')) return { ok: false, error: 'forbidden' };
+  // rembourser reste une décision du snack
+  if (wasPaid && (access.role === 'operator' || !atLeast(access.role, 'manager'))) return { ok: false, error: 'forbidden' };
   // payé en ligne : l'argent est rendu AVANT d'annuler ; si le remboursement échoue, la commande reste telle quelle
   if (wasPaid && order.payment_method === 'online') {
     const refunded = await refundOnlineOrder(orderId);
@@ -154,7 +156,7 @@ export async function setOrderingPaused(slug: string, paused: boolean, reason?: 
   if (reason && !parsedReason?.success) return { ok: false, error: 'invalid' };
   let access;
   try {
-    access = await assertOperational(slug, 'staff');
+    access = await assertAccess(slug, 'staff');
   } catch {
     return { ok: false, error: 'forbidden' };
   }
@@ -172,7 +174,7 @@ export async function setRushMinutes(slug: string, minutes: number): Promise<Res
   if (!slugSchema.safeParse(slug).success || !parsed.success) return { ok: false, error: 'invalid' };
   let access;
   try {
-    access = await assertOperational(slug, 'staff');
+    access = await assertAccess(slug, 'staff');
   } catch {
     return { ok: false, error: 'forbidden' };
   }

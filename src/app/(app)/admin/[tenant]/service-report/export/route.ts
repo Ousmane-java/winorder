@@ -7,7 +7,7 @@ import { buildReport, resolvePeriod } from '@/lib/stats-report';
 import { localParts } from '@/lib/service';
 
 /**
- * Export pour le comptable (réservé au gérant).
+ * Export pour le comptable (gérant du snack, ou Winorder). Des totaux seulement : aucune donnée de client.
  * - même période que la page : `?p=today|yesterday|month`, `?date=AAAA-MM-JJ` ou `?month=AAAA-MM` → une ligne par jour ;
  * - `?year=AAAA` → une ligne par mois.
  * Séparateur « ; », virgule décimale, UTF-8 avec BOM : s'ouvre directement dans Excel en France.
@@ -17,8 +17,6 @@ export async function GET(request: Request, ctx: RouteContext<'/admin/[tenant]/s
   await connection();
   const { tenant: slug } = await ctx.params;
   const access = await getAccess(slug);
-  // les chiffres d'un snack ne sortent jamais vers l'opérateur depuis son espace
-  if (access?.role === 'operator') return new Response('Non autorisé', { status: 403 });
   if (!access || !atLeast(access.role, 'manager')) return new Response('Forbidden', { status: 403 });
 
   const tz = access.tenant.timezone;

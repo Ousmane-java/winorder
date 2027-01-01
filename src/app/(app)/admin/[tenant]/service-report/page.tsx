@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Download, ReceiptText } from 'lucide-react';
-import { requireOperational } from '@/lib/auth';
+import { requireAccess } from '@/lib/auth';
 import { loadServiceReport } from '@/lib/data/service-report';
 import { monthLabel } from '@/lib/stats-report';
 import { buttonClasses } from '@/components/ui/button';
@@ -10,12 +10,13 @@ import { BarChart, euro } from '@/components/admin/charts';
 import { StatsPeriodBar } from '@/components/admin/stats-period-bar';
 import { StatsDayTable, StatsGap, StatsHeadline, StatsSplits } from '@/components/admin/stats-summary';
 import { StatsProducts } from '@/components/admin/stats-products';
+import { FiguresTabs } from '@/components/admin/figures-tabs';
 import { Card, EmptyState, PageHeader, PageSkeleton } from '@/components/admin/ui';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Bilan du service' };
+export const metadata: Metadata = { title: 'Mes chiffres' };
 
 export default function ServiceReportPage(props: PageProps<'/admin/[tenant]/service-report'>) {
   return (
@@ -34,7 +35,9 @@ function dayTitle(ymd: string) {
 async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[tenant]/service-report'>, 'params' | 'searchParams'>) {
   const { tenant: slug } = await params;
   const sp = await searchParams;
-  const { tenant } = await requireOperational(slug, 'manager');
+  const { tenant, role } = await requireAccess(slug, 'manager');
+  const operator = role === 'operator';
+  const pageTitle = operator ? 'Les chiffres' : 'Mes chiffres';
   const input = { p: one(sp.p), date: one(sp.date), month: one(sp.month) };
   const data = await loadServiceReport(tenant, input);
   const { report, previous, period, choice, today, comparison } = data;
@@ -57,8 +60,8 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
   return (
     <>
       <PageHeader
-        title="Bilan du service"
-        description={title.charAt(0).toUpperCase() + title.slice(1) + ' · ce que ton snack a réellement encaissé, et pourquoi.'}
+        title={pageTitle}
+        description={title.charAt(0).toUpperCase() + title.slice(1)}
         actions={
           <>
             <Link href={ordersHref} className={buttonClasses('secondary', 'md')}>
@@ -72,6 +75,7 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
           </>
         }
       />
+      <FiguresTabs slug={slug} current="day" />
 
       <StatsPeriodBar basePath={base} choice={choice} today={today} selectedDate={choice === 'date' ? period.from : null} selectedMonth={choice === 'pick-month' ? period.from.slice(0, 7) : null} />
 
@@ -104,7 +108,7 @@ async function ServiceReport({ params, searchParams }: Pick<PageProps<'/admin/[t
           <StatsProducts report={report} />
 
           <p className="text-sm text-muted">
-            La journée va de minuit à minuit, à l’heure de ton snack. Comparaison avec {comparison.label}.{' '}
+            La journée va de minuit à minuit, à l’heure du snack. Comparaison avec {comparison.label}.{' '}
             <Link href={ordersHref} className="font-semibold text-accent underline underline-offset-4">Voir les {report.ordered.orders} commandes de cette période</Link>
             {' '}: leur total encaissé est exactement celui de cette page.
           </p>

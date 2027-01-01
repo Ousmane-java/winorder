@@ -178,6 +178,24 @@ export function formatClock(date: Date, timeZone: string, locale: 'fr' | 'en'): 
   return locale === 'fr' ? text.replace(':', 'h') : text;
 }
 
+/** Le jour, en mots : « aujourd’hui », « demain », « lundi 4 janvier ». */
+export function formatDay(date: Date, timeZone: string, locale: 'fr' | 'en', now: Date = new Date()): string {
+  const day = localParts(date, timeZone).ymd;
+  const today = localParts(now, timeZone).ymd;
+  if (day === today) return locale === 'en' ? 'today' : 'aujourd’hui';
+  const tomorrow = new Date(`${today}T00:00:00Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  if (day === tomorrow.toISOString().slice(0, 10)) return locale === 'en' ? 'tomorrow' : 'demain';
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+}
+
+/** Une heure avec son jour quand ce n'est pas aujourd'hui : « 12h30 », « demain à 12h30 », « lundi 4 janvier à 12h30 ». */
+export function formatWhen(date: Date, timeZone: string, locale: 'fr' | 'en', now: Date = new Date()): string {
+  const clock = formatClock(date, timeZone, locale);
+  if (localParts(date, timeZone).ymd === localParts(now, timeZone).ymd) return clock;
+  return `${formatDay(date, timeZone, locale, now)} ${locale === 'en' ? 'at' : 'à'} ${clock}`;
+}
+
 export function formatTimeString(hhmm: string, locale: 'fr' | 'en'): string {
   return locale === 'fr' ? hhmm.replace(':', 'h') : hhmm;
 }

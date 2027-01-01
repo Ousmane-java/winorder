@@ -62,7 +62,10 @@ function applyFilters<Q extends { eq: (c: string, v: string | number) => Q; gte:
 
   if (f.q) {
     const digits = f.q.replace(/^#/, '');
-    if (/^\d+$/.test(digits)) q = q.eq('number', Number(digits));
+    // peu de chiffres : un numéro de commande ; beaucoup : un numéro de téléphone (tapé avec ou sans espaces)
+    const phone = f.q.replace(/[\s().-]/g, '');
+    if (/^\+?\d{6,}$/.test(phone)) q = q.ilike('customer_phone', `%${phone.split('').join('%')}%`);
+    else if (/^\d+$/.test(digits)) q = q.eq('number', Number(digits));
     else q = q.ilike('customer_name', `%${f.q.replace(/[%_,()]/g, '')}%`);
   }
   return q;

@@ -7,12 +7,12 @@ import { loadBilling, loadTenantSummaries } from '@/lib/data/platform';
 import { buttonClasses } from '@/components/ui/button';
 import { PageHeader, PageSkeleton } from '@/components/admin/ui';
 import { LiveRefresh } from '@/components/console/live';
-import { SnackTable } from '@/components/console/snack-table';
+import { SnackCards } from '@/components/console/snack-cards';
 
 /** Page privée (session) : elle n'a pas à être « instantanée ». */
 export const instant = false;
 
-export const metadata: Metadata = { title: 'Snacks' };
+export const metadata: Metadata = { title: 'Mes snacks' };
 
 export default function SnacksPage(props: PageProps<'/console/snacks'>) {
   return (
@@ -43,8 +43,7 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
   return (
     <>
       <PageHeader
-        title="Snacks"
-        description="Chaque snack, son état en direct et son abonnement."
+        title="Mes snacks"
         actions={
           <>
             <LiveRefresh seconds={20} />
@@ -56,13 +55,13 @@ async function List({ searchParams }: Pick<PageProps<'/console/snacks'>, 'search
         }
       />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtrer par statut">
-        {FILTERS.map(([key, label]) => (
+        {FILTERS.filter(([key]) => key === 'all' || key === filter || all.some((t) => t.status === key)).map(([key, label]) => (
           <Link key={key} href={key === 'all' ? '/console/snacks' : `/console/snacks?status=${key}`} role="tab" aria-selected={filter === key} className={`rounded-full border px-4 py-2 text-sm font-bold transition ${filter === key ? 'border-accent bg-accent text-accent-fg' : 'border-line bg-surface hover:border-ink/30'}`}>
             {label} <span className="opacity-70">{key === 'all' ? all.length : all.filter((t) => t.status === key).length}</span>
           </Link>
         ))}
       </div>
-      <SnackTable rows={rows} billing={billing} />
+      <SnackCards rows={rows} billing={billing} />
     </>
   );
 }

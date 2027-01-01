@@ -4,7 +4,7 @@ import type { Locale } from '@/i18n/config';
 import { fmt, type Dict } from '@/i18n/dictionaries';
 import { getServiceInfo } from '@/lib/data/service-info';
 import type { PublicTenant } from '@/lib/data/tenant';
-import { formatClock, formatTimeString, formatYmd } from '@/lib/service';
+import { formatClock, formatTimeString, formatWhen, formatYmd } from '@/lib/service';
 import { cn } from '@/lib/utils';
 
 export function ServiceBadgeFallback({ tone = 'surface' }: { tone?: 'surface' | 'onAccent' | 'onDark' | 'card' }) {
@@ -59,6 +59,7 @@ export async function ServiceBadge({
         info.next.dayOffset === 0 ? dict.status.today : info.next.dayOffset === 1 ? dict.status.tomorrow : dict.days[info.next.day];
       hint = fmt(dict.status.opensAt, { day, time: formatTimeString(info.next.time, locale) });
     }
+    if (info.preorder) hint = fmt(dict.status.preorder, { when: formatWhen(new Date(info.preorder.firstSlot), tenant.timezone, locale) });
   } else {
     label = dict.status.open;
     // cuisine chargée : une fourchette honnête plutôt qu'une heure trop précise

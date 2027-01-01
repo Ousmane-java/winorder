@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createOrder, type PlaceOrderResult } from '@/lib/orders/create';
 import { cancelOrderByCustomer, type CustomerCancelResult } from '@/lib/orders/cancel';
 import { getSiteData } from '@/lib/data/site';
-import { getSlots } from '@/lib/data/schedule';
+import { getPreorderSlots, getSlots, isClosedAt } from '@/lib/data/schedule';
 import { RULES, clientIp, rateLimitTake } from '@/lib/rate-limit';
 import type { Slot } from '@/lib/schedule';
 
@@ -39,7 +39,7 @@ export async function loadSlots(slug: string): Promise<SlotsResult> {
   const data = await getSiteData(slug);
   if (!data) return { ok: false };
   const now = new Date();
-  const slots = await getSlots(data.tenant, now);
+  const slots = await (isClosedAt(data.tenant, now) ? getPreorderSlots : getSlots)(data.tenant, now);
   return { ok: true, slots, capacity: data.tenant.settings.scheduleCapacity, serverTime: now.toISOString() };
 }
 
