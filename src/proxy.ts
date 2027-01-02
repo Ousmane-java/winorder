@@ -87,6 +87,14 @@ async function platformProxy(request: NextRequest) {
     return response;
   }
 
+  // « /fr » seul : l'accueil est à la racine. Fait ici, et non par une page /[locale] : celle-ci prenait aussi la place
+  // de « /en » une fois en ligne, et l'accueil anglais tournait en boucle.
+  if (pathname === '/fr') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/';
+    return NextResponse.redirect(url);
+  }
+
   if (first === 'login' || first === 'auth') return (await updateSession(request, space)).response;
   if (first === 'api') return NextResponse.next();
   if (first === '.well-known') return NextResponse.next();

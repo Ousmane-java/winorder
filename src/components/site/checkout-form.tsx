@@ -301,7 +301,7 @@ export function CheckoutForm() {
                 />
               </Field>
             ) : (
-              <button type="button" onClick={() => setAskPhone(true)} className="text-sm font-bold text-accent underline-offset-4 hover:underline">
+              <button type="button" onClick={() => setAskPhone(true)} className="text-sm font-bold text-accent-ink underline underline-offset-4">
                 + {dict.checkout.addPhone}
               </button>
             )}
